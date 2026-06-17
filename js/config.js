@@ -11,7 +11,8 @@ const SATRIA_CONFIG = {
     name: 'SATRIA',
     fullName: 'Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran',
     version: '2.0.0',
-    primaryColor: '#184D47'
+    primaryColor: '#184D47',
+    adminPanelUrl: 'https://satria-v2-ko88.vercel.app'
   },
   webauthn: {
     rpName: 'SATRIA Attendance',

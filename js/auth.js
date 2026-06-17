@@ -87,6 +87,15 @@ const SatriaAuth = {
     window.location.href = '/index.html';
   },
 
+  getAdminPanelUrl() {
+    const base = SATRIA_CONFIG.app.adminPanelUrl || 'https://satria-v2-ko88.vercel.app';
+    return base.replace(/\/$/, '');
+  },
+
+  redirectToAdminPanel() {
+    window.location.href = `${this.getAdminPanelUrl()}/dashboard`;
+  },
+
   requireAuth(roles = []) {
     if (!this.isLoggedIn()) {
       window.location.href = '/index.html';
@@ -94,7 +103,11 @@ const SatriaAuth = {
     }
     const user = this.getUser();
     if (roles.length && !roles.includes(user.role)) {
-      window.location.href = user.role === 'admin' ? '/pages/admin/dashboard.html' : '/pages/teacher/dashboard.html';
+      if (user.role === 'admin') {
+        this.redirectToAdminPanel();
+      } else {
+        window.location.href = '/pages/teacher/dashboard.html';
+      }
       return false;
     }
     return true;
@@ -103,9 +116,11 @@ const SatriaAuth = {
   redirectByRole() {
     const user = this.getUser();
     if (!user) { window.location.href = '/index.html'; return; }
-    window.location.href = user.role === 'admin'
-      ? '/pages/admin/dashboard.html'
-      : '/pages/teacher/dashboard.html';
+    if (user.role === 'admin') {
+      this.redirectToAdminPanel();
+      return;
+    }
+    window.location.href = '/pages/teacher/dashboard.html';
   }
 };
 

@@ -48,8 +48,8 @@ const SatriaAdmin = {
 
   initPage(activePage) {
     if (!SatriaAuth.requireAuth(['admin'])) return false;
-    satriaDB.init();
-    return true;
+    SatriaAuth.redirectToAdminPanel();
+    return false;
   }
 };
 
