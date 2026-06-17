@@ -1,0 +1,7 @@
+{
+  "name": "satria-guru",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build-static.js"
+  }
+}
