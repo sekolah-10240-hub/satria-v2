@@ -6,24 +6,28 @@ const SatriaPunch = {
     const user = SatriaAuth.getUser();
     if (!user) throw new Error('Sila log masuk terlebih dahulu.');
 
-    const settings = await satriaDB.getSettings();
     const deviceId = SatriaUtils.generateDeviceId();
+    SatriaUtils.showLoading('Menyemak peranti...');
 
-    // 1. Verify device
-    const deviceOk = await satriaDB.isDeviceRegistered(user.id, deviceId);
+    const [settings, deviceOk, credentials] = await Promise.all([
+      satriaDB.getSettings(),
+      satriaDB.isDeviceRegistered(user.id, deviceId),
+      SatriaWebAuthn.prefetchCredentials(user.id)
+    ]);
+
     if (!deviceOk) throw new Error('Peranti tidak berdaftar. Sila log masuk semula.');
 
-    // 2. Biometric verification
-    SatriaUtils.showLoading('Mengesahkan biometrik...');
+    SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
     try {
-      await SatriaWebAuthn.verifyForAction(user);
+      await SatriaWebAuthn.authenticate(user, credentials);
     } catch (err) {
       SatriaUtils.hideLoading();
-      await satriaDB.createNotification(user.id, 'Gagal Biometrik', err.message, 'biometric_fail');
+      satriaDB.createNotification(user.id, 'Gagal Biometrik', err.message, 'biometric_fail');
       throw err;
     }
 
     // 3. GPS check
+    SatriaUtils.updateLoading('Mengesan lokasi GPS...');
     let position;
     try {
       position = await SatriaGeofencing.getCurrentPosition();
@@ -126,8 +130,8 @@ const SatriaPunch = {
 
     if (error) throw new Error('Gagal menyimpan rekod kehadiran.');
 
-    await satriaDB.logAudit(user.id, `Punch ${SatriaUtils.punchTypeLabel(punchType)}`, { status, distance });
-    await satriaDB.createNotification(user.id, 'Punch Berjaya',
+    satriaDB.logAudit(user.id, `Punch ${SatriaUtils.punchTypeLabel(punchType)}`, { status, distance });
+    satriaDB.createNotification(user.id, 'Punch Berjaya',
       `${SatriaUtils.punchTypeLabel(punchType)} berjaya direkod.`, 'punch_success');
 
     SatriaUtils.showToast(`${SatriaUtils.punchTypeLabel(punchType)} berjaya!`, 'success');
@@ -162,8 +166,8 @@ const SatriaPunch = {
     SatriaUtils.hideLoading();
     if (error) throw new Error('Gagal menghantar permohonan kecemasan.');
 
-    await satriaDB.logAudit(user.id, 'Permohonan Kecemasan', { punchType, sebab });
-    await satriaDB.createNotification(user.id, 'Permohonan Kecemasan',
+    satriaDB.logAudit(user.id, 'Permohonan Kecemasan', { punchType, sebab });
+    satriaDB.createNotification(user.id, 'Permohonan Kecemasan',
       'Permohonan kecemasan anda sedang menunggu pengesahan admin.', 'emergency');
 
     SatriaUtils.showToast('Permohonan kecemasan berjaya dihantar.', 'info');

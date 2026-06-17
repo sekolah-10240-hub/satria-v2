@@ -38,23 +38,37 @@ const SatriaAuth = {
     return !!this.getSession() && !!this.getUser();
   },
 
-  async login(noKp) {
-    const cleanIC = noKp.replace(/[-\s]/g, '');
-    if (!SatriaUtils.validateIC(cleanIC)) {
-      throw new Error('Nombor kad pengenalan tidak sah. Mesti 12 digit.');
+  async login(noKpOrUser) {
+    let user;
+    if (typeof noKpOrUser === 'object' && noKpOrUser?.id) {
+      user = noKpOrUser;
+    } else {
+      const cleanIC = String(noKpOrUser).replace(/[-\s]/g, '');
+      if (!SatriaUtils.validateIC(cleanIC)) {
+        throw new Error('Nombor kad pengenalan tidak sah. Mesti 12 digit.');
+      }
+      user = await satriaDB.getUserByIC(cleanIC);
     }
 
-    const user = await satriaDB.getUserByIC(cleanIC);
     if (!user) throw new Error('Nombor kad pengenalan tidak dijumpai dalam sistem.');
 
     const deviceId = SatriaUtils.generateDeviceId();
-    const isRegistered = await satriaDB.isDeviceRegistered(user.id, deviceId);
+    SatriaUtils.updateLoading('Menyemak peranti...');
+
+    const [isRegistered, credentials] = await Promise.all([
+      satriaDB.isDeviceRegistered(user.id, deviceId),
+      SatriaWebAuthn.prefetchCredentials(user.id)
+    ]);
+
+    SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
 
     if (isRegistered) {
-      await SatriaWebAuthn.authenticate(user);
+      await SatriaWebAuthn.authenticate(user, credentials);
     } else {
-      const settings = await satriaDB.getSettings();
-      const devices = await satriaDB.getDevicesByUser(user.id);
+      const [settings, devices] = await Promise.all([
+        satriaDB.getSettings(),
+        satriaDB.getDevicesByUser(user.id)
+      ]);
       const activeDevices = devices.filter(d => d.status === 'aktif');
 
       if (activeDevices.length >= (settings?.max_devices_per_user || 1)) {
@@ -69,11 +83,12 @@ const SatriaAuth = {
       );
     }
 
+    SatriaUtils.updateLoading('Menyimpan sesi...');
     const token = await satriaDB.createSession(user.id, deviceId);
     this.setSession(user, token);
 
-    await satriaDB.logAudit(user.id, 'Login');
-    await satriaDB.createNotification(user.id, 'Login Berjaya', `Selamat datang, ${user.nama}!`, 'login');
+    satriaDB.logAudit(user.id, 'Login');
+    satriaDB.createNotification(user.id, 'Login Berjaya', `Selamat datang, ${user.nama}!`, 'login');
 
     return user;
   },
@@ -81,7 +96,7 @@ const SatriaAuth = {
   async logout() {
     const user = this.getUser();
     if (user) {
-      await satriaDB.logAudit(user.id, 'Logout');
+      satriaDB.logAudit(user.id, 'Logout');
     }
     this.clearSession();
     window.location.href = '/index.html';

@@ -157,6 +157,7 @@
           }
 
           pendingUser = user;
+          SatriaWebAuthn.prefetchCredentials(user.id);
           document.getElementById('user-preview').innerHTML = `
             <div class="avatar">${SatriaUtils.getInitials(user.nama)}</div>
             <h3>${SatriaUtils.escapeHtml(user.nama)}</h3>
@@ -173,10 +174,10 @@
       document.getElementById('btn-biometric').addEventListener('click', async () => {
         if (!pendingUser) return;
         hideError();
-        SatriaUtils.showLoading('Mengesahkan biometrik...');
+        SatriaUtils.showLoading('Menyemak peranti...');
 
         try {
-          const user = await SatriaAuth.login(pendingUser.no_kp);
+          const user = await SatriaAuth.login(pendingUser);
           SatriaUtils.hideLoading();
           SatriaUtils.showToast(`Selamat datang, ${user.nama}!`, 'success');
           setTimeout(() => SatriaAuth.redirectByRole(), 500);

@@ -2,6 +2,36 @@
  * SATRIA WebAuthn Biometric Authentication
  */
 const SatriaWebAuthn = {
+  CRED_CACHE_PREFIX: 'satria_bio_creds_',
+  CRED_CACHE_TTL: 24 * 60 * 60 * 1000,
+
+  cacheCredentials(userId, credentials) {
+    if (!credentials?.length) return;
+    localStorage.setItem(`${this.CRED_CACHE_PREFIX}${userId}`, JSON.stringify({
+      data: credentials,
+      at: Date.now()
+    }));
+  },
+
+  getCachedCredentials(userId) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(`${this.CRED_CACHE_PREFIX}${userId}`));
+      if (cached?.data?.length && Date.now() - cached.at < this.CRED_CACHE_TTL) {
+        return cached.data;
+      }
+    } catch { /* ignore */ }
+    return null;
+  },
+
+  async prefetchCredentials(userId) {
+    const cached = this.getCachedCredentials(userId);
+    if (cached) return cached;
+
+    const credentials = await satriaDB.getBiometricCredentials(userId);
+    this.cacheCredentials(userId, credentials);
+    return credentials;
+  },
+
   isSupported() {
     return window.PublicKeyCredential !== undefined &&
            typeof window.PublicKeyCredential === 'function';
@@ -71,16 +101,17 @@ const SatriaWebAuthn = {
 
     const deviceId = SatriaUtils.generateDeviceId();
     await satriaDB.saveBiometricCredential(user.id, credentialId, publicKey, deviceId);
+    this.cacheCredentials(user.id, [{ credential_id: credentialId, public_key: publicKey, device_id: deviceId }]);
 
     return { credentialId, publicKey };
   },
 
-  async authenticate(user) {
+  async authenticate(user, prefetchedCredentials) {
     if (!await this.isPlatformAuthenticatorAvailable()) {
       throw new Error('Peranti anda tidak menyokong Face ID atau Fingerprint.');
     }
 
-    const credentials = await satriaDB.getBiometricCredentials(user.id);
+    const credentials = prefetchedCredentials ?? await this.prefetchCredentials(user.id);
     if (!credentials.length) {
       return this.register(user);
     }

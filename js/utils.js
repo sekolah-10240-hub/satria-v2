@@ -75,13 +75,16 @@ const SatriaUtils = {
     return 'Unknown Device';
   },
 
-  async getIPAddress() {
+  async getIPAddress(timeoutMs = 1500) {
     try {
-      const res = await fetch('https://api.ipify.org?format=json');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const res = await fetch('https://api.ipify.org?format=json', { signal: controller.signal });
+      clearTimeout(timer);
       const data = await res.json();
       return data.ip;
     } catch {
-      return 'unknown';
+      return null;
     }
   },
 
@@ -97,10 +100,19 @@ const SatriaUtils = {
       overlay = document.createElement('div');
       overlay.id = 'loading-overlay';
       overlay.className = 'loading-overlay';
-      overlay.innerHTML = `<div class="spinner"></div><p style="margin-top:1rem">${message}</p>`;
+      overlay.innerHTML = '<div class="spinner"></div><p style="margin-top:1rem"></p>';
       document.body.appendChild(overlay);
     }
+    const text = overlay.querySelector('p');
+    if (text) text.textContent = message;
     overlay.style.display = 'flex';
+  },
+
+  updateLoading(message) {
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay || overlay.style.display === 'none') return;
+    const text = overlay.querySelector('p');
+    if (text) text.textContent = message;
   },
 
   hideLoading() {

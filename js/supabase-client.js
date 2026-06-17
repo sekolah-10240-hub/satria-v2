@@ -5,6 +5,13 @@ class SatriaDB {
   constructor() {
     this.client = null;
     this.initialized = false;
+    this._cache = {
+      settings: null,
+      settingsAt: 0,
+      locations: null,
+      locationsAt: 0
+    };
+    this.CACHE_TTL = 5 * 60 * 1000;
   }
 
   init() {
@@ -146,19 +153,24 @@ class SatriaDB {
   async getBiometricCredentials(userId) {
     const { data } = await this.db
       .from('biometric_credentials')
-      .select('*')
+      .select('credential_id, public_key, device_id')
       .eq('user_id', userId);
     return data || [];
   }
 
   // Locations
   async getActiveLocations() {
+    if (this._cache.locations && Date.now() - this._cache.locationsAt < this.CACHE_TTL) {
+      return this._cache.locations;
+    }
     const { data } = await this.db
       .from('locations')
       .select('*')
       .eq('status', 'aktif')
       .order('nama_lokasi');
-    return data || [];
+    this._cache.locations = data || [];
+    this._cache.locationsAt = Date.now();
+    return this._cache.locations;
   }
 
   async getAllLocations() {
@@ -294,8 +306,12 @@ class SatriaDB {
   }
 
   // Audit
-  async logAudit(userId, aktiviti, metadata = {}) {
-    const ip = await SatriaUtils.getIPAddress();
+  logAudit(userId, aktiviti, metadata = {}) {
+    void this._writeAudit(userId, aktiviti, metadata);
+  },
+
+  async _writeAudit(userId, aktiviti, metadata = {}) {
+    const ip = await SatriaUtils.getIPAddress(1500);
     await this.db.from('audit_logs').insert({
       user_id: userId,
       aktiviti,
@@ -316,8 +332,8 @@ class SatriaDB {
   }
 
   // Notifications
-  async createNotification(userId, title, message, type) {
-    await this.db.from('notifications').insert({ user_id: userId, title, message, type });
+  createNotification(userId, title, message, type) {
+    void this.db.from('notifications').insert({ user_id: userId, title, message, type });
   }
 
   async getNotifications(userId) {
@@ -336,7 +352,12 @@ class SatriaDB {
 
   // Settings
   async getSettings() {
+    if (this._cache.settings && Date.now() - this._cache.settingsAt < this.CACHE_TTL) {
+      return this._cache.settings;
+    }
     const { data } = await this.db.from('settings').select('*').limit(1).single();
+    this._cache.settings = data;
+    this._cache.settingsAt = Date.now();
     return data;
   }
 

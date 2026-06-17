@@ -17,7 +17,7 @@ const SATRIA_CONFIG = {
   webauthn: {
     rpName: 'SATRIA Attendance',
     rpId: window.location.hostname,
-    timeout: 60000
+    timeout: 30000
   },
   geofencing: {
     defaultRadius: 100,
