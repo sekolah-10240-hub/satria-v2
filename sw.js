@@ -2,7 +2,7 @@
  * SATRIA Service Worker
  * Progressive Web App - Offline Support
  */
-const CACHE_NAME = 'satria-v2.0.1';
+const CACHE_NAME = 'satria-v2.0.2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -64,7 +64,25 @@ self.addEventListener('fetch', (event) => {
   // Network-first for API/Supabase
   if (url.hostname.includes('supabase')) return;
 
-  // Cache-first for static assets
+  const isAppCode = /\.(js|css|html)$/.test(url.pathname) || url.pathname === '/';
+
+  // Network-first for app code so updates reach users quickly
+  if (isAppCode) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('/offline.html')))
+    );
+    return;
+  }
+
+  // Cache-first for icons and other static assets
   event.respondWith(
     caches.match(request).then((cached) => {
       const fetchPromise = fetch(request)
