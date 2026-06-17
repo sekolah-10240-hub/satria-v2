@@ -1,0 +1,170 @@
+'use client';
+
+import { useState } from 'react';
+import { Header } from '@/components/layout/sidebar';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { FileText, Download, Search } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { getAttendanceReport } from '@/lib/api';
+import { formatDate, KATEGORI_LABELS, PUNCH_LABELS, STATUS_LABELS } from '@/lib/utils';
+import type { Attendance } from '@/types';
+
+export default function ReportsPage() {
+  const [records, setRecords] = useState<Attendance[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState({
+    tarikh: '',
+    bulan: new Date().toISOString().slice(0, 7),
+    kategori: '',
+    status: '',
+  });
+
+  const loadReport = async () => {
+    setLoading(true);
+    try {
+      const data = await getAttendanceReport({
+        tarikh: filters.tarikh || undefined,
+        bulan: !filters.tarikh ? filters.bulan : undefined,
+        kategori: filters.kategori || undefined,
+        status: filters.status || undefined,
+      });
+      setRecords(data);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filtered = records.filter(r =>
+    !search || r.users?.nama?.toLowerCase().includes(search.toLowerCase()) || r.users?.no_kp?.includes(search)
+  );
+
+  const exportData = () => {
+    const rows = filtered.map(r => ({
+      'Tarikh': r.tarikh,
+      'Nama': r.users?.nama || '',
+      'No KP': r.users?.no_kp || '',
+      'Kategori': KATEGORI_LABELS[r.users?.kategori || ''] || '',
+      'Jawatan': r.users?.jawatan || '',
+      'Bahagian': r.users?.bahagian || '',
+      'Jenis Punch': PUNCH_LABELS[r.punch_type] || r.punch_type,
+      'Masa': r.masa,
+      'Status': STATUS_LABELS[r.status] || r.status,
+      'Lokasi': r.lokasi || '',
+    }));
+    return rows;
+  };
+
+  const exportCSV = () => {
+    const rows = exportData();
+    if (!rows.length) return alert('Tiada data untuk dieksport');
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const csv = XLSX.utils.sheet_to_csv(ws);
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `laporan-kehadiran-${filters.bulan || filters.tarikh || 'semua'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportExcel = () => {
+    const rows = exportData();
+    if (!rows.length) return alert('Tiada data untuk dieksport');
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Kehadiran');
+    XLSX.writeFile(wb, `laporan-kehadiran-${filters.bulan || filters.tarikh || 'semua'}.xlsx`);
+  };
+
+  return (
+    <div>
+      <Header title="Laporan" subtitle="Laporan kehadiran dan eksport data" />
+      <div className="p-4 lg:p-8 space-y-6">
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> Penapis Laporan</CardTitle></CardHeader>
+          <CardContent>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label className="text-sm font-medium">Tarikh (pilihan)</label>
+                <Input type="date" value={filters.tarikh} onChange={e => setFilters({ ...filters, tarikh: e.target.value })} />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Bulan</label>
+                <Input type="month" value={filters.bulan} onChange={e => setFilters({ ...filters, bulan: e.target.value })} disabled={!!filters.tarikh} />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Kategori</label>
+                <select value={filters.kategori} onChange={e => setFilters({ ...filters, kategori: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                  <option value="">Semua</option>
+                  <option value="guru">Guru</option>
+                  <option value="akp">AKP</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Status</label>
+                <select value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                  <option value="">Semua</option>
+                  <option value="hadir">Hadir</option>
+                  <option value="lewat">Lewat</option>
+                  <option value="luar_radius">Luar Radius</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 mt-4">
+              <Button onClick={loadReport} disabled={loading}>{loading ? 'Memuatkan...' : 'Jana Laporan'}</Button>
+              <Button variant="outline" onClick={exportCSV} disabled={!filtered.length}><Download className="h-4 w-4" /> Eksport CSV</Button>
+              <Button variant="outline" onClick={exportExcel} disabled={!filtered.length}><Download className="h-4 w-4" /> Eksport Excel</Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {records.length > 0 && (
+          <>
+            <div className="relative max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Input placeholder="Cari dalam laporan..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
+            </div>
+            <Card>
+              <CardHeader><CardTitle>Hasil Laporan ({filtered.length} rekod)</CardTitle></CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-gray-500">
+                        <th className="pb-3 font-medium">Tarikh</th>
+                        <th className="pb-3 font-medium">Nama</th>
+                        <th className="pb-3 font-medium">Kategori</th>
+                        <th className="pb-3 font-medium">Masa</th>
+                        <th className="pb-3 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filtered.map(r => (
+                        <tr key={r.id} className="border-b last:border-0 hover:bg-gray-50">
+                          <td className="py-3">{formatDate(r.tarikh)}</td>
+                          <td className="py-3 font-medium">{r.users?.nama}</td>
+                          <td className="py-3"><Badge variant="info">{KATEGORI_LABELS[r.users?.kategori || ''] || '-'}</Badge></td>
+                          <td className="py-3">{r.masa?.slice(0, 5)}</td>
+                          <td className="py-3">
+                            <Badge variant={r.status === 'hadir' ? 'success' : r.status === 'lewat' ? 'warning' : 'danger'}>
+                              {STATUS_LABELS[r.status]}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

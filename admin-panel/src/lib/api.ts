@@ -1,0 +1,226 @@
+import { supabase } from './supabase';
+import { getToday } from './utils';
+import type { DashboardStats, User, Attendance, AuditLog, EmergencyRequest } from '@/types';
+
+export async function getDashboardStats(): Promise<DashboardStats> {
+  const today = getToday();
+
+  const { count: totalUsers } = await supabase
+    .from('users').select('*', { count: 'exact', head: true }).eq('status', 'aktif');
+
+  const { count: totalGuru } = await supabase
+    .from('users').select('*', { count: 'exact', head: true })
+    .eq('status', 'aktif').eq('kategori', 'guru');
+
+  const { count: totalAkp } = await supabase
+    .from('users').select('*', { count: 'exact', head: true })
+    .eq('status', 'aktif').eq('kategori', 'akp');
+
+  const { data: todayAttendance } = await supabase
+    .from('attendance').select('user_id, status')
+    .eq('tarikh', today).eq('punch_type', 'masuk_sekolah');
+
+  const hadir = todayAttendance?.filter(a => a.status === 'hadir').length || 0;
+  const lewat = todayAttendance?.filter(a => a.status === 'lewat').length || 0;
+  const luarRadius = todayAttendance?.filter(a => a.status === 'luar_radius').length || 0;
+  const punchedUsers = new Set(todayAttendance?.map(a => a.user_id));
+  const belumHadir = (totalGuru || 0) + (totalAkp || 0) - punchedUsers.size;
+
+  const { count: permohonanKecemasan } = await supabase
+    .from('emergency_requests').select('*', { count: 'exact', head: true })
+    .eq('status', 'menunggu_pengesahan');
+
+  return {
+    totalUsers: totalUsers || 0,
+    totalGuru: totalGuru || 0,
+    totalAkp: totalAkp || 0,
+    hadirHariIni: hadir,
+    belumHadir: Math.max(0, belumHadir),
+    lewat,
+    luarRadius,
+    permohonanKecemasan: permohonanKecemasan || 0,
+  };
+}
+
+export async function getTodayAttendance() {
+  const { data } = await supabase
+    .from('attendance')
+    .select('*, users(nama, no_kp, jawatan, kategori, bahagian)')
+    .eq('tarikh', getToday())
+    .order('masa', { ascending: false });
+  return (data || []) as Attendance[];
+}
+
+export async function getRecentActivity(limit = 10) {
+  const { data } = await supabase
+    .from('audit_logs')
+    .select('*, users(nama)')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  return (data || []) as AuditLog[];
+}
+
+export async function getPendingEmergencies() {
+  const { data } = await supabase
+    .from('emergency_requests')
+    .select('*, users(nama, no_kp, jawatan)')
+    .eq('status', 'menunggu_pengesahan')
+    .order('created_at', { ascending: false });
+  return (data || []) as EmergencyRequest[];
+}
+
+export async function getMonthlyAttendance() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const results: { day: string; hadir: number; lewat: number; tidak: number }[] = [];
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const { data } = await supabase
+      .from('attendance')
+      .select('status')
+      .eq('tarikh', dateStr)
+      .eq('punch_type', 'masuk_sekolah');
+
+    results.push({
+      day: String(d),
+      hadir: data?.filter(a => a.status === 'hadir').length || 0,
+      lewat: data?.filter(a => a.status === 'lewat').length || 0,
+      tidak: 0,
+    });
+  }
+  return results;
+}
+
+export async function getAttendanceTrend() {
+  const results: { bulan: string; guru: number; akp: number }[] = [];
+  const months = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+  const year = new Date().getFullYear();
+
+  for (let m = 0; m < 12; m++) {
+    const start = `${year}-${String(m + 1).padStart(2, '0')}-01`;
+    const end = `${year}-${String(m + 1).padStart(2, '0')}-31`;
+
+    const { data: guruData } = await supabase
+      .from('attendance')
+      .select('id, users!inner(kategori)')
+      .gte('tarikh', start).lte('tarikh', end)
+      .eq('punch_type', 'masuk_sekolah')
+      .eq('users.kategori', 'guru');
+
+    const { data: akpData } = await supabase
+      .from('attendance')
+      .select('id, users!inner(kategori)')
+      .gte('tarikh', start).lte('tarikh', end)
+      .eq('punch_type', 'masuk_sekolah')
+      .eq('users.kategori', 'akp');
+
+    results.push({
+      bulan: months[m],
+      guru: guruData?.length || 0,
+      akp: akpData?.length || 0,
+    });
+  }
+  return results;
+}
+
+export async function getAllUsers(kategori?: string) {
+  let query = supabase.from('users').select('*').order('nama');
+  if (kategori) query = query.eq('kategori', kategori);
+  const { data } = await query;
+  return (data || []) as User[];
+}
+
+export async function createUser(user: Partial<User>) {
+  return supabase.from('users').insert(user).select().single();
+}
+
+export async function updateUser(id: string, updates: Partial<User>) {
+  return supabase.from('users').update(updates).eq('id', id).select().single();
+}
+
+export async function deleteUser(id: string) {
+  return supabase.from('users').delete().eq('id', id);
+}
+
+export async function getAllLocations() {
+  const { data } = await supabase.from('locations').select('*').order('nama_lokasi');
+  return data || [];
+}
+
+export async function getAllDevices() {
+  const { data } = await supabase
+    .from('devices')
+    .select('*, users(nama, no_kp, kategori)')
+    .order('created_at', { ascending: false });
+  return data || [];
+}
+
+export async function getSettings() {
+  const { data } = await supabase.from('settings').select('*').limit(1).single();
+  return data;
+}
+
+export async function updateSettings(id: string, updates: Record<string, unknown>) {
+  return supabase.from('settings').update(updates).eq('id', id).select().single();
+}
+
+export async function getAuditLogs(limit = 100) {
+  const { data } = await supabase
+    .from('audit_logs')
+    .select('*, users(nama)')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  return (data || []) as AuditLog[];
+}
+
+export async function getWorkSchedules() {
+  const { data } = await supabase
+    .from('work_schedules')
+    .select('*, users(nama, kategori, no_kp)')
+    .order('created_at', { ascending: false });
+  return data || [];
+}
+
+export async function getLeaveRecords() {
+  const { data } = await supabase
+    .from('leave_records')
+    .select('*, users(nama, kategori)')
+    .order('created_at', { ascending: false });
+  return data || [];
+}
+
+export async function getAnnouncements() {
+  const { data } = await supabase
+    .from('announcements')
+    .select('*')
+    .order('created_at', { ascending: false });
+  return data || [];
+}
+
+export async function getAttendanceReport(filters: {
+  tarikh?: string;
+  bulan?: string;
+  kategori?: string;
+  status?: string;
+}) {
+  let query = supabase
+    .from('attendance')
+    .select('*, users(nama, no_kp, jawatan, kategori, bahagian)');
+
+  if (filters.tarikh) query = query.eq('tarikh', filters.tarikh);
+  if (filters.bulan) {
+    const [y, m] = filters.bulan.split('-');
+    query = query.gte('tarikh', `${y}-${m}-01`).lte('tarikh', `${y}-${m}-31`);
+  }
+  if (filters.status) query = query.eq('status', filters.status);
+
+  const { data } = await query.order('tarikh', { ascending: false }).order('masa', { ascending: false });
+  let results = data || [];
+  if (filters.kategori) {
+    results = results.filter((r: Attendance) => r.users?.kategori === filters.kategori);
+  }
+  return results as Attendance[];
+}
