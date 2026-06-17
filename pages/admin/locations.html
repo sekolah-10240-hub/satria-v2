@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Pengurusan Lokasi</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/geofencing.js"></script>
+  <script src="/js/map.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAdmin.initPage('locations')) return;
+
+      document.getElementById('app').innerHTML = SatriaAdmin.renderLayout('locations', `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem">
+          <div><h1 class="page-title" style="margin:0">Pengurusan Lokasi</h1>
+          <p class="page-subtitle" style="margin:0">Tambah dan urus lokasi geofencing</p></div>
+          <button class="btn btn-primary" id="btn-add">+ Tambah Lokasi</button>
+        </div>
+        <div class="map-container" id="admin-map" style="height:350px;margin-bottom:1.5rem"></div>
+        <div id="locations-list"><div class="empty-state"><p>Memuatkan...</p></div></div>
+      `);
+
+      let locations = await satriaDB.getAllLocations();
+      let clickMarker = null;
+
+      SatriaMap.init('admin-map', { zoom: 15 });
+      SatriaMap.addAllLocations('admin-map', locations.filter(l => l.status === 'aktif'));
+
+      SatriaMap.enableClickToPlace('admin-map', (lat, lng) => {
+        if (clickMarker) SatriaMap.getMap('admin-map').removeLayer(clickMarker);
+        clickMarker = L.marker([lat, lng]).addTo(SatriaMap.getMap('admin-map'));
+        window._clickedLat = lat;
+        window._clickedLng = lng;
+        SatriaUtils.showToast(`Lokasi dipilih: ${lat.toFixed(6)}, ${lng.toFixed(6)}`, 'info');
+      });
+
+      function renderList() {
+        const container = document.getElementById('locations-list');
+        if (!locations.length) {
+          container.innerHTML = '<div class="empty-state"><p>Tiada lokasi</p></div>';
+          return;
+        }
+        container.innerHTML = `<div class="table-wrapper"><table class="table">
+          <thead><tr><th>Nama</th><th>Jenis</th><th>Lat</th><th>Lng</th><th>Radius</th><th>Status</th><th>Tindakan</th></tr></thead>
+          <tbody>${locations.map(l => `<tr>
+            <td><strong>${SatriaUtils.escapeHtml(l.nama_lokasi)}</strong></td>
+            <td>${l.jenis_lokasi}</td>
+            <td>${l.latitude.toFixed(4)}</td>
+            <td>${l.longitude.toFixed(4)}</td>
+            <td>${l.radius_meter}m</td>
+            <td>${SatriaUtils.statusBadge(l.status)}</td>
+            <td style="white-space:nowrap">
+              <button class="btn btn-sm btn-secondary" onclick="editLocation('${l.id}')">Edit</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteLocation('${l.id}')">Padam</button>
+            </td>
+          </tr>`).join('')}</tbody></table></div>`;
+      }
+      renderList();
+
+      document.getElementById('btn-add').addEventListener('click', () => showLocationForm());
+
+      window.showLocationForm = async function(existing) {
+        const result = await SatriaUtils.showModal(
+          existing ? 'Kemaskini Lokasi' : 'Tambah Lokasi',
+          `<div class="form-group"><label class="form-label">Nama Lokasi</label>
+           <input class="form-input" id="f-nama" value="${existing?.nama_lokasi || ''}"></div>
+           <div class="form-group"><label class="form-label">Latitude</label>
+           <input class="form-input" id="f-lat" type="number" step="any" value="${existing?.latitude || window._clickedLat || ''}"></div>
+           <div class="form-group"><label class="form-label">Longitude</label>
+           <input class="form-input" id="f-lng" type="number" step="any" value="${existing?.longitude || window._clickedLng || ''}"></div>
+           <div class="form-group"><label class="form-label">Radius (meter)</label>
+           <input class="form-input" id="f-radius" type="number" value="${existing?.radius_meter || 100}"></div>
+           <div class="form-group"><label class="form-label">Jenis Lokasi</label>
+           <select class="form-select" id="f-jenis">
+             <option value="sekolah" ${existing?.jenis_lokasi==='sekolah'?'selected':''}>Sekolah</option>
+             <option value="kelas" ${existing?.jenis_lokasi==='kelas'?'selected':''}>Kelas</option>
+             <option value="makmal" ${existing?.jenis_lokasi==='makmal'?'selected':''}>Makmal</option>
+             <option value="dewan" ${existing?.jenis_lokasi==='dewan'?'selected':''}>Dewan</option>
+             <option value="bilik_guru" ${existing?.jenis_lokasi==='bilik_guru'?'selected':''}>Bilik Guru</option>
+           </select></div>
+           <p class="form-hint">Klik pada peta untuk memilih koordinat</p>`,
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Simpan', class: 'btn-primary' }]
+        );
+        if (result !== 1) return;
+
+        const data = {
+          nama_lokasi: document.getElementById('f-nama').value,
+          latitude: parseFloat(document.getElementById('f-lat').value),
+          longitude: parseFloat(document.getElementById('f-lng').value),
+          radius_meter: parseInt(document.getElementById('f-radius').value),
+          jenis_lokasi: document.getElementById('f-jenis').value,
+          status: 'aktif'
+        };
+
+        if (!data.nama_lokasi || !data.latitude || !data.longitude) {
+          SatriaUtils.showToast('Sila lengkapkan semua medan.', 'warning');
+          return;
+        }
+
+        if (existing) {
+          await satriaDB.updateLocation(existing.id, data);
+        } else {
+          await satriaDB.createLocation(data);
+        }
+
+        locations = await satriaDB.getAllLocations();
+        SatriaMap.destroy('admin-map');
+        SatriaMap.init('admin-map', { zoom: 15 });
+        SatriaMap.addAllLocations('admin-map', locations.filter(l => l.status === 'aktif'));
+        renderList();
+        SatriaUtils.showToast('Lokasi berjaya disimpan.', 'success');
+      };
+
+      window.editLocation = (id) => {
+        const loc = locations.find(l => l.id === id);
+        if (loc) showLocationForm(loc);
+      };
+
+      window.deleteLocation = async (id) => {
+        const confirmed = await SatriaUtils.showModal('Padam Lokasi', '<p>Adakah anda pasti?</p>',
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Padam', class: 'btn-danger' }]);
+        if (confirmed !== 1) return;
+        await satriaDB.deleteLocation(id);
+        locations = await satriaDB.getAllLocations();
+        renderList();
+        SatriaUtils.showToast('Lokasi dipadam.', 'success');
+      };
+    });
+  </script>
+</body>
+</html>

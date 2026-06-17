@@ -1,0 +1,226 @@
+# SATRIA v2.0
+
+**Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran**
+
+Sistem kehadiran sekolah moden dengan login No KP + biometrik (WebAuthn), geofencing GPS, selfie verification, dan dashboard admin/guru.
+
+---
+
+## Teknologi
+
+| Komponen | Teknologi |
+|----------|-----------|
+| Frontend | HTML5, CSS3, Vanilla JavaScript |
+| Backend / DB | Supabase (PostgreSQL) |
+| Hosting | Vercel |
+| Peta | OpenStreetMap + Leaflet.js |
+| Biometrik | WebAuthn (Face ID, Touch ID, Fingerprint, Windows Hello) |
+| PWA | Service Worker + manifest.json |
+
+---
+
+## Struktur Folder
+
+```
+SATRIA V.2/
+├── index.html              # Halaman log masuk
+├── manifest.json           # PWA manifest
+├── sw.js                   # Service worker
+├── offline.html            # Halaman luar talian
+├── vercel.json             # Konfigurasi Vercel
+├── assets/icons/           # Ikon PWA (192, 512)
+├── css/
+│   ├── variables.css       # Design tokens
+│   ├── base.css            # Reset & utiliti
+│   ├── components.css      # Komponen UI
+│   ├── auth.css            # Halaman login
+│   └── dashboard.css       # Layout dashboard
+├── js/
+│   ├── config.js           # Konfigurasi Supabase
+│   ├── utils.js            # Fungsi utiliti
+│   ├── supabase-client.js  # API database
+│   ├── webauthn.js         # Biometrik
+│   ├── auth.js             # Autentikasi
+│   ├── geofencing.js       # GPS & radius
+│   ├── map.js              # Peta Leaflet
+│   ├── camera.js           # Selfie
+│   ├── punch.js            # Punch kehadiran
+│   ├── device.js           # Pendaftaran peranti
+│   ├── notifications.js    # Notifikasi
+│   ├── reports.js          # Laporan & eksport
+│   └── admin.js            # Modul admin
+├── pages/
+│   ├── teacher/dashboard.html
+│   └── admin/              # 8 halaman pentadbir
+└── supabase/
+    ├── schema.sql          # Skema database
+    └── policies-anon.sql   # Polisi RLS
+```
+
+---
+
+## Langkah 1: Setup Supabase
+
+### 1.1 Cipta Projek
+
+1. Pergi ke [supabase.com](https://supabase.com) → **New Project**
+2. Namakan projek: `satria-attendance`
+3. Pilih region terdekat (Singapore)
+4. Simpan **database password**
+
+### 1.2 Jalankan SQL Schema
+
+1. Buka **SQL Editor** di dashboard Supabase
+2. Salin kandungan `supabase/schema.sql` → **Run**
+3. Salin kandungan `supabase/policies-anon.sql` → **Run**
+
+### 1.3 Setup Storage
+
+1. Pergi ke **Storage** → **New Bucket**
+2. Cipta bucket: `selfies` (Private)
+3. Cipta bucket: `avatars` (Public)
+4. Cipta bucket: `logos` (Public)
+
+Untuk bucket `selfies`, tambah policy:
+- **INSERT**: Allow anon
+- **SELECT**: Allow anon
+
+### 1.4 Dapatkan API Keys
+
+1. **Settings** → **API**
+2. Salin **Project URL** dan **anon public key**
+
+### 1.5 Kemaskini Config
+
+Edit `js/config.js`:
+
+```javascript
+const SATRIA_CONFIG = {
+  supabase: {
+    url: 'https://xxxxx.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+  },
+  // ...
+};
+```
+
+---
+
+## Langkah 2: Deploy ke Vercel
+
+### 2.1 Push ke GitHub
+
+```bash
+cd "SATRIA V.2"
+git init
+git add .
+git commit -m "Initial SATRIA v2.0"
+git remote add origin https://github.com/USERNAME/satria-v2.git
+git push -u origin main
+```
+
+### 2.2 Import di Vercel
+
+1. Pergi ke [vercel.com](https://vercel.com) → **Add New Project**
+2. Import repositori GitHub
+3. Framework Preset: **Other**
+4. Root Directory: `.` (default)
+5. Klik **Deploy**
+
+### 2.3 Konfigurasi Domain (Penting untuk WebAuthn)
+
+WebAuthn memerlukan **HTTPS** dan domain yang konsisten.
+
+1. Vercel beri domain percuma: `satria-xxx.vercel.app`
+2. Kemaskini `js/config.js` → `webauthn.rpId` akan auto guna hostname
+3. Untuk domain custom: tambah di Vercel → **Domains**
+
+---
+
+## Langkah 3: Ujian Sistem
+
+### Akaun Default (Selepas schema.sql)
+
+| Role | No KP | Nama |
+|------|-------|------|
+| Admin | `800101015432` | Admin SATRIA |
+| Guru | `850505055678` | Cikgu Ahmad |
+
+### Aliran Ujian
+
+1. Buka `https://your-domain.vercel.app`
+2. Masukkan No KP guru
+3. Sahkan biometrik (Face ID / Fingerprint)
+4. Peranti didaftarkan automatik
+5. Benarkan akses **GPS** dan **Kamera**
+6. Punch kehadiran dalam radius lokasi
+
+### Pasang PWA
+
+- **Android**: Chrome → Menu → "Add to Home Screen"
+- **iPhone**: Safari → Share → "Add to Home Screen"
+- **Desktop**: Chrome → ikon install di address bar
+
+---
+
+## Ciri-ciri Utama
+
+### Guru
+- Login No KP + biometrik
+- Dashboard dengan jam digital, status, GPS
+- 4 jenis punch (masuk/keluar sekolah & kelas)
+- Peta geofencing masa nyata
+- Selfie verification
+- Mod kecemasan
+
+### Admin
+- Dashboard statistik & carta
+- Pengurusan guru, lokasi, peranti
+- Kelulusan permohonan kecemasan
+- Laporan (CSV, Excel, PDF)
+- Audit log
+- Tetapan sistem
+
+---
+
+## Keperluan Peranti
+
+| Ciri | Keperluan |
+|------|-----------|
+| Biometrik | HTTPS + peranti dengan Face ID / Fingerprint |
+| GPS | Benarkan lokasi dalam browser |
+| Kamera | Benarkan kamera untuk selfie |
+| Internet | Diperlukan (offline.html untuk ralat rangkaian) |
+
+---
+
+## Keselamatan
+
+- HTTPS wajib (Vercel auto SSL)
+- WebAuthn untuk autentikasi biometrik
+- Pendaftaran peranti (1 peranti/guru default)
+- Geofencing radius
+- Selfie verification
+- Audit log semua aktiviti
+- Input validation & XSS protection
+- Headers keselamatan (vercel.json)
+
+> **Nota Production**: Untuk keselamatan tahap enterprise, migrasikan API kritikal ke Supabase Edge Functions dengan service role key.
+
+---
+
+## Penyelesaian Masalah
+
+| Masalah | Penyelesaian |
+|---------|-------------|
+| Biometrik tidak berfungsi | Pastikan HTTPS, bukan localhost HTTP |
+| GPS ditolak | Benarkan lokasi di tetapan browser |
+| Punch luar radius | Admin kemaskini koordinat lokasi |
+| No KP tidak dijumpai | Admin tambah guru di panel admin |
+| Had peranti dicapai | Admin nyahaktifkan peranti lama |
+
+---
+
+## Lesen
+
+Dibangunkan untuk kegunaan sekolah. © 2026 SATRIA.

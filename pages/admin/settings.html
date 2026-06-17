@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Tetapan</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAdmin.initPage('settings')) return;
+
+      const settings = await satriaDB.getSettings();
+
+      document.getElementById('app').innerHTML = SatriaAdmin.renderLayout('settings', `
+        <h1 class="page-title">Tetapan Sistem</h1>
+        <div class="card" style="max-width:600px">
+          <form id="settings-form">
+            <div class="form-group">
+              <label class="form-label">Nama Sekolah</label>
+              <input class="form-input" id="school_name" value="${SatriaUtils.escapeHtml(settings?.school_name || '')}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Warna Utama</label>
+              <input class="form-input" id="primary_color" type="color" value="${settings?.primary_color || '#184D47'}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Had Peranti Setiap Guru</label>
+              <input class="form-input" id="max_devices" type="number" min="1" max="5" value="${settings?.max_devices_per_user || 1}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ambang Lewat (minit selepas 7:30 pagi)</label>
+              <input class="form-input" id="late_threshold" type="number" min="0" value="${settings?.late_threshold_minutes || 15}">
+            </div>
+            <div class="form-group">
+              <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer">
+                <input type="checkbox" id="gps_required" ${settings?.gps_required ? 'checked' : ''}> GPS Diperlukan
+              </label>
+            </div>
+            <div class="form-group">
+              <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer">
+                <input type="checkbox" id="selfie_required" ${settings?.selfie_required !== false ? 'checked' : ''}> Selfie Diperlukan
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary">Simpan Tetapan</button>
+          </form>
+        </div>
+      `);
+
+      document.getElementById('settings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const updates = {
+          school_name: document.getElementById('school_name').value,
+          primary_color: document.getElementById('primary_color').value,
+          max_devices_per_user: parseInt(document.getElementById('max_devices').value),
+          late_threshold_minutes: parseInt(document.getElementById('late_threshold').value),
+          gps_required: document.getElementById('gps_required').checked,
+          selfie_required: document.getElementById('selfie_required').checked
+        };
+        await satriaDB.updateSettings(updates);
+        await satriaDB.logAudit(SatriaAuth.getUser().id, 'Kemaskini Tetapan', updates);
+        SatriaUtils.showToast('Tetapan berjaya disimpan.', 'success');
+      });
+    });
+  </script>
+</body>
+</html>

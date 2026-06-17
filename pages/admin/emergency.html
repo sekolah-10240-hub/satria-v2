@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Permohonan Kecemasan</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/map.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAdmin.initPage('emergency')) return;
+
+      document.getElementById('app').innerHTML = SatriaAdmin.renderLayout('emergency', `
+        <h1 class="page-title">Permohonan Kecemasan</h1>
+        <div class="filter-chips" id="filter-chips">
+          <button class="chip active" data-filter="menunggu_pengesahan">Menunggu</button>
+          <button class="chip" data-filter="diluluskan">Diluluskan</button>
+          <button class="chip" data-filter="ditolak">Ditolak</button>
+          <button class="chip" data-filter="">Semua</button>
+        </div>
+        <div id="emergency-list"><div class="empty-state"><p>Memuatkan...</p></div></div>
+      `);
+
+      async function loadRequests(status) {
+        const requests = await satriaDB.getEmergencyRequests(status || undefined);
+        const container = document.getElementById('emergency-list');
+
+        if (!requests.length) {
+          container.innerHTML = '<div class="empty-state"><p>Tiada permohonan</p></div>';
+          return;
+        }
+
+        container.innerHTML = requests.map(r => `
+          <div class="card" style="margin-bottom:1rem">
+            <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:1rem">
+              <div>
+                <strong>${SatriaUtils.escapeHtml(r.users?.nama || '')}</strong>
+                <p style="font-size:0.8rem;color:var(--color-text-muted)">${r.users?.no_kp || ''} &bull; ${SatriaUtils.formatDateShort(r.created_at)}</p>
+                <p style="margin-top:0.5rem">${SatriaUtils.escapeHtml(r.sebab)}</p>
+                ${r.ulasan_admin ? `<p style="margin-top:0.5rem;font-size:0.85rem;color:var(--color-text-secondary)"><em>Ulasan: ${SatriaUtils.escapeHtml(r.ulasan_admin)}</em></p>` : ''}
+              </div>
+              <div style="text-align:right">
+                ${SatriaUtils.statusBadge(r.status)}
+                ${r.selfie_url ? `<img src="${r.selfie_url}" style="width:80px;height:80px;border-radius:8px;object-fit:cover;margin-top:0.5rem" alt="Selfie">` : ''}
+              </div>
+            </div>
+            ${r.status === 'menunggu_pengesahan' ? `
+              <div style="display:flex;gap:0.5rem;margin-top:1rem">
+                <button class="btn btn-primary btn-sm" onclick="approveRequest('${r.id}')">✓ Luluskan</button>
+                <button class="btn btn-danger btn-sm" onclick="rejectRequest('${r.id}')">✕ Tolak</button>
+              </div>
+            ` : ''}
+          </div>
+        `).join('');
+      }
+
+      await loadRequests('menunggu_pengesahan');
+
+      document.querySelectorAll('#filter-chips .chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('#filter-chips .chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          loadRequests(chip.dataset.filter);
+        });
+      });
+
+      window.approveRequest = async (id) => {
+        const admin = SatriaAuth.getUser();
+        await satriaDB.updateEmergencyRequest(id, {
+          status: 'diluluskan', reviewed_by: admin.id, reviewed_at: new Date().toISOString()
+        });
+        await satriaDB.logAudit(admin.id, 'Kelulusan Permohonan Kecemasan', { requestId: id });
+        SatriaUtils.showToast('Permohonan diluluskan.', 'success');
+        loadRequests('menunggu_pengesahan');
+      };
+
+      window.rejectRequest = async (id) => {
+        const result = await SatriaUtils.showModal('Tolak Permohonan',
+          '<div class="form-group"><label class="form-label">Ulasan</label><textarea class="form-textarea" id="reject-reason" rows="2"></textarea></div>',
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Tolak', class: 'btn-danger' }]);
+        if (result !== 1) return;
+        const admin = SatriaAuth.getUser();
+        await satriaDB.updateEmergencyRequest(id, {
+          status: 'ditolak', ulasan_admin: document.getElementById('reject-reason')?.value,
+          reviewed_by: admin.id, reviewed_at: new Date().toISOString()
+        });
+        await satriaDB.logAudit(admin.id, 'Penolakan Permohonan Kecemasan', { requestId: id });
+        SatriaUtils.showToast('Permohonan ditolak.', 'warning');
+        loadRequests('menunggu_pengesahan');
+      };
+    });
+  </script>
+</body>
+</html>

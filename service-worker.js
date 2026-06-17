@@ -1,0 +1,95 @@
+/**
+ * SATRIA Service Worker
+ * Progressive Web App - Offline Support
+ */
+const CACHE_NAME = 'satria-v2.0.0';
+const STATIC_ASSETS = [
+  '/',
+  '/index.html',
+  '/offline.html',
+  '/manifest.json',
+  '/css/variables.css',
+  '/css/base.css',
+  '/css/components.css',
+  '/css/auth.css',
+  '/css/dashboard.css',
+  '/js/config.js',
+  '/js/utils.js',
+  '/js/supabase-client.js',
+  '/js/webauthn.js',
+  '/js/auth.js',
+  '/js/geofencing.js',
+  '/js/map.js',
+  '/js/camera.js',
+  '/js/punch.js',
+  '/js/notifications.js',
+  '/js/device.js',
+  '/js/reports.js',
+  '/js/admin.js',
+  '/assets/icons/icon-192.png',
+  '/assets/icons/icon-512.png',
+  '/pages/teacher/dashboard.html',
+  '/pages/admin/dashboard.html'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(STATIC_ASSETS))
+      .then(() => self.skipWaiting())
+      .catch((err) => console.warn('Cache install partial fail:', err))
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+
+  // Skip non-GET and external API calls
+  if (request.method !== 'GET') return;
+  if (url.origin !== self.location.origin && !url.hostname.includes('tile.openstreetmap.org')) {
+    return;
+  }
+
+  // Network-first for API/Supabase
+  if (url.hostname.includes('supabase')) return;
+
+  // Cache-first for static assets
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const fetchPromise = fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() => cached || caches.match('/offline.html'));
+
+      return cached || fetchPromise;
+    })
+  );
+});
+
+self.addEventListener('push', (event) => {
+  const data = event.data?.json() || {};
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'SATRIA', {
+      body: data.body || 'Notifikasi baru',
+      icon: '/assets/icons/icon-192.png',
+      badge: '/assets/icons/icon-192.png',
+      vibrate: [200, 100, 200]
+    })
+  );
+});

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#184D47">
+  <meta name="description" content="SATRIA - Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>SATRIA - Log Masuk</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+  <!-- Splash Screen -->
+  <div class="splash-screen" id="splash">
+    <div class="splash-logo">
+      <svg viewBox="0 0 100 100" width="120" height="120">
+        <rect width="100" height="100" rx="20" fill="rgba(255,255,255,0.15)"/>
+        <text x="50" y="58" text-anchor="middle" fill="white" font-size="28" font-weight="800" font-family="Inter,sans-serif">S</text>
+      </svg>
+    </div>
+    <div class="splash-title">SATRIA</div>
+    <div class="splash-subtitle">Sistem Kehadiran Moden</div>
+    <div class="splash-loader"></div>
+  </div>
+
+  <div class="auth-page">
+    <div class="auth-container">
+      <div class="auth-logo">
+        <div class="auth-logo-icon">
+          <svg viewBox="0 0 48 48"><path d="M24 4L4 14v20l20 10 20-10V14L24 4zm0 4.5l14 7v17l-14 7-14-7v-17l14-7z" fill="white"/><circle cx="24" cy="24" r="6" fill="white"/></svg>
+        </div>
+        <h1>SATRIA</h1>
+        <p>Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran</p>
+      </div>
+
+      <div class="auth-card">
+        <!-- Step 1: IC Input -->
+        <div class="auth-step active" id="step-ic">
+          <h2>Log Masuk</h2>
+          <p class="subtitle">Masukkan nombor kad pengenalan anda</p>
+          <div id="auth-error" class="auth-error hidden"></div>
+          <form id="login-form">
+            <div class="form-group">
+              <label class="form-label" for="no-kp">Nombor Kad Pengenalan</label>
+              <input type="text" id="no-kp" class="form-input" placeholder="000000-00-0000"
+                     maxlength="14" inputmode="numeric" autocomplete="off" required>
+              <p class="form-hint">12 digit tanpa ruang</p>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="btn-login">
+              Teruskan
+            </button>
+          </form>
+        </div>
+
+        <!-- Step 2: Biometric -->
+        <div class="auth-step" id="step-biometric">
+          <div class="auth-success-user" id="user-preview"></div>
+          <div class="auth-biometric">
+            <div class="biometric-icon">🔐</div>
+            <p class="biometric-text">
+              Sahkan identiti anda menggunakan<br>
+              <strong>Face ID</strong> atau <strong>Fingerprint</strong>
+            </p>
+          </div>
+          <button class="btn btn-primary btn-block btn-lg" id="btn-biometric">
+            Sahkan Biometrik
+          </button>
+          <button class="btn btn-ghost btn-block" id="btn-back" style="color:rgba(255,255,255,0.7);margin-top:0.5rem">
+            Kembali
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-footer">
+      <p>&copy; 2026 SATRIA Attendance System v2.0</p>
+      <p>Perlu HTTPS untuk biometrik &amp; GPS</p>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/webauthn.js"></script>
+  <script src="/js/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Hide splash
+      setTimeout(() => document.getElementById('splash').classList.add('hidden'), 1500);
+
+      // Redirect if logged in
+      if (SatriaAuth.isLoggedIn()) {
+        SatriaAuth.redirectByRole();
+        return;
+      }
+
+      satriaDB.init();
+
+      // Check biometric support
+      const bioSupported = await SatriaWebAuthn.isPlatformAuthenticatorAvailable();
+      if (!bioSupported) {
+        showError('Peranti anda tidak menyokong Face ID atau Fingerprint.');
+      }
+
+      // IC formatting
+      const icInput = document.getElementById('no-kp');
+      icInput.addEventListener('input', (e) => {
+        let val = e.target.value.replace(/\D/g, '');
+        if (val.length > 6 && val.length <= 8) val = val.slice(0,6) + '-' + val.slice(6);
+        else if (val.length > 8) val = val.slice(0,6) + '-' + val.slice(6,8) + '-' + val.slice(8,12);
+        e.target.value = val;
+      });
+
+      let pendingUser = null;
+
+      function showError(msg) {
+        const el = document.getElementById('auth-error');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      function hideError() {
+        document.getElementById('auth-error').classList.add('hidden');
+      }
+
+      function showStep(step) {
+        document.querySelectorAll('.auth-step').forEach(s => s.classList.remove('active'));
+        document.getElementById(`step-${step}`).classList.add('active');
+      }
+
+      // Step 1: Verify IC
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideError();
+        const noKp = icInput.value.replace(/\D/g, '');
+
+        if (!SatriaUtils.validateIC(noKp)) {
+          showError('Nombor kad pengenalan tidak sah. Mesti 12 digit.');
+          return;
+        }
+
+        SatriaUtils.showLoading('Menyemak...');
+        try {
+          const user = await satriaDB.getUserByIC(noKp);
+          SatriaUtils.hideLoading();
+
+          if (!user) {
+            showError('Nombor kad pengenalan tidak dijumpai dalam sistem.');
+            return;
+          }
+
+          pendingUser = user;
+          document.getElementById('user-preview').innerHTML = `
+            <div class="avatar">${SatriaUtils.getInitials(user.nama)}</div>
+            <h3>${SatriaUtils.escapeHtml(user.nama)}</h3>
+            <p>${SatriaUtils.escapeHtml(user.jawatan || 'Guru')}</p>
+          `;
+          showStep('biometric');
+        } catch (err) {
+          SatriaUtils.hideLoading();
+          showError('Ralat sistem. Sila cuba lagi.');
+        }
+      });
+
+      // Step 2: Biometric
+      document.getElementById('btn-biometric').addEventListener('click', async () => {
+        if (!pendingUser) return;
+        hideError();
+        SatriaUtils.showLoading('Mengesahkan biometrik...');
+
+        try {
+          const user = await SatriaAuth.login(pendingUser.no_kp);
+          SatriaUtils.hideLoading();
+          SatriaUtils.showToast(`Selamat datang, ${user.nama}!`, 'success');
+          setTimeout(() => SatriaAuth.redirectByRole(), 500);
+        } catch (err) {
+          SatriaUtils.hideLoading();
+          showError(err.message);
+          showStep('ic');
+        }
+      });
+
+      document.getElementById('btn-back').addEventListener('click', () => {
+        pendingUser = null;
+        hideError();
+        showStep('ic');
+      });
+
+      // Register service worker
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>

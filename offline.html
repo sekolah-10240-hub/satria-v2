@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Luar Talian</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(160deg, #184D47, #0D2B27);
+      color: white;
+      text-align: center;
+      padding: 2rem;
+    }
+    .container { max-width: 400px; }
+    .icon { font-size: 4rem; margin-bottom: 1.5rem; }
+    h1 { font-size: 2rem; font-weight: 800; letter-spacing: 4px; margin-bottom: 0.5rem; }
+    p { opacity: 0.8; line-height: 1.6; margin-bottom: 2rem; }
+    button {
+      background: white; color: #184D47; border: none;
+      padding: 0.875rem 2rem; border-radius: 12px;
+      font-weight: 600; font-size: 1rem; cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="icon">📡</div>
+    <h1>SATRIA</h1>
+    <p>Anda sedang luar talian. Sambungan internet diperlukan untuk log masuk dan punch kehadiran.</p>
+    <button onclick="location.reload()">Cuba Semula</button>
+  </div>
+</body>
+</html>

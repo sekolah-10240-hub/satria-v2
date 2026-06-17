@@ -1,0 +1,392 @@
+/**
+ * SATRIA Supabase Client
+ */
+class SatriaDB {
+  constructor() {
+    this.client = null;
+    this.initialized = false;
+  }
+
+  init() {
+    if (this.initialized) return this.client;
+    if (typeof supabase === 'undefined') {
+      console.error('Supabase JS library not loaded');
+      return null;
+    }
+    this.client = supabase.createClient(
+      SATRIA_CONFIG.supabase.url,
+      SATRIA_CONFIG.supabase.anonKey
+    );
+    this.initialized = true;
+    return this.client;
+  }
+
+  get db() {
+    return this.init();
+  }
+
+  // Users
+  async getUserByIC(noKp) {
+    const { data, error } = await this.db
+      .from('users')
+      .select('*')
+      .eq('no_kp', noKp.replace(/[-\s]/g, ''))
+      .eq('status', 'aktif')
+      .single();
+    if (error) return null;
+    return data;
+  }
+
+  async getUserById(id) {
+    const { data, error } = await this.db
+      .from('users')
+      .select('*')
+      .eq('id', id)
+      .single();
+    if (error) return null;
+    return data;
+  }
+
+  async getAllUsers() {
+    const { data, error } = await this.db
+      .from('users')
+      .select('*')
+      .order('nama');
+    return error ? [] : data;
+  }
+
+  async createUser(user) {
+    const { data, error } = await this.db
+      .from('users')
+      .insert(user)
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async updateUser(id, updates) {
+    const { data, error } = await this.db
+      .from('users')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async deleteUser(id) {
+    const { error } = await this.db.from('users').delete().eq('id', id);
+    return !error;
+  }
+
+  // Devices
+  async getDevicesByUser(userId) {
+    const { data } = await this.db
+      .from('devices')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    return data || [];
+  }
+
+  async registerDevice(userId, deviceId, deviceName, browser) {
+    const { data, error } = await this.db
+      .from('devices')
+      .upsert({
+        user_id: userId,
+        device_id: deviceId,
+        device_name: deviceName,
+        browser,
+        status: 'aktif',
+        last_used_at: new Date().toISOString()
+      }, { onConflict: 'user_id,device_id' })
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async isDeviceRegistered(userId, deviceId) {
+    const { data } = await this.db
+      .from('devices')
+      .select('id, status')
+      .eq('user_id', userId)
+      .eq('device_id', deviceId)
+      .eq('status', 'aktif')
+      .single();
+    return !!data;
+  }
+
+  async deactivateDevice(id) {
+    return this.db.from('devices').update({ status: 'tidak_aktif' }).eq('id', id);
+  }
+
+  async getAllDevices() {
+    const { data } = await this.db
+      .from('devices')
+      .select('*, users(nama, no_kp)')
+      .order('created_at', { ascending: false });
+    return data || [];
+  }
+
+  // Biometric
+  async saveBiometricCredential(userId, credentialId, publicKey, deviceId) {
+    const { data, error } = await this.db
+      .from('biometric_credentials')
+      .upsert({
+        user_id: userId,
+        credential_id: credentialId,
+        public_key: publicKey,
+        device_id: deviceId
+      }, { onConflict: 'credential_id' })
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async getBiometricCredentials(userId) {
+    const { data } = await this.db
+      .from('biometric_credentials')
+      .select('*')
+      .eq('user_id', userId);
+    return data || [];
+  }
+
+  // Locations
+  async getActiveLocations() {
+    const { data } = await this.db
+      .from('locations')
+      .select('*')
+      .eq('status', 'aktif')
+      .order('nama_lokasi');
+    return data || [];
+  }
+
+  async getAllLocations() {
+    const { data } = await this.db
+      .from('locations')
+      .select('*')
+      .order('nama_lokasi');
+    return data || [];
+  }
+
+  async createLocation(location) {
+    const { data, error } = await this.db
+      .from('locations')
+      .insert(location)
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async updateLocation(id, updates) {
+    const { data, error } = await this.db
+      .from('locations')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async deleteLocation(id) {
+    const { error } = await this.db.from('locations').delete().eq('id', id);
+    return !error;
+  }
+
+  // Attendance
+  async createAttendance(record) {
+    const { data, error } = await this.db
+      .from('attendance')
+      .insert(record)
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async getAttendanceByUser(userId, date) {
+    const { data } = await this.db
+      .from('attendance')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('tarikh', date)
+      .order('masa');
+    return data || [];
+  }
+
+  async getAttendanceByDate(date) {
+    const { data } = await this.db
+      .from('attendance')
+      .select('*, users(nama, no_kp, jawatan)')
+      .eq('tarikh', date)
+      .order('masa');
+    return data || [];
+  }
+
+  async getAttendanceFiltered(filters = {}) {
+    let query = this.db
+      .from('attendance')
+      .select('*, users(nama, no_kp, jawatan, jabatan)');
+
+    if (filters.tarikh) query = query.eq('tarikh', filters.tarikh);
+    if (filters.bulan) {
+      const [year, month] = filters.bulan.split('-');
+      const start = `${year}-${month}-01`;
+      const end = `${year}-${month}-31`;
+      query = query.gte('tarikh', start).lte('tarikh', end);
+    }
+    if (filters.status) query = query.eq('status', filters.status);
+    if (filters.user_id) query = query.eq('user_id', filters.user_id);
+
+    const { data } = await query.order('tarikh', { ascending: false }).order('masa', { ascending: false });
+    return data || [];
+  }
+
+  async getTodayStats() {
+    const today = SatriaUtils.getToday();
+    const { data: attendance } = await this.db
+      .from('attendance')
+      .select('user_id, status, punch_type')
+      .eq('tarikh', today)
+      .eq('punch_type', 'masuk_sekolah');
+
+    const { count: totalGuru } = await this.db
+      .from('users')
+      .select('*', { count: 'exact', head: true })
+      .eq('role', 'guru')
+      .eq('status', 'aktif');
+
+    const hadir = attendance?.filter(a => a.status === 'hadir').length || 0;
+    const lewat = attendance?.filter(a => a.status === 'lewat').length || 0;
+    const luar = attendance?.filter(a => a.status === 'luar_radius').length || 0;
+    const tidakHadir = (totalGuru || 0) - (attendance?.length || 0);
+
+    return { totalGuru: totalGuru || 0, hadir, lewat, luar, tidakHadir };
+  }
+
+  // Emergency
+  async createEmergencyRequest(request) {
+    const { data, error } = await this.db
+      .from('emergency_requests')
+      .insert(request)
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async getEmergencyRequests(status) {
+    let query = this.db
+      .from('emergency_requests')
+      .select('*, users(nama, no_kp, jawatan)')
+      .order('created_at', { ascending: false });
+    if (status) query = query.eq('status', status);
+    const { data } = await query;
+    return data || [];
+  }
+
+  async updateEmergencyRequest(id, updates) {
+    const { data, error } = await this.db
+      .from('emergency_requests')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  // Audit
+  async logAudit(userId, aktiviti, metadata = {}) {
+    const ip = await SatriaUtils.getIPAddress();
+    await this.db.from('audit_logs').insert({
+      user_id: userId,
+      aktiviti,
+      ip_address: ip,
+      browser: SatriaUtils.getBrowserInfo(),
+      device: SatriaUtils.getDeviceName(),
+      metadata
+    });
+  }
+
+  async getAuditLogs(limit = 100) {
+    const { data } = await this.db
+      .from('audit_logs')
+      .select('*, users(nama)')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    return data || [];
+  }
+
+  // Notifications
+  async createNotification(userId, title, message, type) {
+    await this.db.from('notifications').insert({ user_id: userId, title, message, type });
+  }
+
+  async getNotifications(userId) {
+    const { data } = await this.db
+      .from('notifications')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    return data || [];
+  }
+
+  async markNotificationRead(id) {
+    await this.db.from('notifications').update({ read: true }).eq('id', id);
+  }
+
+  // Settings
+  async getSettings() {
+    const { data } = await this.db.from('settings').select('*').limit(1).single();
+    return data;
+  }
+
+  async updateSettings(updates) {
+    const settings = await this.getSettings();
+    if (!settings) return null;
+    const { data, error } = await this.db
+      .from('settings')
+      .update(updates)
+      .eq('id', settings.id)
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  // Storage
+  async uploadSelfie(userId, blob) {
+    const fileName = `${userId}/${Date.now()}.jpg`;
+    const { data, error } = await this.db.storage
+      .from(SATRIA_CONFIG.storage.selfiesBucket)
+      .upload(fileName, blob, { contentType: 'image/jpeg', upsert: false });
+    if (error) return null;
+    const { data: urlData } = this.db.storage
+      .from(SATRIA_CONFIG.storage.selfiesBucket)
+      .getPublicUrl(fileName);
+    return urlData?.publicUrl || fileName;
+  }
+
+  // Sessions
+  async createSession(userId, deviceId) {
+    const token = crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    await this.db.from('sessions').insert({
+      user_id: userId,
+      device_id: deviceId,
+      token,
+      expires_at: expiresAt
+    });
+    return token;
+  }
+
+  async validateSession(token) {
+    const { data } = await this.db
+      .from('sessions')
+      .select('*, users(*)')
+      .eq('token', token)
+      .gt('expires_at', new Date().toISOString())
+      .single();
+    return data;
+  }
+}
+
+window.satriaDB = new SatriaDB();

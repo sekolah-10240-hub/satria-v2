@@ -1,0 +1,198 @@
+/**
+ * SATRIA Utility Functions
+ */
+const SatriaUtils = {
+  formatDate(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    return d.toLocaleDateString('ms-MY', {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    });
+  },
+
+  formatTime(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    return d.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  },
+
+  formatDateShort(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    return d.toLocaleDateString('ms-MY', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  },
+
+  getToday() {
+    return new Date().toISOString().split('T')[0];
+  },
+
+  validateIC(noKp) {
+    return /^\d{12}$/.test(noKp.replace(/[-\s]/g, ''));
+  },
+
+  formatIC(noKp) {
+    const clean = noKp.replace(/[-\s]/g, '');
+    if (clean.length <= 6) return clean;
+    if (clean.length <= 8) return `${clean.slice(0, 6)}-${clean.slice(6)}`;
+    return `${clean.slice(0, 6)}-${clean.slice(6, 8)}-${clean.slice(8)}`;
+  },
+
+  getInitials(name) {
+    if (!name) return '?';
+    return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  },
+
+  debounce(fn, delay = 300) {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
+  },
+
+  generateDeviceId() {
+    let id = localStorage.getItem('satria_device_id');
+    if (!id) {
+      id = 'dev_' + crypto.randomUUID();
+      localStorage.setItem('satria_device_id', id);
+    }
+    return id;
+  },
+
+  getBrowserInfo() {
+    const ua = navigator.userAgent;
+    if (ua.includes('Chrome')) return 'Chrome';
+    if (ua.includes('Firefox')) return 'Firefox';
+    if (ua.includes('Safari')) return 'Safari';
+    if (ua.includes('Edge')) return 'Edge';
+    return 'Unknown';
+  },
+
+  getDeviceName() {
+    const ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return 'iPhone';
+    if (/iPad/.test(ua)) return 'iPad';
+    if (/Android/.test(ua)) return 'Android';
+    if (/Windows/.test(ua)) return 'Windows PC';
+    if (/Mac/.test(ua)) return 'Mac';
+    return 'Unknown Device';
+  },
+
+  async getIPAddress() {
+    try {
+      const res = await fetch('https://api.ipify.org?format=json');
+      const data = await res.json();
+      return data.ip;
+    } catch {
+      return 'unknown';
+    }
+  },
+
+  escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  },
+
+  showLoading(message = 'Memuatkan...') {
+    let overlay = document.getElementById('loading-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'loading-overlay';
+      overlay.className = 'loading-overlay';
+      overlay.innerHTML = `<div class="spinner"></div><p style="margin-top:1rem">${message}</p>`;
+      document.body.appendChild(overlay);
+    }
+    overlay.style.display = 'flex';
+  },
+
+  hideLoading() {
+    const overlay = document.getElementById('loading-overlay');
+    if (overlay) overlay.style.display = 'none';
+  },
+
+  showToast(message, type = 'info', duration = 4000) {
+    let container = document.querySelector('.toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.className = 'toast-container';
+      document.body.appendChild(container);
+    }
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };
+    toast.innerHTML = `<span>${icons[type] || 'ℹ'}</span><span>${this.escapeHtml(message)}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(100%)';
+      toast.style.transition = 'all 0.3s ease';
+      setTimeout(() => toast.remove(), 300);
+    }, duration);
+  },
+
+  showModal(title, content, buttons = []) {
+    return new Promise((resolve) => {
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+      overlay.innerHTML = `
+        <div class="modal">
+          <div class="modal-header">
+            <h3>${this.escapeHtml(title)}</h3>
+            <button class="modal-close" data-action="close">&times;</button>
+          </div>
+          <div class="modal-body">${content}</div>
+          <div class="modal-footer">
+            ${buttons.map((b, i) =>
+              `<button class="btn ${b.class || 'btn-secondary'}" data-action="${i}">${this.escapeHtml(b.label)}</button>`
+            ).join('')}
+          </div>
+        </div>`;
+
+      overlay.addEventListener('click', (e) => {
+        const action = e.target.dataset.action;
+        if (action === 'close' || e.target === overlay) {
+          overlay.remove();
+          resolve(null);
+        } else if (action !== undefined) {
+          overlay.remove();
+          resolve(parseInt(action));
+        }
+      });
+      document.body.appendChild(overlay);
+    });
+  },
+
+  punchTypeLabel(type) {
+    const labels = {
+      masuk_sekolah: 'Masuk Sekolah',
+      keluar_sekolah: 'Keluar Sekolah',
+      masuk_kelas: 'Masuk Kelas',
+      keluar_kelas: 'Keluar Kelas'
+    };
+    return labels[type] || type;
+  },
+
+  statusLabel(status) {
+    const labels = {
+      hadir: 'Hadir',
+      lewat: 'Lewat',
+      luar_radius: 'Luar Radius',
+      menunggu_pengesahan: 'Menunggu Pengesahan',
+      ditolak: 'Ditolak',
+      diluluskan: 'Diluluskan',
+      aktif: 'Aktif',
+      tidak_aktif: 'Tidak Aktif'
+    };
+    return labels[status] || status;
+  },
+
+  statusBadge(status) {
+    const classes = {
+      hadir: 'badge-success', lewat: 'badge-warning',
+      luar_radius: 'badge-danger', menunggu_pengesahan: 'badge-info',
+      ditolak: 'badge-danger', diluluskan: 'badge-success',
+      aktif: 'badge-success', tidak_aktif: 'badge-muted'
+    };
+    return `<span class="badge ${classes[status] || 'badge-muted'}">${this.statusLabel(status)}</span>`;
+  }
+};
+
+window.SatriaUtils = SatriaUtils;

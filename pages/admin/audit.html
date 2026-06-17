@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Audit Log</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAdmin.initPage('audit')) return;
+
+      document.getElementById('app').innerHTML = SatriaAdmin.renderLayout('audit', `
+        <h1 class="page-title">Audit Log</h1>
+        <p class="page-subtitle">Rekod aktiviti sistem</p>
+        <div id="audit-list"><div class="empty-state"><p>Memuatkan...</p></div></div>
+      `);
+
+      const logs = await satriaDB.getAuditLogs(200);
+      const container = document.getElementById('audit-list');
+
+      if (!logs.length) {
+        container.innerHTML = '<div class="empty-state"><p>Tiada log</p></div>';
+        return;
+      }
+
+      container.innerHTML = `<div class="table-wrapper"><table class="table">
+        <thead><tr><th>Tarikh/Masa</th><th>Pengguna</th><th>Aktiviti</th><th>Peranti</th><th>Pelayar</th><th>IP</th></tr></thead>
+        <tbody>${logs.map(l => `<tr>
+          <td style="white-space:nowrap">${new Date(l.created_at).toLocaleString('ms-MY')}</td>
+          <td>${SatriaUtils.escapeHtml(l.users?.nama || 'Sistem')}</td>
+          <td>${SatriaUtils.escapeHtml(l.aktiviti)}</td>
+          <td>${SatriaUtils.escapeHtml(l.device || '-')}</td>
+          <td>${SatriaUtils.escapeHtml(l.browser || '-')}</td>
+          <td>${l.ip_address || '-'}</td>
+        </tr>`).join('')}</tbody></table></div>`;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+/**
+ * SATRIA Punch Attendance Module
+ */
+const SatriaPunch = {
+  async execute(punchType) {
+    const user = SatriaAuth.getUser();
+    if (!user) throw new Error('Sila log masuk terlebih dahulu.');
+
+    const settings = await satriaDB.getSettings();
+    const deviceId = SatriaUtils.generateDeviceId();
+
+    // 1. Verify device
+    const deviceOk = await satriaDB.isDeviceRegistered(user.id, deviceId);
+    if (!deviceOk) throw new Error('Peranti tidak berdaftar. Sila log masuk semula.');
+
+    // 2. Biometric verification
+    SatriaUtils.showLoading('Mengesahkan biometrik...');
+    try {
+      await SatriaWebAuthn.verifyForAction(user);
+    } catch (err) {
+      SatriaUtils.hideLoading();
+      await satriaDB.createNotification(user.id, 'Gagal Biometrik', err.message, 'biometric_fail');
+      throw err;
+    }
+
+    // 3. GPS check
+    let position;
+    try {
+      position = await SatriaGeofencing.getCurrentPosition();
+    } catch (gpsErr) {
+      SatriaUtils.hideLoading();
+      const useEmergency = await SatriaUtils.showModal(
+        'GPS Gagal',
+        `<p>${gpsErr.message}</p><p>Adakah anda ingin menghantar permohonan kecemasan?</p>`,
+        [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Permohonan Kecemasan', class: 'btn-danger' }]
+      );
+      if (useEmergency === 1) {
+        return this.submitEmergency(punchType, gpsErr.message);
+      }
+      throw gpsErr;
+    }
+
+    // 4. Geofencing
+    const locations = await satriaDB.getActiveLocations();
+    const relevantLocations = SatriaGeofencing.getLocationForPunchType(punchType, locations);
+
+    let matchedLocation = null;
+    let distance = 0;
+    let status = 'hadir';
+
+    for (const loc of relevantLocations) {
+      const check = SatriaGeofencing.isWithinRadius(position, loc);
+      if (check.within) {
+        matchedLocation = loc;
+        distance = check.distance;
+        break;
+      }
+      if (!matchedLocation || check.distance < distance) {
+        matchedLocation = loc;
+        distance = check.distance;
+      }
+    }
+
+    if (!matchedLocation || distance > matchedLocation.radius_meter) {
+      SatriaUtils.hideLoading();
+      await satriaDB.createNotification(user.id, 'Luar Radius',
+        `Anda berada ${SatriaGeofencing.formatDistance(distance)} dari ${matchedLocation?.nama_lokasi || 'lokasi'}.`, 'outside_radius');
+
+      const useEmergency = await SatriaUtils.showModal(
+        'Luar Radius',
+        `<p>Anda berada <strong>${SatriaGeofencing.formatDistance(distance)}</strong> dari lokasi sasaran (radius: ${matchedLocation?.radius_meter || 0}m).</p>
+         <p>Punch ditolak. Hantar permohonan kecemasan?</p>`,
+        [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Permohonan Kecemasan', class: 'btn-danger' }]
+      );
+      if (useEmergency === 1) {
+        return this.submitEmergency(punchType, `Luar radius: ${SatriaGeofencing.formatDistance(distance)}`);
+      }
+      throw new Error('Punch ditolak. Anda berada di luar radius lokasi.');
+    }
+
+    // 5. Selfie
+    SatriaUtils.hideLoading();
+    let selfieUrl = null;
+    if (settings?.selfie_required !== false) {
+      try {
+        const blob = await SatriaCamera.takeSelfieModal();
+        SatriaUtils.showLoading('Memuat naik selfie...');
+        selfieUrl = await satriaDB.uploadSelfie(user.id, blob);
+      } catch (err) {
+        SatriaUtils.hideLoading();
+        if (err.message !== 'Selfie dibatalkan.') throw err;
+        throw new Error('Selfie diperlukan untuk punch kehadiran.');
+      }
+    }
+
+    // 6. Check late
+    const now = new Date();
+    const lateThreshold = settings?.late_threshold_minutes || 15;
+    const schoolStart = new Date();
+    schoolStart.setHours(7, 30, 0, 0);
+    const lateTime = new Date(schoolStart.getTime() + lateThreshold * 60000);
+
+    if (punchType === 'masuk_sekolah' && now > lateTime) {
+      status = 'lewat';
+    }
+
+    // 7. Save record
+    const record = {
+      user_id: user.id,
+      tarikh: SatriaUtils.getToday(),
+      masa: now.toTimeString().split(' ')[0],
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracy: position.accuracy,
+      distance,
+      lokasi: matchedLocation.nama_lokasi,
+      location_id: matchedLocation.id,
+      punch_type: punchType,
+      status,
+      selfie_url: selfieUrl,
+      device_id: deviceId
+    };
+
+    const { data, error } = await satriaDB.createAttendance(record);
+    SatriaUtils.hideLoading();
+
+    if (error) throw new Error('Gagal menyimpan rekod kehadiran.');
+
+    await satriaDB.logAudit(user.id, `Punch ${SatriaUtils.punchTypeLabel(punchType)}`, { status, distance });
+    await satriaDB.createNotification(user.id, 'Punch Berjaya',
+      `${SatriaUtils.punchTypeLabel(punchType)} berjaya direkod.`, 'punch_success');
+
+    SatriaUtils.showToast(`${SatriaUtils.punchTypeLabel(punchType)} berjaya!`, 'success');
+    return data;
+  },
+
+  async submitEmergency(punchType, sebab) {
+    const user = SatriaAuth.getUser();
+    let selfieUrl = null;
+    let position = SatriaGeofencing.currentPosition;
+
+    try {
+      const blob = await SatriaCamera.takeSelfieModal();
+      SatriaUtils.showLoading('Memuat naik...');
+      selfieUrl = await satriaDB.uploadSelfie(user.id, blob);
+    } catch {
+      SatriaUtils.showToast('Selfie diperlukan untuk permohonan kecemasan.', 'warning');
+      return null;
+    }
+
+    const { data, error } = await satriaDB.createEmergencyRequest({
+      user_id: user.id,
+      sebab,
+      selfie_url: selfieUrl,
+      latitude: position?.latitude,
+      longitude: position?.longitude,
+      accuracy: position?.accuracy,
+      punch_type: punchType,
+      status: 'menunggu_pengesahan'
+    });
+
+    SatriaUtils.hideLoading();
+    if (error) throw new Error('Gagal menghantar permohonan kecemasan.');
+
+    await satriaDB.logAudit(user.id, 'Permohonan Kecemasan', { punchType, sebab });
+    await satriaDB.createNotification(user.id, 'Permohonan Kecemasan',
+      'Permohonan kecemasan anda sedang menunggu pengesahan admin.', 'emergency');
+
+    SatriaUtils.showToast('Permohonan kecemasan berjaya dihantar.', 'info');
+    return data;
+  },
+
+  async getTodayStatus(userId) {
+    const today = SatriaUtils.getToday();
+    const records = await satriaDB.getAttendanceByUser(userId, today);
+
+    const hasMasukSekolah = records.some(r => r.punch_type === 'masuk_sekolah');
+    const hasKeluarSekolah = records.some(r => r.punch_type === 'keluar_sekolah');
+    const masukRecord = records.find(r => r.punch_type === 'masuk_sekolah');
+
+    if (!hasMasukSekolah) return { status: 'belum', label: 'Belum Punch', records };
+    if (masukRecord?.status === 'lewat') return { status: 'lewat', label: 'Lewat', records };
+    if (masukRecord?.status === 'luar_radius') return { status: 'luar', label: 'Luar Radius', records };
+    if (hasMasukSekolah && !hasKeluarSekolah) return { status: 'hadir', label: 'Hadir', records };
+    return { status: 'hadir', label: 'Hadir - Selesai', records };
+  }
+};
+
+window.SatriaPunch = SatriaPunch;

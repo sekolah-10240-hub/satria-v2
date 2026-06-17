@@ -1,0 +1,46 @@
+{
+  "name": "SATRIA - Sistem Kehadiran",
+  "short_name": "SATRIA",
+  "description": "Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#184D47",
+  "theme_color": "#184D47",
+  "lang": "ms",
+  "scope": "/",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Dashboard Guru",
+      "url": "/pages/teacher/dashboard.html",
+      "description": "Punch kehadiran"
+    },
+    {
+      "name": "Dashboard Admin",
+      "url": "/pages/admin/dashboard.html",
+      "description": "Pentadbiran sistem"
+    }
+  ]
+}

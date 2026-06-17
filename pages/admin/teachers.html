@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Pengurusan Guru</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAdmin.initPage('teachers')) return;
+
+      document.getElementById('app').innerHTML = SatriaAdmin.renderLayout('teachers', `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem">
+          <div><h1 class="page-title" style="margin:0">Pengurusan Guru</h1></div>
+          <button class="btn btn-primary" id="btn-add">+ Tambah Guru</button>
+        </div>
+        <div class="search-bar" style="margin-bottom:1.5rem">
+          <span class="search-icon">🔍</span>
+          <input class="form-input" id="search" placeholder="Cari nama atau No KP...">
+        </div>
+        <div id="teachers-list"><div class="empty-state"><p>Memuatkan...</p></div></div>
+      `);
+
+      let users = await satriaDB.getAllUsers();
+
+      function renderList(filter = '') {
+        const filtered = users.filter(u => {
+          if (!filter) return true;
+          const q = filter.toLowerCase();
+          return u.nama.toLowerCase().includes(q) || u.no_kp.includes(q);
+        });
+
+        const container = document.getElementById('teachers-list');
+        container.innerHTML = `<div class="table-wrapper"><table class="table">
+          <thead><tr><th>Nama</th><th>No KP</th><th>Jawatan</th><th>Role</th><th>Status</th><th>Tindakan</th></tr></thead>
+          <tbody>${filtered.map(u => `<tr>
+            <td><div style="display:flex;align-items:center;gap:0.5rem">
+              <div class="avatar avatar-sm">${SatriaUtils.getInitials(u.nama)}</div>
+              ${SatriaUtils.escapeHtml(u.nama)}</div></td>
+            <td>${SatriaUtils.formatIC(u.no_kp)}</td>
+            <td>${SatriaUtils.escapeHtml(u.jawatan || '-')}</td>
+            <td><span class="badge ${u.role==='admin'?'badge-info':'badge-muted'}">${u.role}</span></td>
+            <td>${SatriaUtils.statusBadge(u.status)}</td>
+            <td style="white-space:nowrap">
+              <button class="btn btn-sm btn-secondary" onclick="editUser('${u.id}')">Edit</button>
+              <button class="btn btn-sm btn-ghost" onclick="toggleStatus('${u.id}')">${u.status==='aktif'?'Nyahaktif':'Aktifkan'}</button>
+              ${u.role !== 'admin' ? `<button class="btn btn-sm btn-danger" onclick="deleteUser('${u.id}')">Padam</button>` : ''}
+            </td>
+          </tr>`).join('')}</tbody></table></div>`;
+      }
+      renderList();
+
+      document.getElementById('search').addEventListener('input', SatriaUtils.debounce((e) => renderList(e.target.value), 300));
+
+      document.getElementById('btn-add').addEventListener('click', () => showUserForm());
+
+      window.showUserForm = async function(existing) {
+        const result = await SatriaUtils.showModal(
+          existing ? 'Kemaskini Guru' : 'Tambah Guru',
+          `<div class="form-group"><label class="form-label">Nama</label>
+           <input class="form-input" id="f-nama" value="${existing?.nama || ''}"></div>
+           <div class="form-group"><label class="form-label">No Kad Pengenalan</label>
+           <input class="form-input" id="f-kp" maxlength="14" value="${existing ? SatriaUtils.formatIC(existing.no_kp) : ''}" ${existing?'readonly':''}></div>
+           <div class="form-group"><label class="form-label">Jawatan</label>
+           <input class="form-input" id="f-jawatan" value="${existing?.jawatan || ''}"></div>
+           <div class="form-group"><label class="form-label">Jabatan</label>
+           <input class="form-input" id="f-jabatan" value="${existing?.jabatan || ''}"></div>
+           <div class="form-group"><label class="form-label">Role</label>
+           <select class="form-select" id="f-role">
+             <option value="guru" ${existing?.role==='guru'?'selected':''}>Guru</option>
+             <option value="admin" ${existing?.role==='admin'?'selected':''}>Admin</option>
+           </select></div>`,
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Simpan', class: 'btn-primary' }]
+        );
+        if (result !== 1) return;
+
+        const data = {
+          nama: document.getElementById('f-nama').value,
+          no_kp: document.getElementById('f-kp').value.replace(/\D/g, ''),
+          jawatan: document.getElementById('f-jawatan').value,
+          jabatan: document.getElementById('f-jabatan').value,
+          role: document.getElementById('f-role').value,
+          status: existing?.status || 'aktif'
+        };
+
+        if (!data.nama || !SatriaUtils.validateIC(data.no_kp)) {
+          SatriaUtils.showToast('Sila lengkapkan nama dan No KP (12 digit).', 'warning');
+          return;
+        }
+
+        if (existing) {
+          await satriaDB.updateUser(existing.id, data);
+        } else {
+          const { error } = await satriaDB.createUser(data);
+          if (error) { SatriaUtils.showToast('No KP sudah wujud.', 'error'); return; }
+        }
+
+        users = await satriaDB.getAllUsers();
+        renderList();
+        SatriaUtils.showToast('Guru berjaya disimpan.', 'success');
+      };
+
+      window.editUser = (id) => showUserForm(users.find(u => u.id === id));
+      window.toggleStatus = async (id) => {
+        const u = users.find(x => x.id === id);
+        await satriaDB.updateUser(id, { status: u.status === 'aktif' ? 'tidak_aktif' : 'aktif' });
+        users = await satriaDB.getAllUsers();
+        renderList();
+      };
+      window.deleteUser = async (id) => {
+        const confirmed = await SatriaUtils.showModal('Padam Guru', '<p>Adakah anda pasti?</p>',
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Padam', class: 'btn-danger' }]);
+        if (confirmed !== 1) return;
+        await satriaDB.deleteUser(id);
+        users = await satriaDB.getAllUsers();
+        renderList();
+        SatriaUtils.showToast('Guru dipadam.', 'success');
+      };
+    });
+  </script>
+</body>
+</html>

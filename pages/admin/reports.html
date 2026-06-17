@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Laporan</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/admin.js"></script>
+  <script src="/js/reports.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAdmin.initPage('reports')) return;
+
+      document.getElementById('app').innerHTML = SatriaAdmin.renderLayout('reports', `
+        <h1 class="page-title">Laporan Kehadiran</h1>
+        <div class="card" style="margin-bottom:1.5rem">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem">
+            <div class="form-group" style="margin:0"><label class="form-label">Tarikh</label>
+              <input type="date" class="form-input" id="f-tarikh" value="${SatriaUtils.getToday()}"></div>
+            <div class="form-group" style="margin:0"><label class="form-label">Bulan</label>
+              <input type="month" class="form-input" id="f-bulan"></div>
+            <div class="form-group" style="margin:0"><label class="form-label">Status</label>
+              <select class="form-select" id="f-status">
+                <option value="">Semua</option>
+                <option value="hadir">Hadir</option>
+                <option value="lewat">Lewat</option>
+                <option value="luar_radius">Luar Radius</option>
+              </select></div>
+          </div>
+          <div style="display:flex;gap:0.5rem;margin-top:1rem;flex-wrap:wrap">
+            <button class="btn btn-primary" id="btn-search">Cari</button>
+            <button class="btn btn-secondary" id="btn-csv">📥 CSV</button>
+            <button class="btn btn-secondary" id="btn-excel">📥 Excel</button>
+            <button class="btn btn-secondary" id="btn-pdf">📥 PDF</button>
+          </div>
+        </div>
+        <div id="report-list"><div class="empty-state"><p>Pilih penapis dan klik Cari</p></div></div>
+      `);
+
+      let reportData = [];
+
+      async function loadReport() {
+        const filters = {};
+        const tarikh = document.getElementById('f-tarikh').value;
+        const bulan = document.getElementById('f-bulan').value;
+        const status = document.getElementById('f-status').value;
+        if (tarikh) filters.tarikh = tarikh;
+        if (bulan) filters.bulan = bulan;
+        if (status) filters.status = status;
+
+        reportData = await SatriaReports.generateReport(filters);
+        const container = document.getElementById('report-list');
+
+        if (!reportData.length) {
+          container.innerHTML = '<div class="empty-state"><p>Tiada data</p></div>';
+          return;
+        }
+
+        container.innerHTML = `<div class="table-wrapper"><table class="table">
+          <thead><tr><th>Tarikh</th><th>Masa</th><th>Nama</th><th>No KP</th><th>Jenis</th><th>Status</th><th>Lokasi</th><th>Jarak</th></tr></thead>
+          <tbody>${reportData.map(r => `<tr>
+            <td>${r.tarikh}</td><td>${r.masa}</td>
+            <td>${SatriaUtils.escapeHtml(r.users?.nama||'')}</td>
+            <td>${r.users?.no_kp||''}</td>
+            <td>${SatriaUtils.punchTypeLabel(r.punch_type)}</td>
+            <td>${SatriaUtils.statusBadge(r.status)}</td>
+            <td>${SatriaUtils.escapeHtml(r.lokasi||'-')}</td>
+            <td>${r.distance ? r.distance+'m' : '-'}</td>
+          </tr>`).join('')}</tbody></table></div>
+          <p style="margin-top:0.5rem;font-size:0.8rem;color:var(--color-text-muted)">${reportData.length} rekod dijumpai</p>`;
+      }
+
+      document.getElementById('btn-search').addEventListener('click', loadReport);
+      document.getElementById('btn-csv').addEventListener('click', () => SatriaReports.exportCSV(reportData));
+      document.getElementById('btn-excel').addEventListener('click', () => SatriaReports.exportExcel(reportData));
+      document.getElementById('btn-pdf').addEventListener('click', () => SatriaReports.exportPDF(reportData));
+    });
+  </script>
+</body>
+</html>

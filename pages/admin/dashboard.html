@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Dashboard Admin</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/admin.js"></script>
+  <script src="/js/reports.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAdmin.initPage('dashboard')) return;
+
+      document.getElementById('app').innerHTML = SatriaAdmin.renderLayout('dashboard', `
+        <h1 class="page-title">Dashboard Admin</h1>
+        <p class="page-subtitle">Ringkasan kehadiran hari ini</p>
+
+        <div class="dashboard-grid-4" id="stats-grid">
+          <div class="stat-card"><div class="stat-value" id="stat-total">-</div><div class="stat-label">Jumlah Guru</div></div>
+          <div class="stat-card success"><div class="stat-value" id="stat-hadir">-</div><div class="stat-label">Hadir Hari Ini</div></div>
+          <div class="stat-card warning"><div class="stat-value" id="stat-lewat">-</div><div class="stat-label">Lewat</div></div>
+          <div class="stat-card danger"><div class="stat-value" id="stat-tidak">-</div><div class="stat-label">Tidak Hadir</div></div>
+        </div>
+
+        <div class="dashboard-grid" style="margin-top:1.5rem">
+          <div class="stat-card danger"><div class="stat-value" id="stat-luar">-</div><div class="stat-label">Luar Radius</div></div>
+          <div class="stat-card warning"><div class="stat-value" id="stat-emergency">-</div><div class="stat-label">Permohonan Kecemasan</div></div>
+        </div>
+
+        <div class="dashboard-grid" style="margin-top:1.5rem">
+          <div class="card"><div class="card-title">Status Kehadiran Hari Ini</div><div class="chart-container"><canvas id="chart-daily"></canvas></div></div>
+          <div class="card"><div class="card-title">Kehadiran 30 Hari</div><div class="chart-container"><canvas id="chart-monthly"></canvas></div></div>
+        </div>
+
+        <div class="section" style="margin-top:1.5rem">
+          <h3 class="section-title">Kehadiran Hari Ini</h3>
+          <div class="filter-chips" id="filter-chips">
+            <button class="chip active" data-filter="">Semua</button>
+            <button class="chip" data-filter="hadir">Hadir</button>
+            <button class="chip" data-filter="lewat">Lewat</button>
+            <button class="chip" data-filter="luar_radius">Luar Radius</button>
+          </div>
+          <div id="attendance-list"><div class="empty-state"><p>Memuatkan...</p></div></div>
+        </div>
+      `);
+
+      // Load stats
+      const stats = await satriaDB.getTodayStats();
+      document.getElementById('stat-total').textContent = stats.totalGuru;
+      document.getElementById('stat-hadir').textContent = stats.hadir;
+      document.getElementById('stat-lewat').textContent = stats.lewat;
+      document.getElementById('stat-tidak').textContent = stats.tidakHadir;
+      document.getElementById('stat-luar').textContent = stats.luar;
+
+      const emergencies = await satriaDB.getEmergencyRequests('menunggu_pengesahan');
+      document.getElementById('stat-emergency').textContent = emergencies.length;
+
+      // Charts
+      await SatriaReports.buildDailyChart('chart-daily');
+      await SatriaReports.buildMonthlyChart('chart-monthly');
+
+      // Attendance list
+      async function loadAttendance(filter) {
+        const today = SatriaUtils.getToday();
+        let data = await satriaDB.getAttendanceByDate(today);
+        if (filter) data = data.filter(a => a.status === filter);
+
+        const container = document.getElementById('attendance-list');
+        if (!data.length) {
+          container.innerHTML = '<div class="empty-state"><p>Tiada rekod</p></div>';
+          return;
+        }
+
+        container.innerHTML = `<div class="table-wrapper"><table class="table">
+          <thead><tr><th>Nama</th><th>No KP</th><th>Masa</th><th>Jenis</th><th>Status</th><th>Lokasi</th></tr></thead>
+          <tbody>${data.map(r => `<tr>
+            <td>${SatriaUtils.escapeHtml(r.users?.nama || '')}</td>
+            <td>${SatriaUtils.escapeHtml(r.users?.no_kp || '')}</td>
+            <td>${r.masa}</td>
+            <td>${SatriaUtils.punchTypeLabel(r.punch_type)}</td>
+            <td>${SatriaUtils.statusBadge(r.status)}</td>
+            <td>${SatriaUtils.escapeHtml(r.lokasi || '-')}</td>
+          </tr>`).join('')}</tbody></table></div>`;
+      }
+
+      await loadAttendance('');
+      document.querySelectorAll('#filter-chips .chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('#filter-chips .chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          loadAttendance(chip.dataset.filter);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
