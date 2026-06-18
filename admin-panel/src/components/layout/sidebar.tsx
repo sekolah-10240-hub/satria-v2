@@ -1,15 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { cn } from '@/lib/utils';
+import { usePathname, useRouter } from 'next/navigation';
+import { cn, getInitials } from '@/lib/utils';
 import { getPendingLeaveCount } from '@/lib/api';
+import { getAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
   FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText,
-  Settings, ChevronLeft, ChevronRight, Menu, X,
+  Settings, ChevronLeft, ChevronRight, Menu, X, LogOut,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
 
 const menuItems = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -35,9 +37,15 @@ const menuItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingLeave, setPendingLeave] = useState(0);
+
+  const handleLogout = () => {
+    logoutAdmin();
+    router.replace('/login');
+  };
 
   useEffect(() => {
     getPendingLeaveCount().then(setPendingLeave);
@@ -97,7 +105,14 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="border-t border-primary-800 p-3">
+      <div className="border-t border-primary-800 p-3 space-y-1">
+        <button
+          onClick={handleLogout}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-primary-100 hover:bg-red-500/20 hover:text-white transition-all"
+        >
+          <LogOut className="h-5 w-5 shrink-0" />
+          {!collapsed && <span>Log Keluar</span>}
+        </button>
         <button
           onClick={() => setCollapsed(!collapsed)}
           className="hidden lg:flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-primary-200 hover:bg-white/10 hover:text-white"
@@ -139,6 +154,18 @@ export function Sidebar() {
 }
 
 export function Header({ title, subtitle }: { title: string; subtitle?: string }) {
+  const router = useRouter();
+  const [admin, setAdmin] = useState<AdminUser | null>(null);
+
+  useEffect(() => {
+    setAdmin(getAdminUser());
+  }, []);
+
+  const handleLogout = () => {
+    logoutAdmin();
+    router.replace('/login');
+  };
+
   return (
     <header className="sticky top-0 z-30 border-b bg-white/80 backdrop-blur-md">
       <div className="flex h-16 items-center justify-between px-4 lg:px-8">
@@ -147,17 +174,19 @@ export function Header({ title, subtitle }: { title: string; subtitle?: string }
           {subtitle && <p className="text-sm text-gray-500">{subtitle}</p>}
         </div>
         <div className="flex items-center gap-3">
-          <button className="relative rounded-lg p-2 hover:bg-gray-100">
-            <Bell className="h-5 w-5 text-gray-600" />
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">3</span>
-          </button>
           <div className="flex items-center gap-2 rounded-lg bg-primary-50 px-3 py-1.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">A</div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
+              {admin ? getInitials(admin.nama) : 'A'}
+            </div>
             <div className="hidden sm:block">
-              <p className="text-sm font-semibold text-gray-900">Admin</p>
-              <p className="text-xs text-gray-500">Pentadbir</p>
+              <p className="text-sm font-semibold text-gray-900">{admin?.nama || 'Admin'}</p>
+              <p className="text-xs text-gray-500">{admin?.jawatan || 'Pentadbir'}</p>
             </div>
           </div>
+          <Button variant="outline" size="sm" onClick={handleLogout} className="shrink-0">
+            <LogOut className="h-4 w-4" />
+            <span className="hidden sm:inline">Log Keluar</span>
+          </Button>
         </div>
       </div>
     </header>

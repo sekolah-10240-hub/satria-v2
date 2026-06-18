@@ -1,0 +1,77 @@
+'use client';
+
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { loginWithIC, getAdminUser } from '@/lib/auth';
+import { Shield } from 'lucide-react';
+
+function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = searchParams.get('next') || '/dashboard';
+  const [noKp, setNoKp] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (getAdminUser()) router.replace(next);
+  }, [router, next]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await loginWithIC(noKp);
+      router.replace(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Log masuk gagal.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary-900 via-primary-800 to-primary-700 p-4">
+      <Card className="w-full max-w-md shadow-xl">
+        <CardHeader className="text-center">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl bg-primary text-white">
+            <Shield className="h-7 w-7" />
+          </div>
+          <CardTitle className="text-2xl">SATRIA Admin</CardTitle>
+          <p className="text-sm text-gray-500">Log masuk dengan nombor kad pengenalan pentadbir</p>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">No. Kad Pengenalan</label>
+              <Input
+                value={noKp}
+                onChange={e => setNoKp(e.target.value)}
+                placeholder="800101015432"
+                inputMode="numeric"
+                autoComplete="username"
+                required
+              />
+            </div>
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? 'Menyemak...' : 'Log Masuk'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-gray-500">Memuatkan...</div>}>
+      <LoginForm />
+    </Suspense>
+  );
+}

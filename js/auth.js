@@ -199,7 +199,7 @@
   },
 
   redirectToAdminPanel() {
-    window.location.href = `${this.getAdminPanelUrl()}/dashboard`;
+    window.location.href = `${this.getAdminPanelUrl()}/login`;
   },
 
   requireAuth(roles = []) {
