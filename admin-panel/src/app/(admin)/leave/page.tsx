@@ -13,22 +13,22 @@ import { formatDate, KATEGORI_LABELS, LEAVE_LABELS } from '@/lib/utils';
 import type { LeaveRecord, User } from '@/types';
 
 type LeaveJenis = LeaveRecord['jenis'];
-type LeaveTab = 'menunggu' | 'diluluskan' | 'ditolak' | 'semua';
+
+const EMPTY_FORM = {
+  user_id: '',
+  jenis: 'cuti_rehat_khas' as LeaveJenis,
+  tarikh_mula: '',
+  tarikh_tamat: '',
+  sebab: '',
+};
 
 export default function LeavePage() {
   const [records, setRecords] = useState<LeaveRecord[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<LeaveTab>('menunggu');
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<LeaveRecord | null>(null);
-  const [form, setForm] = useState<{
-    user_id: string; jenis: LeaveJenis; tarikh_mula: string;
-    tarikh_tamat: string; sebab: string; status: LeaveRecord['status'];
-  }>({
-    user_id: '', jenis: 'cuti_rehat_khas',
-    tarikh_mula: '', tarikh_tamat: '', sebab: '', status: 'diluluskan',
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const load = async () => {
     const [data, allUsers] = await Promise.all([getLeaveRecords(), getAllUsers()]);
@@ -38,97 +38,60 @@ export default function LeavePage() {
 
   useEffect(() => { load(); }, []);
 
-  const filtered = records.filter(r => {
-    const matchSearch = !search || r.users?.nama?.toLowerCase().includes(search.toLowerCase());
-    const matchTab = tab === 'semua' || r.status === tab;
-    return matchSearch && matchTab;
-  });
-
-  const tabCounts = {
-    menunggu: records.filter(r => r.status === 'menunggu').length,
-    diluluskan: records.filter(r => r.status === 'diluluskan').length,
-    ditolak: records.filter(r => r.status === 'ditolak').length,
-    semua: records.length,
-  };
+  const filtered = records.filter(r =>
+    !search || r.users?.nama?.toLowerCase().includes(search.toLowerCase())
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = { ...form, status: 'pemakluman' as const };
     if (editing) {
-      await supabase.from('leave_records').update(form).eq('id', editing.id);
+      await supabase.from('leave_records').update(payload).eq('id', editing.id);
     } else {
-      await supabase.from('leave_records').insert(form);
+      await supabase.from('leave_records').insert(payload);
     }
     setShowForm(false);
     setEditing(null);
-    setForm({ user_id: '', jenis: 'cuti_rehat_khas', tarikh_mula: '', tarikh_tamat: '', sebab: '', status: 'diluluskan' });
+    setForm(EMPTY_FORM);
     load();
   };
 
   const handleEdit = (r: LeaveRecord) => {
     setEditing(r);
     setForm({
-      user_id: r.user_id, jenis: r.jenis,
-      tarikh_mula: r.tarikh_mula, tarikh_tamat: r.tarikh_tamat,
-      sebab: r.sebab || '', status: r.status,
+      user_id: r.user_id,
+      jenis: r.jenis,
+      tarikh_mula: r.tarikh_mula,
+      tarikh_tamat: r.tarikh_tamat,
+      sebab: r.sebab || '',
     });
     setShowForm(true);
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Padam rekod cuti/tugas rasmi ini?')) {
+    if (confirm('Padam pemakluman ini?')) {
       await supabase.from('leave_records').delete().eq('id', id);
       load();
     }
   };
 
-  const updateStatus = async (id: string, status: LeaveRecord['status']) => {
-    await supabase.from('leave_records').update({ status }).eq('id', id);
-    load();
-  };
-
   return (
     <div>
-      <Header title="Cuti & Tugas Rasmi" subtitle="Pengurusan cuti dan urusan rasmi" />
+      <Header title="Cuti & Tugas Rasmi" subtitle="Senarai pemakluman cuti dan urusan rasmi guru/AKP" />
       <div className="p-4 lg:p-8 space-y-6">
         <div className="flex flex-wrap gap-3 items-center justify-between">
-          <div className="flex gap-3 flex-1 flex-wrap">
-            <div className="relative flex-1 max-w-sm min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input placeholder="Cari nama..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
-            </div>
-            <div className="flex gap-1 rounded-lg border bg-white p-1">
-              {([
-                ['menunggu', 'Menunggu'],
-                ['diluluskan', 'Diluluskan'],
-                ['ditolak', 'Ditolak'],
-                ['semua', 'Semua'],
-              ] as [LeaveTab, string][]).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTab(key)}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    tab === key ? 'bg-primary text-white' : 'text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  {label}
-                  {tabCounts[key] > 0 && (
-                    <span className={`ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold ${
-                      tab === key ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
-                    }`}>
-                      {tabCounts[key]}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+          <div className="relative flex-1 max-w-sm min-w-[200px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Input placeholder="Cari nama..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
           </div>
-          <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah Rekod</Button>
+          <Button size="sm" onClick={() => { setEditing(null); setForm(EMPTY_FORM); setShowForm(true); }}>
+            <Plus className="h-4 w-4" /> Tambah Pemakluman
+          </Button>
         </div>
 
         {showForm && (
           <Card>
-            <CardHeader><CardTitle>{editing ? 'Kemaskini Rekod' : 'Tambah Cuti / Tugas Rasmi'}</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{editing ? 'Kemaskini Pemakluman' : 'Tambah Pemakluman'}</CardTitle></CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
@@ -144,17 +107,9 @@ export default function LeavePage() {
                     {Object.entries(LEAVE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </div>
-                <div>
-                  <label className="text-sm font-medium">Status</label>
-                  <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as typeof form.status })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
-                    <option value="menunggu">Menunggu</option>
-                    <option value="diluluskan">Diluluskan</option>
-                    <option value="ditolak">Ditolak</option>
-                  </select>
-                </div>
                 <div><label className="text-sm font-medium">Tarikh Mula</label><Input type="date" value={form.tarikh_mula} onChange={e => setForm({ ...form, tarikh_mula: e.target.value })} required /></div>
                 <div><label className="text-sm font-medium">Tarikh Tamat</label><Input type="date" value={form.tarikh_tamat} onChange={e => setForm({ ...form, tarikh_tamat: e.target.value })} required /></div>
-                <div className="sm:col-span-2 lg:col-span-3"><label className="text-sm font-medium">Sebab / Catatan</label><Input value={form.sebab} onChange={e => setForm({ ...form, sebab: e.target.value })} /></div>
+                <div className="sm:col-span-2 lg:col-span-3"><label className="text-sm font-medium">Catatan</label><Input value={form.sebab} onChange={e => setForm({ ...form, sebab: e.target.value })} placeholder="Butiran tambahan (pilihan)" /></div>
                 <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
                   <Button type="submit">{editing ? 'Kemaskini' : 'Simpan'}</Button>
                   <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Batal</Button>
@@ -174,34 +129,22 @@ export default function LeavePage() {
                     <th className="pb-3 font-medium">Kategori</th>
                     <th className="pb-3 font-medium">Jenis</th>
                     <th className="pb-3 font-medium">Tarikh</th>
-                    <th className="pb-3 font-medium">Sebab</th>
-                    <th className="pb-3 font-medium">Status</th>
+                    <th className="pb-3 font-medium">Catatan</th>
                     <th className="pb-3 font-medium">Tindakan</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.length === 0 ? (
-                    <tr><td colSpan={7} className="py-8 text-center text-gray-400">Tiada rekod</td></tr>
+                    <tr><td colSpan={6} className="py-8 text-center text-gray-400">Tiada pemakluman</td></tr>
                   ) : filtered.map(r => (
                     <tr key={r.id} className="border-b last:border-0 hover:bg-gray-50">
                       <td className="py-3 font-medium">{r.users?.nama || '-'}</td>
                       <td className="py-3"><Badge variant="info">{KATEGORI_LABELS[r.users?.kategori || ''] || '-'}</Badge></td>
                       <td className="py-3">{LEAVE_LABELS[r.jenis]}</td>
                       <td className="py-3">{formatDate(r.tarikh_mula)} — {formatDate(r.tarikh_tamat)}</td>
-                      <td className="py-3 max-w-[200px] truncate">{r.sebab || '-'}</td>
-                      <td className="py-3">
-                        <Badge variant={r.status === 'diluluskan' ? 'success' : r.status === 'menunggu' ? 'warning' : 'danger'}>
-                          {r.status === 'diluluskan' ? 'Diluluskan' : r.status === 'menunggu' ? 'Menunggu' : 'Ditolak'}
-                        </Badge>
-                      </td>
+                      <td className="py-3 max-w-[240px] truncate" title={r.sebab || ''}>{r.sebab || '-'}</td>
                       <td className="py-3">
                         <div className="flex gap-1">
-                          {r.status === 'menunggu' && (
-                            <>
-                              <Button variant="ghost" size="sm" onClick={() => updateStatus(r.id, 'diluluskan')}>✓</Button>
-                              <Button variant="ghost" size="sm" onClick={() => updateStatus(r.id, 'ditolak')}>✗</Button>
-                            </>
-                          )}
                           <Button variant="ghost" size="sm" onClick={() => handleEdit(r)}><Pencil className="h-4 w-4" /></Button>
                           <Button variant="ghost" size="sm" onClick={() => handleDelete(r.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
                         </div>

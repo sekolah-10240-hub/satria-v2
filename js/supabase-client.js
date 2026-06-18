@@ -344,8 +344,7 @@ class SatriaDB {
     const { data } = await this.db
       .from('leave_records')
       .select('id, tarikh_mula, tarikh_tamat, status')
-      .eq('user_id', userId)
-      .neq('status', 'ditolak');
+      .eq('user_id', userId);
     return (data || []).some((r) => {
       if (excludeId && r.id === excludeId) return false;
       return !(r.tarikh_tamat < tarikhMula || r.tarikh_mula > tarikhTamat);

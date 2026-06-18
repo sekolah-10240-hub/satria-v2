@@ -125,7 +125,7 @@ export function buildPdfReportRows(
   };
 
   for (const leave of leaves) {
-    if (leave.status !== 'diluluskan') continue;
+    if (leave.status !== 'pemakluman' && leave.status !== 'diluluskan' && leave.status !== 'menunggu') continue;
     const user = leave.users;
     if (!user) continue;
     if (filters.kategori && user.kategori !== filters.kategori) continue;

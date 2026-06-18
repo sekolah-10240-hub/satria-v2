@@ -86,7 +86,7 @@ export interface LeaveRecord {
   tarikh_mula: string;
   tarikh_tamat: string;
   sebab: string | null;
-  status: 'menunggu' | 'diluluskan' | 'ditolak';
+  status: 'pemakluman';
   users?: Pick<User, 'nama' | 'kategori' | 'jawatan'>;
 }
 

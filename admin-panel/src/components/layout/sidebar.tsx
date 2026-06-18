@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn, getInitials } from '@/lib/utils';
-import { getPendingLeaveCount, getSettings } from '@/lib/api';
+import { getSettings } from '@/lib/api';
 import { getAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
@@ -40,7 +40,6 @@ export function Sidebar() {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [pendingLeave, setPendingLeave] = useState(0);
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
 
   const handleLogout = () => {
@@ -53,12 +52,6 @@ export function Sidebar() {
       if (s?.school_logo) setSchoolLogo(s.school_logo as string);
     });
   }, []);
-
-  useEffect(() => {
-    getPendingLeaveCount().then(setPendingLeave);
-    const interval = setInterval(() => getPendingLeaveCount().then(setPendingLeave), 60000);
-    return () => clearInterval(interval);
-  }, [pathname]);
 
   const NavContent = () => (
     <>
@@ -94,7 +87,6 @@ export function Sidebar() {
           }
           const Icon = item.icon!;
           const active = pathname === item.href || pathname.startsWith(item.href + '/');
-          const badge = item.href === '/leave' && pendingLeave > 0 ? pendingLeave : 0;
           return (
             <Link
               key={item.href}
@@ -108,16 +100,7 @@ export function Sidebar() {
               )}
             >
               <Icon className="h-5 w-5 shrink-0" />
-              {!collapsed && (
-                <span className="flex flex-1 items-center justify-between gap-2">
-                  <span>{item.label}</span>
-                  {badge > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950">
-                      {badge}
-                    </span>
-                  )}
-                </span>
-              )}
+              {!collapsed && <span>{item.label}</span>}
             </Link>
           );
         })}

@@ -249,22 +249,18 @@ const SatriaUtils = {
   },
 
   leaveStatusLabel(status) {
+    if (status === 'pemakluman') return 'Pemakluman';
     const labels = {
-      menunggu: 'Menunggu Kelulusan',
-      diluluskan: 'Diluluskan',
-      ditolak: 'Ditolak'
+      menunggu: 'Pemakluman',
+      diluluskan: 'Pemakluman',
+      ditolak: 'Ditolak',
     };
     return labels[status] || status;
   },
 
-  leaveStatusBadge(status) {
-    const classes = {
-      menunggu: 'badge-warning',
-      diluluskan: 'badge-success',
-      ditolak: 'badge-danger'
-    };
-    return `<span class="badge ${classes[status] || 'badge-muted'}">${this.leaveStatusLabel(status)}</span>`;
-  }
+  leaveStatusBadge() {
+    return '';
+  },
 };
 
 window.SatriaUtils = SatriaUtils;

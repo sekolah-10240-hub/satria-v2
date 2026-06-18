@@ -42,7 +42,7 @@ const SatriaLeave = {
     const result = await SatriaUtils.showModal(
       'Maklum Status Cuti / Tugas Rasmi',
       this.formHtml(today),
-      [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Hantar', class: 'btn-primary' }]
+      [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Hantar Pemakluman', class: 'btn-primary' }]
     );
     if (result !== 1) return false;
 
@@ -67,24 +67,24 @@ const SatriaLeave = {
       return false;
     }
 
-    SatriaUtils.showLoading('Menghantar status...');
+    SatriaUtils.showLoading('Menghantar pemakluman...');
     const { error } = await satriaDB.createLeaveRecord({
       user_id: userId,
       jenis,
       tarikh_mula,
       tarikh_tamat,
       sebab,
-      status: 'menunggu',
+      status: 'pemakluman',
     });
     SatriaUtils.hideLoading();
 
     if (error) {
-      SatriaUtils.showToast(error.message || 'Gagal menghantar status.', 'error');
+      SatriaUtils.showToast(error.message || 'Gagal menghantar pemakluman.', 'error');
       return false;
     }
 
-    satriaDB.logAudit(userId, 'leave_submit', { jenis, tarikh_mula, tarikh_tamat });
-    SatriaUtils.showToast('Status berjaya dihantar. Menunggu kelulusan admin.', 'success');
+    satriaDB.logAudit(userId, 'leave_pemakluman', { jenis, tarikh_mula, tarikh_tamat });
+    SatriaUtils.showToast('Pemakluman berjaya dihantar.', 'success');
     return true;
   },
 
@@ -99,7 +99,6 @@ const SatriaLeave = {
           <p class="leave-card-meta">${this.formatDateRange(r.tarikh_mula, r.tarikh_tamat)}</p>
           ${r.sebab ? `<p class="leave-card-note">${SatriaUtils.escapeHtml(r.sebab)}</p>` : ''}
         </div>
-        ${SatriaUtils.leaveStatusBadge(r.status)}
       </div>
     `).join('');
   },
@@ -113,9 +112,7 @@ const SatriaLeave = {
   filterDashboard(records) {
     const today = SatriaUtils.getToday();
     return records.filter(
-      (r) =>
-        r.status === 'menunggu' ||
-        (r.tarikh_mula <= today && r.tarikh_tamat >= today)
+      (r) => r.tarikh_mula <= today && r.tarikh_tamat >= today
     ).slice(0, 3);
   },
 
@@ -138,7 +135,6 @@ const SatriaLeave = {
             <strong>${SatriaUtils.leaveTypeLabel(r.jenis)}</strong>
             <p class="record-meta">${this.formatDateRange(r.tarikh_mula, r.tarikh_tamat)}${r.sebab ? ` · ${SatriaUtils.escapeHtml(r.sebab)}` : ''}</p>
           </div>
-          ${SatriaUtils.leaveStatusBadge(r.status)}
         </div>
       `).join('')}
     `;
