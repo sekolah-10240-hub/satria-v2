@@ -333,8 +333,6 @@
 
 .punch-btn.masuk-sekolah { background: linear-gradient(135deg, #184D47, #2D6A4F); }
 .punch-btn.keluar-sekolah { background: linear-gradient(135deg, #40916C, #52B788); }
-.punch-btn.masuk-kelas { background: linear-gradient(135deg, #2D6A4F, #40916C); }
-.punch-btn.keluar-kelas { background: linear-gradient(135deg, #52B788, #74C69D); }
 
 /* Map Container */
 .map-container {

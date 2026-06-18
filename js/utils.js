@@ -174,8 +174,8 @@ const SatriaUtils = {
 
   punchTypeLabel(type) {
     const labels = {
-      masuk_sekolah: 'Masuk Sekolah',
-      keluar_sekolah: 'Keluar Sekolah',
+      masuk_sekolah: 'Punch Masuk',
+      keluar_sekolah: 'Punch Keluar',
       masuk_kelas: 'Masuk Kelas',
       keluar_kelas: 'Keluar Kelas'
     };
