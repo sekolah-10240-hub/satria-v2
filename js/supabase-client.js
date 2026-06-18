@@ -310,6 +310,38 @@ class SatriaDB {
     return { data, error };
   }
 
+  // Leave / Cuti & Tugas Rasmi
+  async createLeaveRecord(record) {
+    const { data, error } = await this.db
+      .from('leave_records')
+      .insert(record)
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async getLeaveRecordsByUser(userId, limit = 20) {
+    const { data } = await this.db
+      .from('leave_records')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    return data || [];
+  }
+
+  async hasOverlappingLeave(userId, tarikhMula, tarikhTamat, excludeId = null) {
+    const { data } = await this.db
+      .from('leave_records')
+      .select('id, tarikh_mula, tarikh_tamat, status')
+      .eq('user_id', userId)
+      .neq('status', 'ditolak');
+    return (data || []).some((r) => {
+      if (excludeId && r.id === excludeId) return false;
+      return !(r.tarikh_tamat < tarikhMula || r.tarikh_mula > tarikhTamat);
+    });
+  }
+
   // Audit
   logAudit(userId, aktiviti, metadata = {}) {
     void this._writeAudit(userId, aktiviti, metadata);

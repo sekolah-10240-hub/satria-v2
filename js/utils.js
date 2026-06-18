@@ -188,6 +188,7 @@ const SatriaUtils = {
       lewat: 'Lewat',
       luar_radius: 'Luar Radius',
       menunggu_pengesahan: 'Menunggu Pengesahan',
+      menunggu: 'Menunggu Kelulusan',
       ditolak: 'Ditolak',
       diluluskan: 'Diluluskan',
       aktif: 'Aktif',
@@ -200,10 +201,42 @@ const SatriaUtils = {
     const classes = {
       hadir: 'badge-success', lewat: 'badge-warning',
       luar_radius: 'badge-danger', menunggu_pengesahan: 'badge-info',
+      menunggu: 'badge-warning',
       ditolak: 'badge-danger', diluluskan: 'badge-success',
       aktif: 'badge-success', tidak_aktif: 'badge-muted'
     };
     return `<span class="badge ${classes[status] || 'badge-muted'}">${this.statusLabel(status)}</span>`;
+  },
+
+  leaveTypeLabel(jenis) {
+    const labels = {
+      cuti_rehat_khas: 'Cuti Rehat Khas (CRK)',
+      cuti_sakit: 'Cuti Sakit',
+      cuti_tanpa_rekod: 'Cuti Tanpa Rekod',
+      kursus: 'Kursus',
+      mesyuarat: 'Mesyuarat',
+      tugas_rasmi: 'Tugas Rasmi',
+      aktiviti_luar: 'Aktiviti Luar Sekolah'
+    };
+    return labels[jenis] || jenis;
+  },
+
+  leaveStatusLabel(status) {
+    const labels = {
+      menunggu: 'Menunggu Kelulusan',
+      diluluskan: 'Diluluskan',
+      ditolak: 'Ditolak'
+    };
+    return labels[status] || status;
+  },
+
+  leaveStatusBadge(status) {
+    const classes = {
+      menunggu: 'badge-warning',
+      diluluskan: 'badge-success',
+      ditolak: 'badge-danger'
+    };
+    return `<span class="badge ${classes[status] || 'badge-muted'}">${this.leaveStatusLabel(status)}</span>`;
   }
 };
 

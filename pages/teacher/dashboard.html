@@ -82,6 +82,25 @@
         </div>
       </div>
 
+      <!-- Maklum Status -->
+      <div class="section status-section">
+        <h3 class="section-title">📋 Maklum Status</h3>
+        <p style="font-size:0.85rem;color:var(--color-text-muted);margin-bottom:0.75rem">
+          Maklumkan cuti, urusan rasmi, atau tugas luar. Status akan dihantar ke admin untuk kelulusan.
+        </p>
+        <button type="button" class="maklum-status-btn" id="btn-maklum-status">
+          <span class="icon">📝</span> Maklum Status Cuti / Tugas Rasmi
+        </button>
+      </div>
+
+      <!-- Leave Records -->
+      <div class="section">
+        <h3 class="section-title">📅 Status Cuti & Tugas Rasmi</h3>
+        <div id="leave-records">
+          <div class="empty-state"><p>Memuatkan...</p></div>
+        </div>
+      </div>
+
       <!-- Map -->
       <div class="section">
         <h3 class="section-title">🗺️ Peta Lokasi</h3>
@@ -120,6 +139,7 @@
   <script src="/js/map.js"></script>
   <script src="/js/camera.js"></script>
   <script src="/js/punch.js"></script>
+  <script src="/js/leave.js"></script>
   <script src="/js/notifications.js"></script>
   <script src="/js/device.js"></script>
   <script>
@@ -175,6 +195,7 @@
         }
       }
       await updateStatus();
+      await SatriaLeave.loadAndRender(user.id, 'leave-records');
 
       // GPS & Map
       const locations = await satriaDB.getActiveLocations();
@@ -213,6 +234,19 @@
           }
           btn.disabled = false;
         });
+      });
+
+      // Maklum Status
+      document.getElementById('btn-maklum-status').addEventListener('click', async () => {
+        const btn = document.getElementById('btn-maklum-status');
+        btn.disabled = true;
+        try {
+          const ok = await SatriaLeave.openForm(user.id);
+          if (ok) await SatriaLeave.loadAndRender(user.id, 'leave-records');
+        } catch (err) {
+          SatriaUtils.showToast(err.message || 'Ralat berlaku.', 'error');
+        }
+        btn.disabled = false;
       });
 
       // Emergency
