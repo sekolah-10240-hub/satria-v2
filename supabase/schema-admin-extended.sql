@@ -78,10 +78,6 @@ ALTER TABLE settings ADD COLUMN IF NOT EXISTS biometric_required BOOLEAN DEFAULT
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS guru_masa_masuk TIME DEFAULT '07:30:00';
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS guru_masa_keluar TIME DEFAULT '13:45:00';
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS guru_hari_bekerja VARCHAR(20)[] DEFAULT ARRAY['Isnin','Selasa','Rabu','Khamis','Jumaat'];
--- Waktu bekerja AKP (tetap, tanpa shift)
-ALTER TABLE settings ADD COLUMN IF NOT EXISTS akp_masa_masuk TIME DEFAULT '08:00:00';
-ALTER TABLE settings ADD COLUMN IF NOT EXISTS akp_masa_keluar TIME DEFAULT '17:00:00';
-ALTER TABLE settings ADD COLUMN IF NOT EXISTS akp_hari_bekerja VARCHAR(20)[] DEFAULT ARRAY['Isnin','Selasa','Rabu','Khamis','Jumaat'];
 
 -- Kemaskini devices
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS os VARCHAR(100);
@@ -108,5 +104,8 @@ INSERT INTO users (nama, no_kp, jawatan, role, kategori, status, bahagian)
 VALUES ('Ali AKP', '900101015432', 'Pembantu Tadbir', 'guru', 'akp', 'aktif', 'Pejabat')
 ON CONFLICT (no_kp) DO NOTHING;
 
--- AKP tidak perlukan shift - guna waktu tetap dari settings table
--- Tiada work_schedules untuk AKP
+-- Sample work schedule for AKP
+INSERT INTO work_schedules (user_id, nama_syif, masa_masuk, masa_keluar, waktu_fleksi, fleksi_minit)
+SELECT id, 'Syif A', '07:30:00', '16:30:00', true, 15
+FROM users WHERE no_kp = '900101015432'
+ON CONFLICT DO NOTHING;
