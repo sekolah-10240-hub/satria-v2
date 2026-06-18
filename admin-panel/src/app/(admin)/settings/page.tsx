@@ -16,7 +16,9 @@ export default function SettingsPage() {
     gps_required: true, selfie_required: true, biometric_required: true,
     max_devices_per_user: 2, late_threshold_minutes: 15,
     radius_sekolah: 100, radius_kelas: 20, radius_makmal: 20,
-    radius_dewan: 50, radius_pejabat: 30, gps_min_accuracy: 50,
+    radius_dewan: 50,     radius_pejabat: 30, gps_min_accuracy: 50,
+    guru_masa_masuk: '07:30', guru_masa_keluar: '13:45',
+    guru_hari_bekerja: ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'] as string[],
   });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -40,6 +42,9 @@ export default function SettingsPage() {
           radius_dewan: data.radius_dewan ?? 50,
           radius_pejabat: data.radius_pejabat ?? 30,
           gps_min_accuracy: data.gps_min_accuracy ?? 50,
+          guru_masa_masuk: data.guru_masa_masuk?.slice(0, 5) ?? '07:30',
+          guru_masa_keluar: data.guru_masa_keluar?.slice(0, 5) ?? '13:45',
+          guru_hari_bekerja: data.guru_hari_bekerja ?? ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
         });
       }
     });
@@ -98,6 +103,14 @@ export default function SettingsPage() {
               <div><label className="text-sm font-medium">Ambang Lewat (minit)</label><Input type="number" value={form.late_threshold_minutes} onChange={e => setForm({ ...form, late_threshold_minutes: Number(e.target.value) })} min={0} /></div>
               <div><label className="text-sm font-medium">Maks Peranti/Pengguna</label><Input type="number" value={form.max_devices_per_user} onChange={e => setForm({ ...form, max_devices_per_user: Number(e.target.value) })} min={1} /></div>
               <div><label className="text-sm font-medium">Ketepatan GPS Min (meter)</label><Input type="number" value={form.gps_min_accuracy} onChange={e => setForm({ ...form, gps_min_accuracy: Number(e.target.value) })} min={1} /></div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Waktu Bekerja Guru (Lalai)</CardTitle></CardHeader>
+            <CardContent className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div><label className="text-sm font-medium">Masa Masuk</label><Input type="time" value={form.guru_masa_masuk} onChange={e => setForm({ ...form, guru_masa_masuk: e.target.value })} /></div>
+              <div><label className="text-sm font-medium">Masa Keluar</label><Input type="time" value={form.guru_masa_keluar} onChange={e => setForm({ ...form, guru_masa_keluar: e.target.value })} /></div>
             </CardContent>
           </Card>
 

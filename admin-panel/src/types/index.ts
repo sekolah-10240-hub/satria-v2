@@ -137,6 +137,9 @@ export interface Settings {
   radius_dewan: number;
   radius_pejabat: number;
   gps_min_accuracy: number;
+  guru_masa_masuk?: string;
+  guru_masa_keluar?: string;
+  guru_hari_bekerja?: string[];
 }
 
 export interface DashboardStats {
