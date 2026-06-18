@@ -92,7 +92,7 @@ export default function SettingsPage() {
                     className="h-14 w-14 object-contain rounded bg-white border"
                     onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                   />
-                  <p className="text-xs text-gray-500">Pratonton logo — dipaparkan di log masuk, dashboard guru, dan admin panel.</p>
+                  <p className="text-xs text-gray-500">Pratonton logo — dipaparkan di log masuk, dashboard, admin panel, dan ikon skrin utama (Add to Home Screen). URL mesti pautan imej terus (.png/.jpg).</p>
                 </div>
               )}
               <div>

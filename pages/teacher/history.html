@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#184D47">
   <title>SATRIA - Rekod</title>
-  <link rel="manifest" href="/manifest.json">
+  <link rel="manifest" href="/api/manifest">
   <link rel="icon" href="/assets/icons/icon-192.png">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/components.css">
@@ -46,6 +46,7 @@
   <script src="/js/icons.js"></script>
   <script src="/js/utils.js"></script>
   <script src="/js/supabase-client.js"></script>
+  <script src="/js/branding.js"></script>
   <script src="/js/auth.js"></script>
   <script src="/js/leave.js"></script>
   <script src="/js/teacher-shell.js"></script>
@@ -53,6 +54,7 @@
     document.addEventListener('DOMContentLoaded', async () => {
       if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
       satriaDB.init();
+      SatriaBranding.apply();
 
       const user = SatriaAuth.getUser();
       const notifs = await satriaDB.getNotifications(user.id);

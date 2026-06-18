@@ -2,7 +2,7 @@
  * SATRIA Service Worker
  * Progressive Web App - Offline Support
  */
-const CACHE_NAME = 'satria-v2.2.6';
+const CACHE_NAME = 'satria-v2.2.7';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -16,6 +16,7 @@ const STATIC_ASSETS = [
   '/js/config.js',
   '/js/utils.js',
   '/js/supabase-client.js',
+  '/js/branding.js',
   '/js/webauthn.js',
   '/js/auth.js',
   '/js/geofencing.js',
@@ -59,6 +60,16 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET and external API calls
   if (request.method !== 'GET') return;
   if (url.origin !== self.location.origin && !url.hostname.includes('tile.openstreetmap.org')) {
+    return;
+  }
+
+  // Network-first for dynamic manifest
+  if (url.pathname.startsWith('/api/')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => response)
+        .catch(() => caches.match('/manifest.json'))
+    );
     return;
   }
 
