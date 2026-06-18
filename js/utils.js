@@ -218,6 +218,23 @@ const SatriaUtils = {
     return `<span class="badge ${classes[status] || 'badge-muted'}">${this.statusLabel(status)}</span>`;
   },
 
+  punchRecordBadge(punchType, status) {
+    if (punchType === 'keluar_sekolah') {
+      return '<span class="badge badge-success">Selesai</span>';
+    }
+    return this.statusBadge(status);
+  },
+
+  skeletonLines(count = 2) {
+    return Array.from({ length: count }, () =>
+      '<div class="skeleton-line"></div>'
+    ).join('');
+  },
+
+  haptic(ms = 40) {
+    if (navigator.vibrate) navigator.vibrate(ms);
+  },
+
   leaveTypeLabel(jenis) {
     const labels = {
       cuti_rehat_khas: 'Cuti Rehat Khas (CRK)',

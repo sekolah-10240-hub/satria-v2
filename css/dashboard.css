@@ -332,7 +332,30 @@
 .punch-btn .icon { font-size: 2rem; }
 
 .punch-btn.masuk-sekolah { background: linear-gradient(135deg, #184D47, #2D6A4F); }
-.punch-btn.keluar-sekolah { background: linear-gradient(135deg, #40916C, #52B788); }
+.punch-btn.keluar-sekolah { background: linear-gradient(135deg, #1b4332, #2d6a4f); }
+
+.punch-btn.punch-done {
+  opacity: 0.88;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+}
+
+.punch-btn:disabled:not(.punch-done) {
+  opacity: 0.42;
+  transform: none;
+  box-shadow: none;
+}
+
+.punch-btn:disabled.punch-done {
+  opacity: 0.88;
+  cursor: default;
+}
+
+.section-hint {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  margin: -0.35rem 0 var(--space-md);
+}
 
 /* Maklum Status */
 .status-section { margin-bottom: var(--space-lg); }
@@ -552,12 +575,39 @@
 }
 
 .hero-card {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-light));
+  background: linear-gradient(145deg, #0f332e 0%, #184D47 48%, #2d6a4f 100%);
   color: white;
   padding: var(--space-lg);
   border-radius: var(--radius-xl);
   margin-bottom: var(--space-lg);
   box-shadow: var(--shadow-md);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-card::after {
+  content: '';
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  top: -50px;
+  right: -50px;
+  pointer-events: none;
+}
+
+.hero-top,
+.hero-status {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-card .hero-avatar {
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: white;
+  font-weight: 700;
 }
 
 .hero-top {
@@ -703,6 +753,7 @@
 }
 
 .location-status.dalam { color: var(--color-success); }
+.location-status.hampir { color: var(--color-late); }
 .location-status.luar { color: var(--color-danger); }
 .location-status.neutral { color: var(--color-text-secondary); }
 
@@ -749,4 +800,120 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Header school name */
+.brand-block { line-height: 1.2; }
+
+.school-name {
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  margin-top: 0.1rem;
+  max-width: 160px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Card stack & aktiviti */
+.card-stack {
+  padding: var(--space-md);
+}
+
+.card-stack .record-card {
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid #eef4f1;
+  margin-bottom: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.card-stack .record-card:last-of-type {
+  border-bottom: none;
+}
+
+.aktiviti-divider-label {
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  padding: var(--space-sm) 0 var(--space-xs);
+  border-top: 1px solid #eef4f1;
+  margin-top: var(--space-xs);
+}
+
+.link-more {
+  display: block;
+  text-align: center;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-primary);
+  padding-top: var(--space-md);
+  margin-top: var(--space-xs);
+  border-top: 1px solid #eef4f1;
+}
+
+.link-more:hover { color: var(--color-primary-light); }
+
+/* Skeleton */
+.skeleton-stack { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.25rem 0; }
+
+.skeleton-line {
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, #eef4f1 25%, #f8fbf9 50%, #eef4f1 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite;
+}
+
+.skeleton-line.short { width: 60%; }
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.empty-state.compact { padding: var(--space-md) 0; }
+
+.empty-state.compact p { font-size: var(--font-size-sm); }
+
+/* Bottom nav badge */
+.bottom-nav-item .icon-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.nav-badge {
+  position: absolute;
+  top: -4px;
+  right: -8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* Pull to refresh */
+.pull-indicator {
+  text-align: center;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  height: 0;
+  overflow: hidden;
+  transition: height 0.2s ease;
+}
+
+.pull-indicator.visible {
+  height: 28px;
+  line-height: 28px;
 }

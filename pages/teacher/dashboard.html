@@ -16,7 +16,10 @@
 <body>
   <header class="app-header">
     <div class="app-header-brand">
-      <span class="logo-text">SATRIA</span>
+      <div class="brand-block">
+        <span class="logo-text">SATRIA</span>
+        <p class="school-name" id="school-name" style="display:none"></p>
+      </div>
     </div>
     <div class="app-header-actions">
       <a href="notifications.html" class="notification-btn" id="notif-btn" title="Notifikasi">
@@ -29,10 +32,9 @@
 
   <div class="app-layout">
     <main class="main-content teacher-page">
-      <!-- Hero -->
       <section class="hero-card animate-fade-in">
         <div class="hero-top">
-          <div class="avatar avatar-lg" id="profile-avatar">?</div>
+          <div class="avatar avatar-lg hero-avatar" id="profile-avatar">?</div>
           <div class="hero-info">
             <h2 id="welcome-text">Selamat Pagi</h2>
             <p id="profile-name" class="hero-name">-</p>
@@ -43,28 +45,27 @@
             <span id="clock-date" class="hero-date">-</span>
           </div>
         </div>
-        <div class="hero-status" id="hero-status">
+        <div class="hero-status">
           <span class="status-pill belum" id="status-pill">
             <span id="status-icon"></span>
-            <span id="status-label">Belum Punch</span>
+            <span id="status-label">Belum Punch Masuk</span>
           </span>
         </div>
       </section>
 
-      <!-- Punch -->
       <section class="section punch-section">
-        <h3 class="section-title"><span class="section-icon"></span> Punch Kehadiran</h3>
+        <h3 class="section-title"><span class="section-icon-punch"></span> Punch Kehadiran</h3>
+        <p class="section-hint" id="punch-hint">Sila punch masuk untuk merekod kehadiran</p>
         <div class="punch-grid">
-          <button class="punch-btn masuk-sekolah" data-punch="masuk_sekolah">
+          <button class="punch-btn masuk-sekolah" data-punch="masuk_sekolah" type="button">
             <span class="icon punch-icon-masuk"></span> Punch Masuk
           </button>
-          <button class="punch-btn keluar-sekolah" data-punch="keluar_sekolah">
+          <button class="punch-btn keluar-sekolah" data-punch="keluar_sekolah" type="button" disabled>
             <span class="icon punch-icon-keluar"></span> Punch Keluar
           </button>
         </div>
       </section>
 
-      <!-- Quick Actions -->
       <section class="section">
         <div class="action-row">
           <button type="button" class="action-btn action-primary" id="btn-maklum-status">
@@ -78,23 +79,17 @@
         </div>
       </section>
 
-      <!-- Ringkasan Hari Ini -->
       <section class="section">
-        <h3 class="section-title"><span class="section-icon section-icon-summary"></span> Ringkasan Hari Ini</h3>
-        <div id="today-records">
-          <div class="empty-state"><p>Memuatkan...</p></div>
+        <h3 class="section-title"><span class="section-icon-aktiviti"></span> Aktiviti Hari Ini</h3>
+        <div class="card card-stack">
+          <div id="today-records">
+            <div class="skeleton-stack"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+          </div>
+          <div id="leave-today" style="display:none"></div>
+          <a href="history.html#cuti" class="link-more">Lihat semua rekod →</a>
         </div>
       </section>
 
-      <!-- Cuti & Tugas Rasmi -->
-      <section class="section">
-        <h3 class="section-title"><span class="section-icon section-icon-calendar"></span> Status Cuti & Tugas Rasmi</h3>
-        <div id="leave-records">
-          <div class="empty-state"><p>Memuatkan...</p></div>
-        </div>
-      </section>
-
-      <!-- Lokasi -->
       <section class="section">
         <div class="location-summary card">
           <div class="location-summary-head">
@@ -118,8 +113,6 @@
     </main>
   </div>
 
-  <div id="bottom-nav-mount"></div>
-
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/js/config.js"></script>
@@ -136,143 +129,9 @@
   <script src="/js/notifications.js"></script>
   <script src="/js/device.js"></script>
   <script src="/js/teacher-shell.js"></script>
+  <script src="/js/teacher-dashboard.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', async () => {
-      if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
-      satriaDB.init();
-
-      const user = SatriaAuth.getUser();
-
-      // Icons in static elements
-      document.querySelector('#notif-btn .icon-svg-wrap').outerHTML = SatriaIcons.bell(22);
-      document.querySelector('.section-icon').outerHTML = SatriaIcons.clock(18);
-      document.querySelector('.section-icon-summary').outerHTML = SatriaIcons.clipboard(18);
-      document.querySelector('.section-icon-calendar').outerHTML = SatriaIcons.calendar(18);
-      document.querySelector('.section-icon-pin').outerHTML = SatriaIcons.mapPin(18);
-      document.querySelector('.section-icon-map').outerHTML = SatriaIcons.map(16);
-      document.querySelector('.punch-icon-masuk').innerHTML = SatriaIcons.school(28);
-      document.querySelector('.punch-icon-keluar').innerHTML = SatriaIcons.doorOpen(28);
-      document.querySelector('.action-icon-status').innerHTML = SatriaIcons.fileText(20);
-      document.querySelector('.action-icon-emergency').innerHTML = SatriaIcons.alertTriangle(20);
-      SatriaTeacherShell.mountBottomNav('home');
-
-      document.getElementById('profile-name').textContent = user.nama;
-      document.getElementById('profile-role').textContent = user.jawatan || 'Guru';
-      document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama);
-
-      const hour = new Date().getHours();
-      const greeting = hour < 12 ? 'Selamat Pagi' : hour < 14 ? 'Selamat Tengah Hari' : hour < 19 ? 'Selamat Petang' : 'Selamat Malam';
-      document.getElementById('welcome-text').textContent = `${greeting},`;
-
-      const statusIcons = {
-        hadir: SatriaIcons.checkCircle(16),
-        lewat: SatriaIcons.clock(16),
-        belum: SatriaIcons.circleDashed(16),
-        luar: SatriaIcons.xCircle(16),
-      };
-
-      function updateClock() {
-        const now = new Date();
-        document.getElementById('clock').textContent = now.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
-        document.getElementById('clock-date').textContent = SatriaUtils.formatDateShort(now);
-      }
-      updateClock();
-      setInterval(updateClock, 1000);
-
-      async function updateStatus() {
-        const status = await SatriaPunch.getTodayStatus(user.id);
-        const pill = document.getElementById('status-pill');
-        const icon = document.getElementById('status-icon');
-        const label = document.getElementById('status-label');
-        const key = status.status === 'luar_radius' ? 'luar' : status.status;
-        pill.className = `status-pill ${key}`;
-        icon.innerHTML = statusIcons[key] || statusIcons.belum;
-        label.textContent = status.label;
-
-        const container = document.getElementById('today-records');
-        if (!status.records.length) {
-          container.innerHTML = '<div class="empty-state"><p>Tiada rekod punch hari ini</p></div>';
-        } else {
-          container.innerHTML = status.records.map(r => `
-            <div class="record-card">
-              <div>
-                <strong>${SatriaUtils.punchTypeLabel(r.punch_type)}</strong>
-                <p class="record-meta">${r.masa} · ${r.lokasi || '-'}</p>
-              </div>
-              ${SatriaUtils.statusBadge(r.status)}
-            </div>
-          `).join('');
-        }
-      }
-      await updateStatus();
-      await SatriaLeave.loadAndRender(user.id, 'leave-records');
-
-      const locations = await satriaDB.getActiveLocations();
-      SatriaMap.init('teacher-map');
-      SatriaMap.addAllLocations('teacher-map', locations);
-
-      function onPosition(pos) {
-        SatriaTeacherShell.updateLocationSummary(pos, locations);
-        SatriaMap.addUserMarker('teacher-map', pos.latitude, pos.longitude, pos.accuracy);
-      }
-
-      SatriaGeofencing.startWatching(onPosition);
-      try {
-        const pos = await SatriaGeofencing.getCurrentPosition();
-        onPosition(pos);
-      } catch {
-        const statusEl = document.getElementById('location-status');
-        if (statusEl) {
-          statusEl.className = 'location-status luar';
-          statusEl.innerHTML = `${SatriaIcons.alertTriangle(18)} GPS tidak tersedia`;
-        }
-      }
-
-      document.querySelectorAll('[data-punch]').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          btn.disabled = true;
-          try {
-            await SatriaPunch.execute(btn.dataset.punch);
-            await updateStatus();
-          } catch (err) {
-            SatriaUtils.showToast(err.message, 'error');
-          }
-          btn.disabled = false;
-        });
-      });
-
-      document.getElementById('btn-maklum-status').addEventListener('click', async () => {
-        const btn = document.getElementById('btn-maklum-status');
-        btn.disabled = true;
-        try {
-          const ok = await SatriaLeave.openForm(user.id);
-          if (ok) await SatriaLeave.loadAndRender(user.id, 'leave-records');
-        } catch (err) {
-          SatriaUtils.showToast(err.message || 'Ralat berlaku.', 'error');
-        }
-        btn.disabled = false;
-      });
-
-      document.getElementById('btn-emergency').addEventListener('click', async () => {
-        const result = await SatriaUtils.showModal('Permohonan Kecemasan',
-          `<div class="form-group"><label class="form-label">Sebab</label>
-           <textarea class="form-textarea" id="emergency-reason" rows="3" placeholder="Nyatakan sebab..."></textarea></div>`,
-          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Hantar', class: 'btn-danger' }]
-        );
-        if (result !== 1) return;
-        const reason = SatriaUtils.getLastModalFields()['emergency-reason'];
-        if (!reason) { SatriaUtils.showToast('Sila nyatakan sebab.', 'warning'); return; }
-        await SatriaPunch.submitEmergency('masuk_sekolah', reason);
-      });
-
-      document.getElementById('btn-logout').addEventListener('click', () => SatriaAuth.logout());
-
-      SatriaNotifications.requestPermission();
-      const notifs = await satriaDB.getNotifications(user.id);
-      const unread = notifs.filter(n => !n.read).length;
-      const badge = document.querySelector('.notification-badge');
-      if (unread > 0) { badge.textContent = unread; badge.style.display = 'flex'; }
-    });
+    document.addEventListener('DOMContentLoaded', () => SatriaTeacherDashboard.init());
   </script>
 </body>
 </html>

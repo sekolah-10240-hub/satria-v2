@@ -1,28 +1,31 @@
 /**
- * SATRIA — shared teacher PWA chrome (bottom nav)
+ * SATRIA — shared teacher PWA chrome
  */
 const SatriaTeacherShell = {
-  renderBottomNav(active) {
+  renderBottomNav(active, unread = 0) {
     const items = [
       { id: 'home', href: 'dashboard.html', label: 'Utama', icon: 'home' },
       { id: 'history', href: 'history.html', label: 'Rekod', icon: 'clipboard' },
-      { id: 'notif', href: 'notifications.html', label: 'Notifikasi', icon: 'bell' },
+      { id: 'notif', href: 'notifications.html', label: 'Notifikasi', icon: 'bell', badge: unread },
       { id: 'profile', href: 'profile.html', label: 'Profil', icon: 'user' },
     ];
     return `<nav class="bottom-nav" aria-label="Navigasi utama">
       ${items.map((item) => `
         <a href="${item.href}" class="bottom-nav-item${active === item.id ? ' active' : ''}">
-          <span class="icon">${SatriaIcons[item.icon](22)}</span>
+          <span class="icon icon-wrap">
+            ${SatriaIcons[item.icon](22)}
+            ${item.badge > 0 ? `<span class="nav-badge">${item.badge > 9 ? '9+' : item.badge}</span>` : ''}
+          </span>
           <span>${item.label}</span>
         </a>
       `).join('')}
     </nav>`;
   },
 
-  mountBottomNav(active) {
+  mountBottomNav(active, unread = 0) {
     const existing = document.querySelector('.bottom-nav');
     if (existing) existing.remove();
-    document.body.insertAdjacentHTML('beforeend', this.renderBottomNav(active));
+    document.body.insertAdjacentHTML('beforeend', this.renderBottomNav(active, unread));
   },
 
   updateLocationSummary(pos, locations) {
@@ -40,23 +43,66 @@ const SatriaTeacherShell = {
     }
 
     const check = SatriaGeofencing.isWithinRadius(pos, school);
+    const radius = school.radius_meter || 100;
+    const buffer = Math.min(30, Math.round(radius * 0.2));
+    const dist = check.distance;
+
     if (check.within) {
       statusEl.className = 'location-status dalam';
       statusEl.innerHTML = `${SatriaIcons.checkCircle(18)} Dalam kawasan sekolah`;
+    } else if (dist <= radius + buffer) {
+      statusEl.className = 'location-status hampir';
+      statusEl.innerHTML = `${SatriaIcons.alertTriangle(18)} Hampir kawasan sekolah`;
     } else {
       statusEl.className = 'location-status luar';
       statusEl.innerHTML = `${SatriaIcons.xCircle(18)} Luar kawasan sekolah`;
     }
+
     if (detailEl) {
-      detailEl.textContent = `${SatriaGeofencing.formatDistance(check.distance)} dari ${school.nama_lokasi}`;
+      detailEl.textContent = `${SatriaGeofencing.formatDistance(dist)} dari ${school.nama_lokasi}`;
     }
     if (techEl) {
       techEl.innerHTML = `
         <div class="location-item"><span class="label">Latitude</span><span class="value">${pos.latitude.toFixed(6)}</span></div>
         <div class="location-item"><span class="label">Longitude</span><span class="value">${pos.longitude.toFixed(6)}</span></div>
         <div class="location-item"><span class="label">Ketepatan</span><span class="value">±${Math.round(pos.accuracy)}m</span></div>
-        <div class="location-item"><span class="label">Radius</span><span class="value">${school.radius_meter}m</span></div>`;
+        <div class="location-item"><span class="label">Radius</span><span class="value">${radius}m</span></div>`;
     }
+  },
+
+  setupPullRefresh(onRefresh) {
+    const main = document.querySelector('.teacher-page');
+    if (!main || !('ontouchstart' in window)) return;
+
+    let startY = 0;
+    let pulling = false;
+    const indicator = document.createElement('div');
+    indicator.className = 'pull-indicator';
+    indicator.textContent = 'Lepas untuk muat semula';
+    main.prepend(indicator);
+
+    main.addEventListener('touchstart', (e) => {
+      if (window.scrollY <= 0) startY = e.touches[0].clientY;
+    }, { passive: true });
+
+    main.addEventListener('touchmove', (e) => {
+      if (window.scrollY > 0 || startY === 0) return;
+      const diff = e.touches[0].clientY - startY;
+      if (diff > 60 && !pulling) {
+        pulling = true;
+        indicator.classList.add('visible');
+      }
+    }, { passive: true });
+
+    main.addEventListener('touchend', async () => {
+      if (pulling) {
+        indicator.classList.remove('visible');
+        await onRefresh();
+        SatriaUtils.showToast('Dimuat semula', 'success');
+      }
+      pulling = false;
+      startY = 0;
+    });
   },
 };
 

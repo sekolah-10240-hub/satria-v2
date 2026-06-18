@@ -54,10 +54,12 @@
     document.addEventListener('DOMContentLoaded', async () => {
       if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
       satriaDB.init();
-      SatriaTeacherShell.mountBottomNav('profile');
+      const user = SatriaAuth.getUser();
+      const notifs = await satriaDB.getNotifications(user.id);
+      const unread = notifs.filter((n) => !n.read).length;
+      SatriaTeacherShell.mountBottomNav('profile', unread);
       document.getElementById('bio-icon').innerHTML = SatriaIcons.user(18);
 
-      const user = SatriaAuth.getUser();
       document.getElementById('profile-name').textContent = user.nama;
       document.getElementById('profile-role').textContent = user.jawatan || user.role;
       document.getElementById('profile-ic').textContent = SatriaUtils.formatIC(user.no_kp);

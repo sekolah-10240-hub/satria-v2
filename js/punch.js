@@ -134,6 +134,7 @@ const SatriaPunch = {
     satriaDB.createNotification(user.id, 'Punch Berjaya',
       `${SatriaUtils.punchTypeLabel(punchType)} berjaya direkod.`, 'punch_success');
 
+    SatriaUtils.haptic(50);
     SatriaUtils.showToast(`${SatriaUtils.punchTypeLabel(punchType)} berjaya!`, 'success');
     return data;
   },
@@ -178,16 +179,72 @@ const SatriaPunch = {
     const today = SatriaUtils.getToday();
     const records = await satriaDB.getAttendanceByUser(userId, today);
 
-    const hasMasukSekolah = records.some(r => r.punch_type === 'masuk_sekolah');
-    const hasKeluarSekolah = records.some(r => r.punch_type === 'keluar_sekolah');
-    const masukRecord = records.find(r => r.punch_type === 'masuk_sekolah');
+    const hasMasuk = records.some((r) => r.punch_type === 'masuk_sekolah');
+    const hasKeluar = records.some((r) => r.punch_type === 'keluar_sekolah');
+    const masukRecord = records.find((r) => r.punch_type === 'masuk_sekolah');
+    const keluarRecord = records.find((r) => r.punch_type === 'keluar_sekolah');
+    const masukTime = masukRecord?.masa?.slice(0, 5);
+    const keluarTime = keluarRecord?.masa?.slice(0, 5);
 
-    if (!hasMasukSekolah) return { status: 'belum', label: 'Belum Punch', records };
-    if (masukRecord?.status === 'lewat') return { status: 'lewat', label: 'Lewat', records };
-    if (masukRecord?.status === 'luar_radius') return { status: 'luar', label: 'Luar Radius', records };
-    if (hasMasukSekolah && !hasKeluarSekolah) return { status: 'hadir', label: 'Hadir', records };
-    return { status: 'hadir', label: 'Hadir - Selesai', records };
-  }
+    let status = 'belum';
+    let label = 'Belum Punch';
+    let heroLabel = 'Belum Punch Masuk';
+
+    if (!hasMasuk) {
+      status = 'belum';
+      label = 'Belum Punch';
+      heroLabel = 'Belum Punch Masuk';
+    } else if (masukRecord?.status === 'lewat') {
+      status = 'lewat';
+      label = 'Lewat';
+      heroLabel = masukTime ? `Lewat · Masuk ${masukTime}` : 'Lewat';
+    } else if (masukRecord?.status === 'luar_radius') {
+      status = 'luar';
+      label = 'Luar Radius';
+      heroLabel = masukTime ? `Luar Radius · ${masukTime}` : 'Luar Radius';
+    } else if (hasMasuk && !hasKeluar) {
+      status = 'hadir';
+      label = 'Hadir';
+      heroLabel = masukTime ? `Hadir · Masuk ${masukTime}` : 'Hadir';
+    } else {
+      status = 'hadir';
+      label = 'Hadir - Selesai';
+      heroLabel = keluarTime ? `Selesai · Keluar ${keluarTime}` : 'Kehadiran Selesai';
+    }
+
+    return {
+      status,
+      label,
+      heroLabel,
+      records,
+      hasMasuk,
+      hasKeluar,
+      masukTime,
+      keluarTime,
+    };
+  },
+
+  applyPunchButtons(state) {
+    const masukBtn = document.querySelector('[data-punch="masuk_sekolah"]');
+    const keluarBtn = document.querySelector('[data-punch="keluar_sekolah"]');
+    const hint = document.getElementById('punch-hint');
+    if (!masukBtn || !keluarBtn) return;
+
+    masukBtn.disabled = state.hasMasuk;
+    keluarBtn.disabled = !state.hasMasuk || state.hasKeluar;
+    masukBtn.classList.toggle('punch-done', state.hasMasuk);
+    keluarBtn.classList.toggle('punch-done', state.hasKeluar);
+
+    if (hint) {
+      if (state.hasMasuk && state.hasKeluar) {
+        hint.textContent = 'Kehadiran hari ini selesai';
+      } else if (state.hasMasuk) {
+        hint.textContent = 'Sila punch keluar sebelum tamat waktu bekerja';
+      } else {
+        hint.textContent = 'Sila punch masuk untuk merekod kehadiran';
+      }
+    }
+  },
 };
 
 window.SatriaPunch = SatriaPunch;

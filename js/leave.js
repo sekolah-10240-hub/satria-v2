@@ -109,6 +109,40 @@ const SatriaLeave = {
     const el = document.getElementById(containerId);
     if (el) el.innerHTML = this.renderList(records);
   },
+
+  filterDashboard(records) {
+    const today = SatriaUtils.getToday();
+    return records.filter(
+      (r) =>
+        r.status === 'menunggu' ||
+        (r.tarikh_mula <= today && r.tarikh_tamat >= today)
+    ).slice(0, 3);
+  },
+
+  async loadDashboard(userId, containerId) {
+    const records = await satriaDB.getLeaveRecordsByUser(userId);
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const relevant = this.filterDashboard(records);
+    if (!relevant.length) {
+      el.innerHTML = '';
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'block';
+    el.innerHTML = `
+      <div class="aktiviti-divider-label">Cuti / Tugas Rasmi</div>
+      ${relevant.map((r) => `
+        <div class="record-card">
+          <div>
+            <strong>${SatriaUtils.leaveTypeLabel(r.jenis)}</strong>
+            <p class="record-meta">${this.formatDateRange(r.tarikh_mula, r.tarikh_tamat)}${r.sebab ? ` · ${SatriaUtils.escapeHtml(r.sebab)}` : ''}</p>
+          </div>
+          ${SatriaUtils.leaveStatusBadge(r.status)}
+        </div>
+      `).join('')}
+    `;
+  },
 };
 
 window.SatriaLeave = SatriaLeave;

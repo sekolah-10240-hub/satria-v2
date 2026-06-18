@@ -1,0 +1,188 @@
+/**
+ * SATRIA — Teacher Dashboard
+ */
+const SatriaTeacherDashboard = {
+  statusIcons: {
+    hadir: () => SatriaIcons.checkCircle(16),
+    lewat: () => SatriaIcons.clock(16),
+    belum: () => SatriaIcons.circleDashed(16),
+    luar: () => SatriaIcons.xCircle(16),
+  },
+
+  mountIcons() {
+    const map = {
+      '#notif-btn .icon-svg-wrap': SatriaIcons.bell(22),
+      '.section-icon-punch': SatriaIcons.clock(18),
+      '.section-icon-aktiviti': SatriaIcons.clipboard(18),
+      '.section-icon-pin': SatriaIcons.mapPin(18),
+      '.section-icon-map': SatriaIcons.map(16),
+    };
+    Object.entries(map).forEach(([sel, html]) => {
+      const el = document.querySelector(sel);
+      if (el) el.innerHTML = html;
+    });
+    const masuk = document.querySelector('.punch-icon-masuk');
+    const keluar = document.querySelector('.punch-icon-keluar');
+    if (masuk) masuk.innerHTML = SatriaIcons.school(28);
+    if (keluar) keluar.innerHTML = SatriaIcons.doorOpen(28);
+    const statusIcon = document.querySelector('.action-icon-status');
+    const emergencyIcon = document.querySelector('.action-icon-emergency');
+    if (statusIcon) statusIcon.innerHTML = SatriaIcons.fileText(20);
+    if (emergencyIcon) emergencyIcon.innerHTML = SatriaIcons.alertTriangle(20);
+  },
+
+  async loadSchoolName() {
+    const settings = await satriaDB.getSettings();
+    const el = document.getElementById('school-name');
+    if (el && settings?.school_name) {
+      el.textContent = settings.school_name;
+      el.style.display = 'block';
+    }
+  },
+
+  startClock() {
+    const tick = () => {
+      const now = new Date();
+      const clock = document.getElementById('clock');
+      const date = document.getElementById('clock-date');
+      if (clock) clock.textContent = now.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+      if (date) date.textContent = SatriaUtils.formatDateShort(now);
+    };
+    tick();
+    setInterval(tick, 1000);
+  },
+
+  renderTodayRecords(records) {
+    const container = document.getElementById('today-records');
+    if (!container) return;
+    if (!records.length) {
+      container.innerHTML = '<div class="empty-state compact"><p>Tiada rekod punch hari ini</p></div>';
+      return;
+    }
+    container.innerHTML = records.map((r) => `
+      <div class="record-card">
+        <div>
+          <strong>${SatriaUtils.punchTypeLabel(r.punch_type)}</strong>
+          <p class="record-meta">${r.masa?.slice(0, 8) || '-'} · ${r.lokasi || '-'}</p>
+        </div>
+        ${SatriaUtils.punchRecordBadge(r.punch_type, r.status)}
+      </div>
+    `).join('');
+  },
+
+  async refresh(user) {
+    const status = await SatriaPunch.getTodayStatus(user.id);
+    const pill = document.getElementById('status-pill');
+    const icon = document.getElementById('status-icon');
+    const label = document.getElementById('status-label');
+    const key = status.status === 'luar_radius' ? 'luar' : status.status;
+
+    if (pill) pill.className = `status-pill ${key}`;
+    if (icon) icon.innerHTML = this.statusIcons[key]?.() || this.statusIcons.belum();
+    if (label) label.textContent = status.heroLabel;
+
+    this.renderTodayRecords(status.records);
+    SatriaPunch.applyPunchButtons(status);
+    await SatriaLeave.loadDashboard(user.id, 'leave-today');
+  },
+
+  async init() {
+    if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
+    satriaDB.init();
+
+    const user = SatriaAuth.getUser();
+    this.mountIcons();
+
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Selamat Pagi' : hour < 14 ? 'Selamat Tengah Hari' : hour < 19 ? 'Selamat Petang' : 'Selamat Malam';
+    document.getElementById('welcome-text').textContent = `${greeting},`;
+    document.getElementById('profile-name').textContent = user.nama;
+    document.getElementById('profile-role').textContent = user.jawatan || 'Guru';
+    document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama);
+
+    await this.loadSchoolName();
+    this.startClock();
+
+    document.getElementById('today-records').innerHTML = `<div class="skeleton-stack">${SatriaUtils.skeletonLines(2)}</div>`;
+    await this.refresh(user);
+
+    const notifs = await satriaDB.getNotifications(user.id);
+    const unread = notifs.filter((n) => !n.read).length;
+    SatriaTeacherShell.mountBottomNav('home', unread);
+
+    const headerBadge = document.querySelector('.notification-badge');
+    if (headerBadge && unread > 0) {
+      headerBadge.textContent = unread;
+      headerBadge.style.display = 'flex';
+    }
+
+    const locations = await satriaDB.getActiveLocations();
+    SatriaMap.init('teacher-map');
+    SatriaMap.addAllLocations('teacher-map', locations);
+
+    const onPosition = (pos) => {
+      SatriaTeacherShell.updateLocationSummary(pos, locations);
+      SatriaMap.addUserMarker('teacher-map', pos.latitude, pos.longitude, pos.accuracy);
+    };
+
+    SatriaGeofencing.startWatching(onPosition);
+    try {
+      onPosition(await SatriaGeofencing.getCurrentPosition());
+    } catch {
+      const statusEl = document.getElementById('location-status');
+      if (statusEl) {
+        statusEl.className = 'location-status luar';
+        statusEl.innerHTML = `${SatriaIcons.alertTriangle(18)} GPS tidak tersedia`;
+      }
+    }
+
+    document.querySelectorAll('[data-punch]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          await SatriaPunch.execute(btn.dataset.punch);
+          await this.refresh(user);
+        } catch (err) {
+          SatriaUtils.showToast(err.message, 'error');
+          await this.refresh(user);
+        }
+      });
+    });
+
+    document.getElementById('btn-maklum-status')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-maklum-status');
+      btn.disabled = true;
+      try {
+        const ok = await SatriaLeave.openForm(user.id);
+        if (ok) await this.refresh(user);
+      } catch (err) {
+        SatriaUtils.showToast(err.message || 'Ralat berlaku.', 'error');
+      }
+      btn.disabled = false;
+    });
+
+    document.getElementById('btn-emergency')?.addEventListener('click', async () => {
+      const result = await SatriaUtils.showModal(
+        'Permohonan Kecemasan',
+        `<div class="form-group"><label class="form-label">Sebab</label>
+         <textarea class="form-textarea" id="emergency-reason" rows="3" placeholder="Nyatakan sebab..."></textarea></div>`,
+        [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Hantar', class: 'btn-danger' }]
+      );
+      if (result !== 1) return;
+      const reason = SatriaUtils.getLastModalFields()['emergency-reason'];
+      if (!reason) {
+        SatriaUtils.showToast('Sila nyatakan sebab.', 'warning');
+        return;
+      }
+      await SatriaPunch.submitEmergency('masuk_sekolah', reason);
+      await this.refresh(user);
+    });
+
+    document.getElementById('btn-logout')?.addEventListener('click', () => SatriaAuth.logout());
+    SatriaNotifications.requestPermission();
+    SatriaTeacherShell.setupPullRefresh(() => this.refresh(user));
+  },
+};
+
+window.SatriaTeacherDashboard = SatriaTeacherDashboard;
