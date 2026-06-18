@@ -2,7 +2,7 @@
  * SATRIA Service Worker
  * Progressive Web App - Offline Support
  */
-const CACHE_NAME = 'satria-v2.0.3';
+const CACHE_NAME = 'satria-v2.2.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -29,6 +29,7 @@ const STATIC_ASSETS = [
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',
   '/pages/teacher/dashboard.html',
+  '/pages/teacher/profile.html',
   '/pages/admin/dashboard.html'
 ];
 

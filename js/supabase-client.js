@@ -150,6 +150,11 @@ class SatriaDB {
     return { data, error };
   }
 
+  async deleteBiometricCredentials(userId) {
+    await this.db.from('biometric_credentials').delete().eq('user_id', userId);
+    localStorage.removeItem(`${SatriaWebAuthn.CRED_CACHE_PREFIX}${userId}`);
+  }
+
   async getBiometricCredentials(userId) {
     const { data } = await this.db
       .from('biometric_credentials')
@@ -308,7 +313,7 @@ class SatriaDB {
   // Audit
   logAudit(userId, aktiviti, metadata = {}) {
     void this._writeAudit(userId, aktiviti, metadata);
-  },
+  }
 
   async _writeAudit(userId, aktiviti, metadata = {}) {
     const ip = await SatriaUtils.getIPAddress(1500);

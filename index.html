@@ -16,7 +16,6 @@
   <link rel="stylesheet" href="/css/auth.css">
 </head>
 <body>
-  <!-- Splash Screen -->
   <div class="splash-screen" id="splash">
     <div class="splash-logo">
       <svg viewBox="0 0 100 100" width="120" height="120">
@@ -40,39 +39,42 @@
       </div>
 
       <div class="auth-card">
-        <!-- Step 1: IC Input -->
-        <div class="auth-step active" id="step-ic">
-          <h2>Log Masuk</h2>
-          <p class="subtitle">Masukkan nombor kad pengenalan anda</p>
-          <div id="auth-error" class="auth-error hidden"></div>
-          <form id="login-form">
-            <div class="form-group">
-              <label class="form-label" for="no-kp">Nombor Kad Pengenalan</label>
-              <input type="text" id="no-kp" class="form-input" placeholder="000000-00-0000"
-                     maxlength="14" inputmode="numeric" autocomplete="off" required>
-              <p class="form-hint">12 digit tanpa ruang</p>
-            </div>
-            <button type="submit" class="btn btn-primary btn-block btn-lg" id="btn-login">
-              Teruskan
-            </button>
-          </form>
-        </div>
+        <div id="auth-error" class="auth-error hidden"></div>
 
-        <!-- Step 2: Biometric -->
+        <!-- Log masuk biometrik (pengguna kembali) -->
         <div class="auth-step" id="step-biometric">
-          <div class="auth-success-user" id="user-preview"></div>
+          <div class="auth-success-user" id="bio-user-preview"></div>
           <div class="auth-biometric">
             <div class="biometric-icon">🔐</div>
             <p class="biometric-text">
-              Sahkan identiti anda menggunakan<br>
+              Log masuk pantas menggunakan<br>
               <strong>Face ID</strong> atau <strong>Fingerprint</strong>
             </p>
           </div>
-          <button class="btn btn-primary btn-block btn-lg" id="btn-biometric">
+          <button class="btn btn-primary btn-block btn-lg" id="btn-biometric-login">
             Sahkan Biometrik
           </button>
-          <button class="btn btn-ghost btn-block" id="btn-back" style="color:rgba(255,255,255,0.7);margin-top:0.5rem">
-            Kembali
+          <button class="btn btn-ghost btn-block" id="btn-use-ic" style="color:rgba(255,255,255,0.7);margin-top:0.5rem">
+            Log masuk dengan nombor IC
+          </button>
+        </div>
+
+        <!-- Log masuk IC sahaja -->
+        <div class="auth-step active" id="step-ic">
+          <h2>Log Masuk</h2>
+          <p class="subtitle">Masukkan nombor kad pengenalan anda</p>
+          <form id="ic-form">
+            <div class="form-group">
+              <label class="form-label" for="no-kp">Nombor Kad Pengenalan</label>
+              <input type="text" id="no-kp" class="form-input" placeholder="000000-00-0000"
+                     maxlength="14" inputmode="numeric" autocomplete="username" required>
+              <p class="form-hint">12 digit tanpa ruang</p>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block btn-lg">Log Masuk</button>
+          </form>
+          <button class="btn btn-ghost btn-block hidden" id="btn-back-bio"
+                  style="color:rgba(255,255,255,0.7);margin-top:0.5rem">
+            Kembali ke biometrik
           </button>
         </div>
       </div>
@@ -92,10 +94,8 @@
   <script src="/js/auth.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
-      // Hide splash
-      setTimeout(() => document.getElementById('splash').classList.add('hidden'), 1500);
+      setTimeout(() => document.getElementById('splash').classList.add('hidden'), 1200);
 
-      // Redirect if logged in
       if (SatriaAuth.isLoggedIn()) {
         SatriaAuth.redirectByRole();
         return;
@@ -103,22 +103,16 @@
 
       satriaDB.init();
 
-      // Check biometric support
-      const bioSupported = await SatriaWebAuthn.isPlatformAuthenticatorAvailable();
-      if (!bioSupported) {
-        showError('Peranti anda tidak menyokong Face ID atau Fingerprint.');
-      }
-
-      // IC formatting
       const icInput = document.getElementById('no-kp');
+      const btnBackBio = document.getElementById('btn-back-bio');
+      let biometricAvailable = false;
+
       icInput.addEventListener('input', (e) => {
         let val = e.target.value.replace(/\D/g, '');
-        if (val.length > 6 && val.length <= 8) val = val.slice(0,6) + '-' + val.slice(6);
-        else if (val.length > 8) val = val.slice(0,6) + '-' + val.slice(6,8) + '-' + val.slice(8,12);
+        if (val.length > 6 && val.length <= 8) val = val.slice(0, 6) + '-' + val.slice(6);
+        else if (val.length > 8) val = val.slice(0, 6) + '-' + val.slice(6, 8) + '-' + val.slice(8, 12);
         e.target.value = val;
       });
-
-      let pendingUser = null;
 
       function showError(msg) {
         const el = document.getElementById('auth-error');
@@ -131,70 +125,80 @@
       }
 
       function showStep(step) {
-        document.querySelectorAll('.auth-step').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.auth-step').forEach((s) => s.classList.remove('active'));
         document.getElementById(`step-${step}`).classList.add('active');
+        hideError();
       }
 
-      // Step 1: Verify IC
-      document.getElementById('login-form').addEventListener('submit', async (e) => {
+      function renderBioUser() {
+        const lastUser = SatriaAuth.getLastUser();
+        if (!lastUser) return;
+        document.getElementById('bio-user-preview').innerHTML = `
+          <div class="avatar">${SatriaUtils.getInitials(lastUser.nama)}</div>
+          <h3>${SatriaUtils.escapeHtml(lastUser.nama)}</h3>
+          <p>${SatriaUtils.escapeHtml(lastUser.jawatan || 'Pengguna')}</p>
+        `;
+      }
+
+      async function finishLogin(user, offerBio = false) {
+        SatriaUtils.hideLoading();
+        if (offerBio) await SatriaAuth.offerBiometricSetup(user);
+        SatriaUtils.showToast(`Selamat datang, ${user.nama}!`, 'success');
+        setTimeout(() => SatriaAuth.redirectByRole(), 400);
+      }
+
+      function showIcStep(prefill = false) {
+        if (prefill) {
+          const lastUser = SatriaAuth.getLastUser();
+          if (lastUser?.no_kp) icInput.value = SatriaUtils.formatIC(lastUser.no_kp);
+        }
+        showStep('ic');
+      }
+
+      biometricAvailable = await SatriaAuth.canUseBiometricLogin();
+      if (biometricAvailable) {
+        renderBioUser();
+        showStep('biometric');
+        btnBackBio.classList.remove('hidden');
+        SatriaWebAuthn.prefetchCredentials(SatriaAuth.getLastUser().id);
+      } else {
+        showStep('ic');
+      }
+
+      document.getElementById('btn-biometric-login').addEventListener('click', async () => {
+        hideError();
+        SatriaUtils.showLoading('Menyemak biometrik...');
+        try {
+          const user = await SatriaAuth.loginWithBiometric();
+          await finishLogin(user, false);
+        } catch (err) {
+          SatriaUtils.hideLoading();
+          showError(err.message);
+          showIcStep(true);
+        }
+      });
+
+      document.getElementById('btn-use-ic').addEventListener('click', () => showIcStep(true));
+      btnBackBio.addEventListener('click', () => {
+        if (biometricAvailable) showStep('biometric');
+      });
+
+      document.getElementById('ic-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         hideError();
         const noKp = icInput.value.replace(/\D/g, '');
 
-        if (!SatriaUtils.validateIC(noKp)) {
-          showError('Nombor kad pengenalan tidak sah. Mesti 12 digit.');
-          return;
-        }
-
-        SatriaUtils.showLoading('Menyemak...');
+        SatriaUtils.showLoading('Menyemak akaun...');
         try {
-          const user = await satriaDB.getUserByIC(noKp);
-          SatriaUtils.hideLoading();
-
-          if (!user) {
-            showError('Nombor kad pengenalan tidak dijumpai dalam sistem.');
-            return;
-          }
-
-          pendingUser = user;
-          SatriaWebAuthn.prefetchCredentials(user.id);
-          document.getElementById('user-preview').innerHTML = `
-            <div class="avatar">${SatriaUtils.getInitials(user.nama)}</div>
-            <h3>${SatriaUtils.escapeHtml(user.nama)}</h3>
-            <p>${SatriaUtils.escapeHtml(user.jawatan || 'Guru')}</p>
-          `;
-          showStep('biometric');
-        } catch (err) {
-          SatriaUtils.hideLoading();
-          showError('Ralat sistem. Sila cuba lagi.');
-        }
-      });
-
-      // Step 2: Biometric
-      document.getElementById('btn-biometric').addEventListener('click', async () => {
-        if (!pendingUser) return;
-        hideError();
-        SatriaUtils.showLoading('Menyemak peranti...');
-
-        try {
-          const user = await SatriaAuth.login(pendingUser);
-          SatriaUtils.hideLoading();
-          SatriaUtils.showToast(`Selamat datang, ${user.nama}!`, 'success');
-          setTimeout(() => SatriaAuth.redirectByRole(), 500);
+          const user = await SatriaAuth.loginWithIC(noKp);
+          const offerBio = !(await SatriaAuth.hasBiometricRegistered(user.id));
+          await finishLogin(user, offerBio);
         } catch (err) {
           SatriaUtils.hideLoading();
           showError(err.message);
-          showStep('ic');
         }
       });
 
-      document.getElementById('btn-back').addEventListener('click', () => {
-        pendingUser = null;
-        hideError();
-        showStep('ic');
-      });
-
-      // Register service worker
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
       }

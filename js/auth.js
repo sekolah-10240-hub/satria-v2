@@ -1,9 +1,10 @@
 /**
  * SATRIA Authentication Module
- */
-const SatriaAuth = {
+ * IC sahaja → tawaran biometrik → log masuk biometrik seterusnya
+ */const SatriaAuth = {
   SESSION_KEY: 'satria_session',
   USER_KEY: 'satria_user',
+  LAST_USER_KEY: 'satria_last_user',
 
   getSession() {
     try {
@@ -19,6 +20,24 @@ const SatriaAuth = {
     } catch { return null; }
   },
 
+  getLastUser() {
+    try {
+      const user = localStorage.getItem(this.LAST_USER_KEY);
+      return user ? JSON.parse(user) : null;
+    } catch { return null; }
+  },
+
+  saveLastUser(user) {
+    localStorage.setItem(this.LAST_USER_KEY, JSON.stringify({
+      id: user.id,
+      nama: user.nama,
+      no_kp: user.no_kp,
+      jawatan: user.jawatan,
+      role: user.role,
+      avatar_url: user.avatar_url
+    }));
+  },
+
   setSession(user, token) {
     localStorage.setItem(this.USER_KEY, JSON.stringify(user));
     localStorage.setItem(this.SESSION_KEY, JSON.stringify({
@@ -27,6 +46,7 @@ const SatriaAuth = {
       deviceId: SatriaUtils.generateDeviceId(),
       loginAt: new Date().toISOString()
     }));
+    this.saveLastUser(user);
   },
 
   clearSession() {
@@ -38,46 +58,77 @@ const SatriaAuth = {
     return !!this.getSession() && !!this.getUser();
   },
 
-  async login(noKpOrUser) {
-    let user;
-    if (typeof noKpOrUser === 'object' && noKpOrUser?.id) {
-      user = noKpOrUser;
-    } else {
-      const cleanIC = String(noKpOrUser).replace(/[-\s]/g, '');
-      if (!SatriaUtils.validateIC(cleanIC)) {
-        throw new Error('Nombor kad pengenalan tidak sah. Mesti 12 digit.');
-      }
-      user = await satriaDB.getUserByIC(cleanIC);
+  async canUseBiometricLogin() {
+    const lastUser = this.getLastUser();
+    if (!lastUser) return false;
+    if (!await SatriaWebAuthn.isPlatformAuthenticatorAvailable()) return false;
+    const credentials = SatriaWebAuthn.getCachedCredentials(lastUser.id);
+    if (credentials?.length) return true;
+    const remote = await satriaDB.getBiometricCredentials(lastUser.id);
+    return remote.length > 0;
+  },
+
+  async hasBiometricRegistered(userId) {
+    const cached = SatriaWebAuthn.getCachedCredentials(userId);
+    if (cached?.length) return true;
+    const remote = await satriaDB.getBiometricCredentials(userId);
+    SatriaWebAuthn.cacheCredentials(userId, remote);
+    return remote.length > 0;
+  },
+
+  async loginWithIC(noKp) {
+    const cleanIC = String(noKp).replace(/[-\s]/g, '');
+    if (!SatriaUtils.validateIC(cleanIC)) {
+      throw new Error('Nombor kad pengenalan tidak sah. Mesti 12 digit.');
     }
 
+    SatriaUtils.updateLoading('Menyemak akaun...');
+    const user = await satriaDB.getUserByIC(cleanIC);
     if (!user) throw new Error('Nombor kad pengenalan tidak dijumpai dalam sistem.');
 
+    await this.completeSession(user);
+    return user;
+  },
+
+  async loginWithBiometric() {
+    const lastUser = this.getLastUser();
+    if (!lastUser) throw new Error('Tiada pengguna tersimpan. Sila log masuk dengan nombor IC.');
+
+    SatriaUtils.updateLoading('Menyemak biometrik...');
+    const user = await satriaDB.getUserById(lastUser.id);
+    if (!user || user.status !== 'aktif') {
+      throw new Error('Akaun tidak aktif atau tidak dijumpai.');
+    }
+
+    const credentials = await SatriaWebAuthn.prefetchCredentials(user.id);
+    if (!credentials.length) {
+      throw new Error('Biometrik belum didaftarkan. Sila log masuk dengan nombor IC.');
+    }
+
+    SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
+    await SatriaWebAuthn.authenticate(user, credentials);
+
+    await this.completeSession(user);
+    return user;
+  },
+
+  async completeSession(user) {
     const deviceId = SatriaUtils.generateDeviceId();
     SatriaUtils.updateLoading('Menyemak peranti...');
 
-    const [isRegistered, credentials] = await Promise.all([
-      satriaDB.isDeviceRegistered(user.id, deviceId),
-      SatriaWebAuthn.prefetchCredentials(user.id)
-    ]);
-
-    SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
-
-    if (isRegistered) {
-      await SatriaWebAuthn.authenticate(user, credentials);
-    } else {
+    const isRegistered = await satriaDB.isDeviceRegistered(user.id, deviceId);
+    if (!isRegistered) {
       const [settings, devices] = await Promise.all([
         satriaDB.getSettings(),
         satriaDB.getDevicesByUser(user.id)
       ]);
-      const activeDevices = devices.filter(d => d.status === 'aktif');
-
+      const activeDevices = devices.filter((d) => d.status === 'aktif');
       if (activeDevices.length >= (settings?.max_devices_per_user || 1)) {
         throw new Error('Had peranti maksimum dicapai. Sila hubungi pentadbir.');
       }
-
-      await SatriaWebAuthn.register(user);
       await satriaDB.registerDevice(
-        user.id, deviceId,
+        user.id,
+        deviceId,
         SatriaUtils.getDeviceName(),
         SatriaUtils.getBrowserInfo()
       );
@@ -89,15 +140,48 @@ const SatriaAuth = {
 
     satriaDB.logAudit(user.id, 'Login');
     satriaDB.createNotification(user.id, 'Login Berjaya', `Selamat datang, ${user.nama}!`, 'login');
-
     return user;
+  },
+
+  async registerBiometric(user) {
+    if (!await SatriaWebAuthn.isPlatformAuthenticatorAvailable()) {
+      throw new Error('Peranti anda tidak menyokong Face ID atau Fingerprint.');
+    }
+    await SatriaWebAuthn.register(user);
+    return true;
+  },
+
+  async offerBiometricSetup(user) {
+    if (!await SatriaWebAuthn.isPlatformAuthenticatorAvailable()) return false;
+    if (await this.hasBiometricRegistered(user.id)) return false;
+
+    const choice = await SatriaUtils.showModal(
+      'Daftar Biometrik',
+      `<p>Log masuk berjaya!</p>
+       <p>Adakah anda ingin daftar <strong>Face ID</strong> atau <strong>Fingerprint</strong> untuk log masuk pantas pada masa akan datang?</p>`,
+      [
+        { label: 'Nanti', class: 'btn-secondary' },
+        { label: 'Daftar Sekarang', class: 'btn-primary' }
+      ]
+    );
+    if (choice !== 1) return false;
+
+    SatriaUtils.showLoading('Mendaftar biometrik...');
+    try {
+      await this.registerBiometric(user);
+      SatriaUtils.hideLoading();
+      SatriaUtils.showToast('Biometrik berjaya didaftarkan!', 'success');
+      return true;
+    } catch (err) {
+      SatriaUtils.hideLoading();
+      SatriaUtils.showToast(err.message, 'warning');
+      return false;
+    }
   },
 
   async logout() {
     const user = this.getUser();
-    if (user) {
-      satriaDB.logAudit(user.id, 'Logout');
-    }
+    if (user) satriaDB.logAudit(user.id, 'Logout');
     this.clearSession();
     window.location.href = '/index.html';
   },

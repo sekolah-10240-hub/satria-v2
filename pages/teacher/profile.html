@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#184D47">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>SATRIA - Profil</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header-brand">
+      <a href="dashboard.html" class="btn btn-ghost btn-sm" style="color:white">← Kembali</a>
+    </div>
+    <div class="app-header-actions">
+      <span class="logo-text">Profil</span>
+    </div>
+  </header>
+
+  <main class="main-content" style="max-width:600px;margin:0 auto;padding:1rem">
+    <div class="card profile-card" style="margin-bottom:1rem">
+      <div class="avatar avatar-lg" id="profile-avatar">?</div>
+      <div class="profile-info">
+        <h3 id="profile-name">-</h3>
+        <p id="profile-role">-</p>
+        <p id="profile-ic" style="font-size:0.85rem;color:var(--color-text-muted)">-</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔐 Biometrik</div>
+      <p id="bio-status" style="font-size:0.9rem;color:var(--color-text-muted);margin-bottom:1rem">Memuatkan...</p>
+      <button class="btn btn-primary btn-block" id="btn-register-bio">Daftar Semula Biometrik</button>
+      <p class="form-hint" style="margin-top:0.75rem">
+        Sokong Face ID (iPhone) dan Fingerprint (Android). Gunakan jika tukar peranti atau biometrik gagal.
+      </p>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <a href="dashboard.html" class="bottom-nav-item"><span class="icon">🏠</span>Utama</a>
+    <a href="dashboard.html" class="bottom-nav-item"><span class="icon">📋</span>Rekod</a>
+    <a href="dashboard.html" class="bottom-nav-item"><span class="icon">🔔</span>Notifikasi</a>
+    <a href="profile.html" class="bottom-nav-item active"><span class="icon">👤</span>Profil</a>
+  </nav>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/webauthn.js"></script>
+  <script src="/js/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
+      satriaDB.init();
+
+      const user = SatriaAuth.getUser();
+      document.getElementById('profile-name').textContent = user.nama;
+      document.getElementById('profile-role').textContent = user.jawatan || user.role;
+      document.getElementById('profile-ic').textContent = SatriaUtils.formatIC(user.no_kp);
+      document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama);
+
+      async function refreshBioStatus() {
+        const supported = await SatriaWebAuthn.isPlatformAuthenticatorAvailable();
+        const registered = await SatriaAuth.hasBiometricRegistered(user.id);
+        const el = document.getElementById('bio-status');
+        const btn = document.getElementById('btn-register-bio');
+
+        if (!supported) {
+          el.textContent = 'Peranti ini tidak menyokong Face ID atau Fingerprint.';
+          btn.disabled = true;
+        } else if (registered) {
+          el.textContent = 'Biometrik didaftarkan pada peranti ini.';
+          btn.textContent = 'Daftar Semula Biometrik';
+        } else {
+          el.textContent = 'Biometrik belum didaftarkan pada peranti ini.';
+          btn.textContent = 'Daftar Biometrik';
+        }
+      }
+      await refreshBioStatus();
+
+      document.getElementById('btn-register-bio').addEventListener('click', async () => {
+        const confirm = await SatriaUtils.showModal(
+          'Daftar Semula Biometrik',
+          '<p>Kredensial biometrik lama pada peranti ini akan digantikan. Teruskan?</p>',
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Teruskan', class: 'btn-primary' }]
+        );
+        if (confirm !== 1) return;
+
+        SatriaUtils.showLoading('Mendaftar biometrik...');
+        try {
+          await satriaDB.deleteBiometricCredentials(user.id);
+          const freshUser = await satriaDB.getUserById(user.id);
+          await SatriaAuth.registerBiometric(freshUser);
+          SatriaUtils.hideLoading();
+          SatriaUtils.showToast('Biometrik berjaya didaftarkan semula!', 'success');
+          await refreshBioStatus();
+        } catch (err) {
+          SatriaUtils.hideLoading();
+          SatriaUtils.showToast(err.message, 'error');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

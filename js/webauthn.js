@@ -113,7 +113,7 @@ const SatriaWebAuthn = {
 
     const credentials = prefetchedCredentials ?? await this.prefetchCredentials(user.id);
     if (!credentials.length) {
-      return this.register(user);
+      throw new Error('Biometrik belum didaftarkan pada peranti ini.');
     }
 
     const challenge = crypto.getRandomValues(new Uint8Array(32));
