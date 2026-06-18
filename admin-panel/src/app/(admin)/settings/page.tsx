@@ -84,6 +84,17 @@ export default function SettingsPage() {
             <CardContent className="grid sm:grid-cols-2 gap-4">
               <div><label className="text-sm font-medium">Nama Sekolah</label><Input value={form.school_name} onChange={e => setForm({ ...form, school_name: e.target.value })} /></div>
               <div><label className="text-sm font-medium">URL Logo</label><Input value={form.school_logo} onChange={e => setForm({ ...form, school_logo: e.target.value })} placeholder="https://..." /></div>
+              {form.school_logo && (
+                <div className="sm:col-span-2 flex items-center gap-3 rounded-lg border p-3 bg-gray-50">
+                  <img
+                    src={form.school_logo}
+                    alt="Pratonton logo"
+                    className="h-14 w-14 object-contain rounded bg-white border"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                  />
+                  <p className="text-xs text-gray-500">Pratonton logo — dipaparkan di log masuk, dashboard guru, dan admin panel.</p>
+                </div>
+              )}
               <div>
                 <label className="text-sm font-medium">Warna Utama</label>
                 <div className="flex gap-2">

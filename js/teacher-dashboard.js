@@ -31,13 +31,10 @@ const SatriaTeacherDashboard = {
     if (emergencyIcon) emergencyIcon.innerHTML = SatriaIcons.alertTriangle(20);
   },
 
-  async loadSchoolName() {
-    const settings = await satriaDB.getSettings();
-    const el = document.getElementById('school-name');
-    if (el && settings?.school_name) {
-      el.textContent = settings.school_name;
-      el.style.display = 'block';
-    }
+  async loadBranding() {
+    await SatriaBranding.apply({
+      logoContainers: ['#header-brand-logo'],
+    });
   },
 
   startClock() {
@@ -100,7 +97,7 @@ const SatriaTeacherDashboard = {
     document.getElementById('profile-role').textContent = user.jawatan || 'Guru';
     document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama);
 
-    await this.loadSchoolName();
+    await this.loadBranding();
     this.startClock();
 
     document.getElementById('today-records').innerHTML = `<div class="skeleton-stack">${SatriaUtils.skeletonLines(2)}</div>`;

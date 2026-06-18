@@ -29,6 +29,19 @@
   letter-spacing: 2px;
 }
 
+.header-brand-logo {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.header-brand-logo .school-logo-img {
+  height: 36px;
+  max-width: 120px;
+  object-fit: contain;
+  display: block;
+}
+
 .app-header-actions {
   display: flex;
   align-items: center;

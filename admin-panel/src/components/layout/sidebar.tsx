@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn, getInitials } from '@/lib/utils';
-import { getPendingLeaveCount } from '@/lib/api';
+import { getPendingLeaveCount, getSettings } from '@/lib/api';
 import { getAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
@@ -41,11 +41,18 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingLeave, setPendingLeave] = useState(0);
+  const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
 
   const handleLogout = () => {
     logoutAdmin();
     router.replace('/login');
   };
+
+  useEffect(() => {
+    getSettings().then((s) => {
+      if (s?.school_logo) setSchoolLogo(s.school_logo as string);
+    });
+  }, []);
 
   useEffect(() => {
     getPendingLeaveCount().then(setPendingLeave);
@@ -56,7 +63,18 @@ export function Sidebar() {
   const NavContent = () => (
     <>
       <div className="flex h-16 items-center gap-3 border-b border-primary-800 px-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 font-bold text-white">S</div>
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/10 font-bold text-white">
+          {schoolLogo ? (
+            <img
+              src={schoolLogo}
+              alt="Logo Sekolah"
+              className="h-full w-full object-contain p-0.5"
+              onError={() => setSchoolLogo(null)}
+            />
+          ) : (
+            'S'
+          )}
+        </div>
         {!collapsed && (
           <div>
             <p className="text-lg font-bold tracking-wider text-white">SATRIA</p>

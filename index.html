@@ -17,8 +17,8 @@
 </head>
 <body>
   <div class="splash-screen" id="splash">
-    <div class="splash-logo">
-      <svg viewBox="0 0 100 100" width="120" height="120">
+    <div class="splash-logo" id="splash-logo">
+      <svg class="logo-fallback" viewBox="0 0 100 100" width="120" height="120">
         <rect width="100" height="100" rx="20" fill="rgba(255,255,255,0.15)"/>
         <text x="50" y="58" text-anchor="middle" fill="white" font-size="28" font-weight="800" font-family="Inter,sans-serif">S</text>
       </svg>
@@ -31,8 +31,8 @@
   <div class="auth-page">
     <div class="auth-container">
       <div class="auth-logo">
-        <div class="auth-logo-icon">
-          <svg viewBox="0 0 48 48"><path d="M24 4L4 14v20l20 10 20-10V14L24 4zm0 4.5l14 7v17l-14 7-14-7v-17l14-7z" fill="white"/><circle cx="24" cy="24" r="6" fill="white"/></svg>
+        <div class="auth-logo-icon" id="auth-logo-icon">
+          <svg class="logo-fallback" viewBox="0 0 48 48"><path d="M24 4L4 14v20l20 10 20-10V14L24 4zm0 4.5l14 7v17l-14 7-14-7v-17l14-7z" fill="white"/><circle cx="24" cy="24" r="6" fill="white"/></svg>
         </div>
         <h1>SATRIA</h1>
         <p>Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran</p>
@@ -90,6 +90,7 @@
   <script src="/js/config.js"></script>
   <script src="/js/utils.js"></script>
   <script src="/js/supabase-client.js"></script>
+  <script src="/js/branding.js"></script>
   <script src="/js/webauthn.js"></script>
   <script src="/js/auth.js"></script>
   <script>
@@ -102,6 +103,9 @@
       }
 
       satriaDB.init();
+      SatriaBranding.apply({
+        logoContainers: ['#auth-logo-icon', '#splash-logo'],
+      });
 
       const icInput = document.getElementById('no-kp');
       const btnBackBio = document.getElementById('btn-back-bio');
