@@ -6,17 +6,22 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, Download, Upload, Pencil, Trash2 } from 'lucide-react';
-import { getAllUsers, createUser, updateUser, deleteUser } from '@/lib/api';
-import { formatIC, getInitials, KATEGORI_LABELS } from '@/lib/utils';
+import { Plus, Search, Download, Upload, Pencil, Archive, RotateCcw } from 'lucide-react';
+import { getAllUsers, getArchivedUsers, createUser, updateUser, archiveUser, restoreUser } from '@/lib/api';
+import { formatIC, formatDateTime, getInitials, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { User, UserKategori } from '@/types';
+
+type Tab = 'aktif' | 'arkib';
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
+  const [tab, setTab] = useState<Tab>('aktif');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<User | null>(null);
+  const [sebabArkib, setSebabArkib] = useState('');
   const [form, setForm] = useState<{
     nama: string; no_kp: string; jawatan: string; kategori: UserKategori;
     bahagian: string; telefon: string; emel: string; role: User['role']; status: User['status'];
@@ -26,11 +31,11 @@ export default function UsersPage() {
   });
 
   const load = async () => {
-    const data = await getAllUsers();
+    const data = tab === 'arkib' ? await getArchivedUsers() : await getAllUsers();
     setUsers(data);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [tab]);
 
   const filtered = users.filter(u => {
     const matchSearch = !search || u.nama.toLowerCase().includes(search.toLowerCase()) || u.no_kp.includes(search);
@@ -61,19 +66,58 @@ export default function UsersPage() {
     setShowForm(true);
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm('Padam pengguna ini?')) { await deleteUser(id); load(); }
+  const handleArchive = async () => {
+    if (!archiveTarget || !sebabArkib.trim()) return;
+    const { error } = await archiveUser(archiveTarget.id, sebabArkib.trim());
+    if (error) {
+      alert(`Arkib gagal: ${error.message}`);
+      return;
+    }
+    setArchiveTarget(null);
+    setSebabArkib('');
+    load();
+  };
+
+  const handleRestore = async (u: User) => {
+    if (!confirm(`Pulihkan ${u.nama} ke senarai aktif?`)) return;
+    const { error } = await restoreUser(u.id);
+    if (error) alert(`Pulih gagal: ${error.message}`);
+    else load();
   };
 
   const toggleStatus = async (u: User) => {
+    if (u.status === 'arkib') return;
     await updateUser(u.id, { status: u.status === 'aktif' ? 'tidak_aktif' : 'aktif' });
     load();
+  };
+
+  const statusBadge = (u: User) => {
+    if (u.status === 'aktif') return <Badge variant="success">{STATUS_LABELS.aktif}</Badge>;
+    if (u.status === 'arkib') return <Badge variant="muted">{STATUS_LABELS.arkib}</Badge>;
+    return <Badge variant="muted">{STATUS_LABELS.tidak_aktif}</Badge>;
   };
 
   return (
     <div>
       <Header title="Pengurusan Pengguna" subtitle="Guru, AKP dan Pentadbir" />
       <div className="p-4 lg:p-8 space-y-6">
+        <div className="flex gap-2 border-b">
+          <button
+            type="button"
+            onClick={() => setTab('aktif')}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === 'aktif' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+          >
+            Aktif
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('arkib')}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === 'arkib' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+          >
+            Arkib
+          </button>
+        </div>
+
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <div className="flex gap-3 flex-1">
             <div className="relative flex-1 max-w-sm">
@@ -87,14 +131,16 @@ export default function UsersPage() {
               <option value="pentadbir">Pentadbir</option>
             </select>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm"><Upload className="h-4 w-4" /> Import</Button>
-            <Button variant="outline" size="sm"><Download className="h-4 w-4" /> Eksport</Button>
-            <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah</Button>
-          </div>
+          {tab === 'aktif' && (
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm"><Upload className="h-4 w-4" /> Import</Button>
+              <Button variant="outline" size="sm"><Download className="h-4 w-4" /> Eksport</Button>
+              <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah</Button>
+            </div>
+          )}
         </div>
 
-        {showForm && (
+        {showForm && tab === 'aktif' && (
           <Card>
             <CardContent className="pt-6">
               <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -118,6 +164,31 @@ export default function UsersPage() {
           </Card>
         )}
 
+        {archiveTarget && (
+          <Card className="border-amber-200 bg-amber-50">
+            <CardContent className="pt-6 space-y-4">
+              <p className="text-sm font-medium">
+                Arkib <strong>{archiveTarget.nama}</strong>? Rekod kehadiran dan cuti kekal. Pengguna tidak boleh log masuk.
+              </p>
+              <div>
+                <label className="text-sm font-medium">Sebab arkib</label>
+                <Input
+                  value={sebabArkib}
+                  onChange={e => setSebabArkib(e.target.value)}
+                  placeholder="Contoh: Berpindah sekolah, bersara..."
+                  required
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button variant="destructive" onClick={handleArchive} disabled={!sebabArkib.trim()}>
+                  <Archive className="h-4 w-4" /> Sahkan Arkib
+                </Button>
+                <Button variant="outline" onClick={() => { setArchiveTarget(null); setSebabArkib(''); }}>Batal</Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
           <CardContent className="pt-6">
             <div className="overflow-x-auto">
@@ -130,11 +201,17 @@ export default function UsersPage() {
                     <th className="pb-3 font-medium">Kategori</th>
                     <th className="pb-3 font-medium">Bahagian</th>
                     <th className="pb-3 font-medium">Status</th>
+                    {tab === 'arkib' && <th className="pb-3 font-medium">Arkib Pada</th>}
+                    {tab === 'arkib' && <th className="pb-3 font-medium">Sebab</th>}
                     <th className="pb-3 font-medium">Tindakan</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map(u => (
+                  {filtered.length === 0 ? (
+                    <tr><td colSpan={tab === 'arkib' ? 9 : 7} className="py-8 text-center text-gray-400">
+                      {tab === 'arkib' ? 'Tiada pengguna diarkib' : 'Tiada pengguna'}
+                    </td></tr>
+                  ) : filtered.map(u => (
                     <tr key={u.id} className="border-b last:border-0 hover:bg-gray-50">
                       <td className="py-3">
                         <div className="flex items-center gap-2">
@@ -146,12 +223,31 @@ export default function UsersPage() {
                       <td className="py-3">{u.jawatan || '-'}</td>
                       <td className="py-3"><Badge variant="info">{KATEGORI_LABELS[u.kategori]}</Badge></td>
                       <td className="py-3">{u.bahagian || '-'}</td>
-                      <td className="py-3"><Badge variant={u.status === 'aktif' ? 'success' : 'muted'}>{u.status === 'aktif' ? 'Aktif' : 'Tidak Aktif'}</Badge></td>
+                      <td className="py-3">{statusBadge(u)}</td>
+                      {tab === 'arkib' && <td className="py-3 text-gray-500">{u.arkib_pada ? formatDateTime(u.arkib_pada) : '-'}</td>}
+                      {tab === 'arkib' && <td className="py-3 text-gray-600 max-w-[200px] truncate" title={u.sebab_arkib || ''}>{u.sebab_arkib || '-'}</td>}
                       <td className="py-3">
                         <div className="flex gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => handleEdit(u)}><Pencil className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="sm" onClick={() => toggleStatus(u)}>{u.status === 'aktif' ? '🔒' : '🔓'}</Button>
-                          {u.role !== 'admin' && <Button variant="ghost" size="sm" onClick={() => handleDelete(u.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button>}
+                          {tab === 'aktif' && (
+                            <>
+                              <Button variant="ghost" size="sm" onClick={() => handleEdit(u)}><Pencil className="h-4 w-4" /></Button>
+                              {u.role !== 'admin' && (
+                                <Button variant="ghost" size="sm" onClick={() => toggleStatus(u)} title={u.status === 'aktif' ? 'Nyahaktif' : 'Aktifkan'}>
+                                  {u.status === 'aktif' ? '🔒' : '🔓'}
+                                </Button>
+                              )}
+                              {u.role !== 'admin' && (
+                                <Button variant="ghost" size="sm" onClick={() => setArchiveTarget(u)} title="Arkib">
+                                  <Archive className="h-4 w-4 text-amber-600" />
+                                </Button>
+                              )}
+                            </>
+                          )}
+                          {tab === 'arkib' && u.role !== 'admin' && (
+                            <Button variant="ghost" size="sm" onClick={() => handleRestore(u)} title="Pulihkan">
+                              <RotateCcw className="h-4 w-4 text-green-600" />
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>

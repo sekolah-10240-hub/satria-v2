@@ -44,6 +44,16 @@ class SatriaDB {
     return data;
   }
 
+  async getUserByICAny(noKp) {
+    const { data, error } = await this.db
+      .from('users')
+      .select('*')
+      .eq('no_kp', noKp.replace(/[-\s]/g, ''))
+      .maybeSingle();
+    if (error) return null;
+    return data;
+  }
+
   async getUserById(id) {
     const { data, error } = await this.db
       .from('users')

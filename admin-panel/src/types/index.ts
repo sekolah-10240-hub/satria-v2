@@ -1,6 +1,6 @@
 export type UserKategori = 'guru' | 'akp' | 'pentadbir';
 export type UserRole = 'admin' | 'guru';
-export type UserStatus = 'aktif' | 'tidak_aktif';
+export type UserStatus = 'aktif' | 'tidak_aktif' | 'arkib';
 
 export interface User {
   id: string;
@@ -15,6 +15,9 @@ export interface User {
   emel: string | null;
   avatar_url: string | null;
   jabatan: string | null;
+  arkib_pada?: string | null;
+  sebab_arkib?: string | null;
+  arkib_oleh?: string | null;
   created_at: string;
   updated_at?: string;
 }

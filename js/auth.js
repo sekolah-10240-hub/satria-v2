@@ -84,7 +84,13 @@
 
     SatriaUtils.updateLoading('Menyemak akaun...');
     const user = await satriaDB.getUserByIC(cleanIC);
-    if (!user) throw new Error('Nombor kad pengenalan tidak dijumpai dalam sistem.');
+    if (!user) {
+      const any = await satriaDB.getUserByICAny(cleanIC);
+      if (any?.status === 'arkib') {
+        throw new Error('Akaun ini telah diarkib. Hubungi pentadbir sekolah.');
+      }
+      throw new Error('Nombor kad pengenalan tidak dijumpai dalam sistem.');
+    }
 
     await this.completeSession(user);
     return user;
@@ -97,7 +103,7 @@
     SatriaUtils.updateLoading('Menyemak biometrik...');
     const user = await satriaDB.getUserById(lastUser.id);
     if (!user || user.status !== 'aktif') {
-      throw new Error('Akaun tidak aktif atau tidak dijumpai.');
+      throw new Error('Akaun tidak aktif, diarkibkan, atau tidak dijumpai.');
     }
 
     const credentials = await SatriaWebAuthn.prefetchCredentials(user.id);

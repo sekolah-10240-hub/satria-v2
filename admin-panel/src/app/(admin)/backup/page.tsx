@@ -5,8 +5,10 @@ import { Header } from '@/components/layout/sidebar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Database, Download, Upload, RefreshCw } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Database, Download, Upload, RefreshCw, AlertTriangle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { resetOperationalData } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
 
 interface BackupLog {
@@ -21,6 +23,9 @@ export default function BackupPage() {
   const [logs, setLogs] = useState<BackupLog[]>([]);
   const [backing, setBacking] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetConfirm, setResetConfirm] = useState('');
+  const [resetAck, setResetAck] = useState(false);
 
   const load = async () => {
     const { data } = await supabase
@@ -40,7 +45,7 @@ export default function BackupPage() {
     return `${(bytes / 1048576).toFixed(1)} MB`;
   };
 
-  const createBackup = async () => {
+  const createBackup = async (): Promise<boolean> => {
     setBacking(true);
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const namaFail = `satria-backup-${timestamp}.json`;
@@ -51,7 +56,7 @@ export default function BackupPage() {
     });
 
     try {
-      const tables = ['users', 'attendance', 'locations', 'devices', 'settings', 'work_schedules', 'leave_records', 'announcements'];
+      const tables = ['users', 'attendance', 'locations', 'devices', 'settings', 'work_schedules', 'leave_records', 'announcements', 'emergency_requests', 'notifications', 'audit_logs', 'sessions'];
       const backup: Record<string, unknown[]> = {};
 
       for (const table of tables) {
@@ -74,11 +79,42 @@ export default function BackupPage() {
       }).eq('nama_fail', namaFail);
 
       load();
+      return true;
     } catch {
       await supabase.from('backup_logs').update({ status: 'gagal' }).eq('nama_fail', namaFail);
       alert('Backup gagal. Sila cuba lagi.');
+      return false;
     } finally {
       setBacking(false);
+    }
+  };
+
+  const handleResetOperational = async () => {
+    if (!resetAck || resetConfirm !== 'RESET') {
+      alert('Sila tandakan pengesahan dan taip RESET untuk meneruskan.');
+      return;
+    }
+    if (!confirm('Reset data operasi? Semua kehadiran, cuti, peranti guru/AKP akan dipadam. Guru/AKP akan diarkib. Pentadbir dan tetapan kekal.')) return;
+
+    setResetting(true);
+    try {
+      const backed = await createBackup();
+      if (!backed) {
+        alert('Backup gagal — reset dibatalkan.');
+        return;
+      }
+
+      const { success, errors } = await resetOperationalData();
+      if (!success) {
+        alert(`Reset sebahagian gagal:\n${errors.join('\n')}`);
+      } else {
+        alert('Reset data operasi berjaya. Semua guru/AKP telah diarkib.');
+        setResetConfirm('');
+        setResetAck(false);
+      }
+      load();
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -131,7 +167,7 @@ export default function BackupPage() {
               <p className="text-sm text-gray-600">
                 Cipta sandaran data sistem dalam format JSON. Backup merangkumi pengguna, kehadiran, lokasi, peranti, tetapan dan lain-lain.
               </p>
-              <Button onClick={createBackup} disabled={backing}>
+              <Button onClick={() => createBackup()} disabled={backing}>
                 <Database className="h-4 w-4" />
                 {backing ? 'Membuat Backup...' : 'Cipta Backup Sekarang'}
               </Button>
@@ -153,6 +189,36 @@ export default function BackupPage() {
             </CardContent>
           </Card>
         </div>
+
+        <Card className="border-red-200">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-red-700">
+              <AlertTriangle className="h-5 w-5" /> Zon Berbahaya — Reset Data Operasi
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Padam semua data transaksi (kehadiran, cuti, kecemasan, notifikasi, sesi, audit, peranti, biometrik).
+              Guru dan AKP akan <strong>diarkib</strong> — rekod sejarah kekal. Pentadbir, lokasi, tetapan dan waktu bekerja <strong>tidak</strong> dipadam.
+            </p>
+            <p className="text-sm text-amber-700 font-medium">Backup automatik akan dibuat sebelum reset.</p>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={resetAck} onChange={e => setResetAck(e.target.checked)} className="rounded" />
+              Saya faham tindakan ini tidak boleh dibatalkan tanpa backup
+            </label>
+            <div className="max-w-xs">
+              <label className="text-sm font-medium">Taip RESET untuk mengesahkan</label>
+              <Input value={resetConfirm} onChange={e => setResetConfirm(e.target.value)} placeholder="RESET" />
+            </div>
+            <Button
+              variant="destructive"
+              onClick={handleResetOperational}
+              disabled={resetting || !resetAck || resetConfirm !== 'RESET'}
+            >
+              {resetting ? 'Mereset...' : 'Reset Data Operasi'}
+            </Button>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">

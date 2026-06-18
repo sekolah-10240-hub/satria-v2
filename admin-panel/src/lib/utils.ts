@@ -54,6 +54,7 @@ export const STATUS_LABELS: Record<string, string> = {
   ditolak: 'Ditolak',
   aktif: 'Aktif',
   tidak_aktif: 'Tidak Aktif',
+  arkib: 'Arkib',
 };
 
 export const LEAVE_LABELS: Record<string, string> = {

@@ -126,11 +126,83 @@ export async function getAttendanceTrend() {
   return results;
 }
 
-export async function getAllUsers(kategori?: string) {
+export async function getAllUsers(kategori?: string, opts?: { includeArchived?: boolean }) {
   let query = supabase.from('users').select('*').order('nama');
   if (kategori) query = query.eq('kategori', kategori);
+  if (!opts?.includeArchived) query = query.neq('status', 'arkib');
   const { data } = await query;
   return (data || []) as User[];
+}
+
+export async function getArchivedUsers() {
+  const { data } = await supabase
+    .from('users')
+    .select('*')
+    .eq('status', 'arkib')
+    .order('arkib_pada', { ascending: false });
+  return (data || []) as User[];
+}
+
+export async function archiveUser(id: string, sebab: string, arkibOleh?: string) {
+  return supabase.from('users').update({
+    status: 'arkib',
+    arkib_pada: new Date().toISOString(),
+    sebab_arkib: sebab,
+    arkib_oleh: arkibOleh || null,
+    updated_at: new Date().toISOString(),
+  }).eq('id', id);
+}
+
+export async function restoreUser(id: string) {
+  return supabase.from('users').update({
+    status: 'aktif',
+    arkib_pada: null,
+    sebab_arkib: null,
+    arkib_oleh: null,
+    updated_at: new Date().toISOString(),
+  }).eq('id', id);
+}
+
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+
+export async function resetOperationalData(arkibOleh?: string) {
+  const errors: string[] = [];
+  const tables = [
+    'notifications',
+    'attendance',
+    'leave_records',
+    'emergency_requests',
+    'sessions',
+    'audit_logs',
+    'announcements',
+  ] as const;
+
+  for (const table of tables) {
+    const { error } = await supabase.from(table).delete().neq('id', NIL_UUID);
+    if (error) errors.push(`${table}: ${error.message}`);
+  }
+
+  const { error: devicesErr } = await supabase.from('devices').delete().neq('id', NIL_UUID);
+  if (devicesErr) errors.push(`devices: ${devicesErr.message}`);
+
+  const { error: bioErr } = await supabase.from('biometric_credentials').delete().neq('id', NIL_UUID);
+  if (bioErr) errors.push(`biometric_credentials: ${bioErr.message}`);
+
+  const { error: archiveErr } = await supabase
+    .from('users')
+    .update({
+      status: 'arkib',
+      arkib_pada: new Date().toISOString(),
+      sebab_arkib: 'Reset data operasi sistem',
+      arkib_oleh: arkibOleh || null,
+      updated_at: new Date().toISOString(),
+    })
+    .neq('role', 'admin')
+    .neq('status', 'arkib');
+
+  if (archiveErr) errors.push(`users: ${archiveErr.message}`);
+
+  return { success: errors.length === 0, errors };
 }
 
 export async function createUser(user: Partial<User>) {
