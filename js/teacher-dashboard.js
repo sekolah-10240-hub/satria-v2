@@ -12,6 +12,7 @@ const SatriaTeacherDashboard = {
   mountIcons() {
     const map = {
       '#notif-btn .icon-svg-wrap': SatriaIcons.bell(22),
+      '.btn-logout-icon': SatriaIcons.logOut(16),
       '.section-icon-punch': SatriaIcons.clock(18),
       '.section-icon-aktiviti': SatriaIcons.clipboard(18),
       '.section-icon-pin': SatriaIcons.mapPin(18),
@@ -105,7 +106,7 @@ const SatriaTeacherDashboard = {
 
     const notifs = await satriaDB.getNotifications(user.id);
     const unread = notifs.filter((n) => !n.read).length;
-    SatriaTeacherShell.mountBottomNav('home', unread);
+    SatriaTeacherShell.initChrome('home', unread);
 
     const headerBadge = document.querySelector('.notification-badge');
     if (headerBadge && unread > 0) {
@@ -176,7 +177,6 @@ const SatriaTeacherDashboard = {
       await this.refresh(user);
     });
 
-    document.getElementById('btn-logout')?.addEventListener('click', () => SatriaAuth.logout());
     SatriaNotifications.requestPermission();
     SatriaTeacherShell.setupPullRefresh(() => this.refresh(user));
   },

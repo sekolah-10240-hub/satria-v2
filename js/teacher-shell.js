@@ -28,6 +28,40 @@ const SatriaTeacherShell = {
     document.body.insertAdjacentHTML('beforeend', this.renderBottomNav(active, unread));
   },
 
+  logoutButtonHtml() {
+    return `<button type="button" class="btn btn-ghost btn-sm btn-logout" data-action="logout" title="Log Keluar">
+      <span class="icon-svg-wrap btn-logout-icon" aria-hidden="true">${SatriaIcons.logOut(16)}</span>
+      <span>Log Keluar</span>
+    </button>`;
+  },
+
+  mountLogoutInHeader() {
+    const actions = document.querySelector('.app-header-actions');
+    if (!actions || actions.querySelector('[data-action="logout"]')) return;
+    actions.insertAdjacentHTML('beforeend', this.logoutButtonHtml());
+  },
+
+  bindLogout() {
+    document.querySelectorAll('[data-action="logout"]').forEach((btn) => {
+      if (btn.dataset.logoutBound) return;
+      btn.dataset.logoutBound = '1';
+      btn.addEventListener('click', async () => {
+        const ok = await SatriaUtils.showModal(
+          'Log Keluar',
+          '<p>Adakah anda pasti mahu log keluar dari SATRIA?</p>',
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Log Keluar', class: 'btn-danger' }]
+        );
+        if (ok === 1) SatriaAuth.logout();
+      });
+    });
+  },
+
+  initChrome(active, unread = 0) {
+    this.mountBottomNav(active, unread);
+    this.mountLogoutInHeader();
+    this.bindLogout();
+  },
+
   updateLocationSummary(pos, locations) {
     const statusEl = document.getElementById('location-status');
     const detailEl = document.getElementById('location-detail');

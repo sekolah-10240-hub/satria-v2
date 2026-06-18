@@ -59,7 +59,7 @@
       const user = SatriaAuth.getUser();
       const notifs = await satriaDB.getNotifications(user.id);
       const unread = notifs.filter((n) => !n.read).length;
-      SatriaTeacherShell.mountBottomNav('history', unread);
+      SatriaTeacherShell.initChrome('history', unread);
 
       document.getElementById('title-icon-att').innerHTML = SatriaIcons.clipboard(18);
       document.getElementById('title-icon-leave').innerHTML = SatriaIcons.calendar(18);

@@ -39,6 +39,12 @@
       <p class="form-hint" style="margin-top:0.75rem">
         Sokong Face ID (iPhone) dan Fingerprint (Android). Gunakan jika tukar peranti atau biometrik gagal.
       </p>
+    <div class="card" style="margin-top:1rem">
+      <button type="button" class="btn btn-danger btn-block btn-logout-block" data-action="logout">
+        <span class="icon-svg-wrap" id="logout-block-icon" aria-hidden="true"></span>
+        Log Keluar
+      </button>
+      <p class="form-hint" style="margin-top:0.75rem;text-align:center">Tamatkan sesi dan kembali ke halaman log masuk.</p>
     </div>
   </main>
 
@@ -59,7 +65,8 @@
       const user = SatriaAuth.getUser();
       const notifs = await satriaDB.getNotifications(user.id);
       const unread = notifs.filter((n) => !n.read).length;
-      SatriaTeacherShell.mountBottomNav('profile', unread);
+      SatriaTeacherShell.initChrome('profile', unread);
+      document.getElementById('logout-block-icon').innerHTML = SatriaIcons.logOut(18);
       document.getElementById('bio-icon').innerHTML = SatriaIcons.user(18);
 
       document.getElementById('profile-name').textContent = user.nama;

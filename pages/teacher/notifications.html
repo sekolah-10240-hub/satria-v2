@@ -46,7 +46,7 @@
       const user = SatriaAuth.getUser();
       const notifs = await satriaDB.getNotifications(user.id);
       const unread = notifs.filter((n) => !n.read).length;
-      SatriaTeacherShell.mountBottomNav('notif', unread);
+      SatriaTeacherShell.initChrome('notif', unread);
       document.getElementById('title-icon').innerHTML = SatriaIcons.bell(18);
 
       const container = document.getElementById('notif-list');
