@@ -9,9 +9,21 @@ const SatriaUtils = {
     });
   },
 
-  formatTime(date) {
+  formatTime(date, withSeconds = true) {
     const d = date instanceof Date ? date : new Date(date);
-    return d.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const opts = { hour: '2-digit', minute: '2-digit', hour12: true };
+    if (withSeconds) opts.second = '2-digit';
+    return d.toLocaleTimeString('en-US', opts);
+  },
+
+  /** Tukar masa DB (HH:MM atau HH:MM:SS) ke format 12 jam AM/PM */
+  formatMasa(masa) {
+    if (!masa) return '-';
+    const parts = String(masa).split(':').map(Number);
+    if (parts.length < 2 || parts.some((n) => Number.isNaN(n))) return masa;
+    const d = new Date();
+    d.setHours(parts[0], parts[1], parts[2] || 0, 0);
+    return this.formatTime(d, Boolean(parts[2]));
   },
 
   formatDateShort(date) {
@@ -37,6 +49,13 @@ const SatriaUtils = {
   getInitials(name) {
     if (!name) return '?';
     return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  },
+
+  titleCase(text) {
+    if (!text) return '';
+    return String(text)
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
   },
 
   debounce(fn, delay = 300) {

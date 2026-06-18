@@ -43,7 +43,7 @@ const SatriaTeacherDashboard = {
       const now = new Date();
       const clock = document.getElementById('clock');
       const date = document.getElementById('clock-date');
-      if (clock) clock.textContent = now.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+      if (clock) clock.textContent = SatriaUtils.formatTime(now, false);
       if (date) date.textContent = SatriaUtils.formatDateShort(now);
     };
     tick();
@@ -61,7 +61,7 @@ const SatriaTeacherDashboard = {
       <div class="record-card">
         <div>
           <strong>${SatriaUtils.punchTypeLabel(r.punch_type)}</strong>
-          <p class="record-meta">${r.masa?.slice(0, 8) || '-'} · ${r.lokasi || '-'}</p>
+          <p class="record-meta">${SatriaUtils.formatMasa(r.masa)} · ${r.lokasi || '-'}</p>
         </div>
         ${SatriaUtils.punchRecordBadge(r.punch_type, r.status)}
       </div>
@@ -94,8 +94,8 @@ const SatriaTeacherDashboard = {
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Selamat Pagi' : hour < 14 ? 'Selamat Tengah Hari' : hour < 19 ? 'Selamat Petang' : 'Selamat Malam';
     document.getElementById('welcome-text').textContent = `${greeting},`;
-    document.getElementById('profile-name').textContent = user.nama;
-    document.getElementById('profile-role').textContent = user.jawatan || 'Guru';
+    document.getElementById('profile-name').textContent = SatriaUtils.titleCase(user.nama);
+    document.getElementById('profile-role').textContent = SatriaUtils.titleCase(user.jawatan || 'Guru');
     document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama);
 
     await this.loadBranding();

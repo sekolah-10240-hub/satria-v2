@@ -635,12 +635,14 @@
 }
 
 .hero-top,
+.hero-clock-row,
 .hero-status {
   position: relative;
   z-index: 1;
 }
 
 .hero-card .hero-avatar {
+  flex-shrink: 0;
   border: 2px solid rgba(255, 255, 255, 0.35);
   background: rgba(255, 255, 255, 0.12);
   color: white;
@@ -649,49 +651,68 @@
 
 .hero-top {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-md);
+  align-items: center;
+  gap: var(--space-sm);
 }
 
 .hero-info { flex: 1; min-width: 0; }
 
-.hero-info h2 {
-  font-size: var(--font-size-sm);
+.hero-greeting {
+  font-size: var(--font-size-xs);
   font-weight: 500;
-  opacity: 0.9;
-  margin-bottom: 0.15rem;
+  opacity: 0.85;
+  margin: 0 0 0.1rem;
 }
 
 .hero-name {
-  font-size: var(--font-size-xl);
-  font-weight: 800;
-  line-height: 1.2;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .hero-role {
-  font-size: var(--font-size-sm);
-  opacity: 0.85;
-  margin-top: 0.15rem;
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  opacity: 0.8;
+  margin: 0.15rem 0 0;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.hero-clock {
-  text-align: right;
-  flex-shrink: 0;
+.hero-clock-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .hero-time {
   display: block;
   font-size: var(--font-size-2xl);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .hero-date {
   font-size: var(--font-size-xs);
-  opacity: 0.85;
+  opacity: 0.8;
+  margin-top: 0.1rem;
 }
 
-.hero-status { margin-top: var(--space-md); }
+.hero-status {
+  margin-top: var(--space-sm);
+  text-align: center;
+}
 
 .status-pill {
   display: inline-flex;

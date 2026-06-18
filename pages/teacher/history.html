@@ -82,7 +82,7 @@
           <div class="card record-card">
             <div>
               <strong>${SatriaUtils.formatDateShort(r.tarikh)} · ${SatriaUtils.punchTypeLabel(r.punch_type)}</strong>
-              <p class="record-meta">${r.masa?.slice(0, 5) || '-'} · ${r.lokasi || '-'}</p>
+              <p class="record-meta">${SatriaUtils.formatMasa(r.masa)} · ${r.lokasi || '-'}</p>
             </div>
             ${SatriaUtils.punchRecordBadge(r.punch_type, r.status)}
           </div>

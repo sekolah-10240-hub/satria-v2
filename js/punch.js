@@ -183,8 +183,8 @@ const SatriaPunch = {
     const hasKeluar = records.some((r) => r.punch_type === 'keluar_sekolah');
     const masukRecord = records.find((r) => r.punch_type === 'masuk_sekolah');
     const keluarRecord = records.find((r) => r.punch_type === 'keluar_sekolah');
-    const masukTime = masukRecord?.masa?.slice(0, 5);
-    const keluarTime = keluarRecord?.masa?.slice(0, 5);
+    const masukTime = masukRecord?.masa ? SatriaUtils.formatMasa(masukRecord.masa) : null;
+    const keluarTime = keluarRecord?.masa ? SatriaUtils.formatMasa(keluarRecord.masa) : null;
 
     let status = 'belum';
     let label = 'Belum Punch';
