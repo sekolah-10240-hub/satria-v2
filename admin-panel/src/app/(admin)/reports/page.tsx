@@ -8,9 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { FileText, Download, Search, FileDown } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { getAttendanceReport } from '@/lib/api';
+import { getAttendanceReport, getLeaveRecords } from '@/lib/api';
 import { exportTableToPdf } from '@/lib/export-pdf';
-import { formatDate, KATEGORI_LABELS, PUNCH_LABELS, STATUS_LABELS } from '@/lib/utils';
+import { buildPdfReportRows, pdfRowsToTable } from '@/lib/attendance-report';
+import { formatDate, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { Attendance } from '@/types';
 
 export default function ReportsPage() {
@@ -43,26 +44,24 @@ export default function ReportsPage() {
     !search || r.users?.nama?.toLowerCase().includes(search.toLowerCase()) || r.users?.no_kp?.includes(search)
   );
 
-  const exportData = () => {
-    const rows = filtered.map(r => ({
-      'Tarikh': r.tarikh,
-      'Nama': r.users?.nama || '',
-      'No KP': r.users?.no_kp || '',
-      'Kategori': KATEGORI_LABELS[r.users?.kategori || ''] || '',
-      'Jawatan': r.users?.jawatan || '',
-      'Bahagian': r.users?.bahagian || '',
-      'Jenis Punch': PUNCH_LABELS[r.punch_type] || r.punch_type,
-      'Masa': r.masa,
-      'Status': STATUS_LABELS[r.status] || r.status,
-      'Lokasi': r.lokasi || '',
-    }));
-    return rows;
+  const reportFilters = () => ({
+    tarikh: filters.tarikh || undefined,
+    bulan: !filters.tarikh ? filters.bulan : undefined,
+    kategori: filters.kategori || undefined,
+  });
+
+  const buildExportRows = async () => {
+    if (!filtered.length) return null;
+    const leaves = await getLeaveRecords();
+    const rows = buildPdfReportRows(filtered, leaves, reportFilters());
+    return rows.length ? rows : null;
   };
 
-  const exportPDF = () => {
-    const rows = exportData();
-    if (!rows.length) return alert('Tiada data untuk dieksport');
-    const columns = Object.keys(rows[0]);
+  const exportPDF = async () => {
+    const rows = await buildExportRows();
+    if (!rows) return alert('Tiada data untuk dieksport');
+
+    const { columns, data } = pdfRowsToTable(rows);
     const period = filters.tarikh
       ? `Tarikh: ${filters.tarikh}`
       : `Bulan: ${filters.bulan}`;
@@ -77,13 +76,13 @@ export default function ReportsPage() {
       subtitle: filtersLabel,
       filename: `laporan-kehadiran-${filters.bulan || filters.tarikh || 'semua'}.pdf`,
       columns,
-      rows: rows.map((r) => columns.map((col) => String(r[col as keyof typeof r] ?? ''))),
+      rows: data,
     });
   };
 
-  const exportExcel = () => {
-    const rows = exportData();
-    if (!rows.length) return alert('Tiada data untuk dieksport');
+  const exportExcel = async () => {
+    const rows = await buildExportRows();
+    if (!rows) return alert('Tiada data untuk dieksport');
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Kehadiran');

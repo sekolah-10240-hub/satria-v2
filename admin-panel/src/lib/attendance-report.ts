@@ -1,0 +1,165 @@
+import { formatDate, KATEGORI_LABELS, LEAVE_LABELS, STATUS_LABELS } from './utils';
+import type { Attendance, LeaveRecord } from '@/types';
+
+export const PDF_REPORT_COLUMNS = [
+  'Tarikh',
+  'Nama',
+  'Kategori',
+  'Jawatan',
+  'Punch Masuk',
+  'Punch Keluar',
+  'Status',
+  'Lokasi',
+] as const;
+
+export type PdfReportRow = Record<(typeof PDF_REPORT_COLUMNS)[number], string>;
+
+const LEAVE_STATUS_SHORT: Record<string, string> = {
+  cuti_rehat_khas: 'CRK',
+  cuti_sakit: 'Cuti Sakit',
+  cuti_tanpa_rekod: 'Cuti Tanpa Rekod',
+  kursus: 'Kursus',
+  mesyuarat: 'Mesyuarat',
+  tugas_rasmi: 'Tugas Rasmi',
+  aktiviti_luar: 'Aktiviti Luar',
+};
+
+type RowEntry = { sortDate: string; sortName: string; row: PdfReportRow };
+
+function formatTime(masa?: string | null) {
+  if (!masa) return '-';
+  return masa.slice(0, 5);
+}
+
+function attendanceStatusLabel(status: string) {
+  return STATUS_LABELS[status] || status;
+}
+
+function leaveStatusLabel(jenis: string) {
+  return LEAVE_STATUS_SHORT[jenis] || LEAVE_LABELS[jenis] || jenis;
+}
+
+function groupKey(userId: string, tarikh: string) {
+  return `${userId}|${tarikh}`;
+}
+
+function expandDateRange(mula: string, tamat: string): string[] {
+  const days: string[] = [];
+  const cur = new Date(`${mula}T12:00:00`);
+  const end = new Date(`${tamat}T12:00:00`);
+  while (cur <= end) {
+    days.push(cur.toISOString().split('T')[0]);
+    cur.setDate(cur.getDate() + 1);
+  }
+  return days;
+}
+
+function sortEntries(entries: RowEntry[]) {
+  return entries.sort((a, b) => {
+    const byDate = b.sortDate.localeCompare(a.sortDate);
+    if (byDate !== 0) return byDate;
+    return a.sortName.localeCompare(b.sortName);
+  });
+}
+
+function attendanceToRow(group: Attendance[]): RowEntry {
+  const base = group[0];
+  const masuk =
+    group.find((r) => r.punch_type === 'masuk_sekolah') ||
+    group.find((r) => r.punch_type === 'masuk_kelas');
+  const keluar =
+    group.find((r) => r.punch_type === 'keluar_sekolah') ||
+    group.find((r) => r.punch_type === 'keluar_kelas');
+  const statusSource = masuk || keluar || base;
+  const nama = base.users?.nama || '-';
+
+  return {
+    sortDate: base.tarikh,
+    sortName: nama,
+    row: {
+      Tarikh: formatDate(base.tarikh),
+      Nama: nama,
+      Kategori: KATEGORI_LABELS[base.users?.kategori || ''] || '-',
+      Jawatan: base.users?.jawatan || '-',
+      'Punch Masuk': formatTime(masuk?.masa),
+      'Punch Keluar': formatTime(keluar?.masa),
+      Status: attendanceStatusLabel(statusSource.status),
+      Lokasi: masuk?.lokasi || keluar?.lokasi || base.lokasi || '-',
+    },
+  };
+}
+
+function buildAttendanceEntries(records: Attendance[]): RowEntry[] {
+  const groups = new Map<string, Attendance[]>();
+  for (const r of records) {
+    const key = groupKey(r.user_id, r.tarikh);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(r);
+  }
+  return sortEntries([...groups.values()].map(attendanceToRow));
+}
+
+function monthEndDate(bulan: string) {
+  const [y, m] = bulan.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return `${bulan}-${String(last).padStart(2, '0')}`;
+}
+
+export function buildPdfReportRows(
+  records: Attendance[],
+  leaves: LeaveRecord[],
+  filters: { tarikh?: string; bulan?: string; kategori?: string }
+): PdfReportRow[] {
+  const existingKeys = new Set<string>();
+  const entries = buildAttendanceEntries(records);
+
+  for (const r of records) existingKeys.add(groupKey(r.user_id, r.tarikh));
+
+  const monthStart = filters.bulan ? `${filters.bulan}-01` : null;
+  const monthEnd = filters.bulan ? monthEndDate(filters.bulan) : null;
+
+  const inScope = (date: string) => {
+    if (filters.tarikh) return date === filters.tarikh;
+    if (monthStart && monthEnd) return date >= monthStart && date <= monthEnd;
+    return true;
+  };
+
+  for (const leave of leaves) {
+    if (leave.status !== 'diluluskan') continue;
+    const user = leave.users;
+    if (!user) continue;
+    if (filters.kategori && user.kategori !== filters.kategori) continue;
+
+    for (const day of expandDateRange(leave.tarikh_mula, leave.tarikh_tamat)) {
+      if (!inScope(day)) continue;
+      const key = groupKey(leave.user_id, day);
+      if (existingKeys.has(key)) continue;
+      existingKeys.add(key);
+
+      const nama = user.nama || '-';
+      entries.push({
+        sortDate: day,
+        sortName: nama,
+        row: {
+          Tarikh: formatDate(day),
+          Nama: nama,
+          Kategori: KATEGORI_LABELS[user.kategori || ''] || '-',
+          Jawatan: user.jawatan || '-',
+          'Punch Masuk': '-',
+          'Punch Keluar': '-',
+          Status: leaveStatusLabel(leave.jenis),
+          Lokasi: '-',
+        },
+      });
+    }
+  }
+
+  return sortEntries(entries).map((e) => e.row);
+}
+
+export function pdfRowsToTable(rows: PdfReportRow[]) {
+  return {
+    columns: [...PDF_REPORT_COLUMNS],
+    data: rows.map((r) => PDF_REPORT_COLUMNS.map((col) => r[col])),
+  };
+}

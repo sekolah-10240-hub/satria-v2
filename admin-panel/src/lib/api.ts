@@ -259,7 +259,7 @@ export async function getWorkSchedules() {
 export async function getLeaveRecords() {
   const { data, error } = await supabase
     .from('leave_records')
-    .select('*, users!leave_records_user_id_fkey(nama, kategori)')
+    .select('*, users!leave_records_user_id_fkey(nama, kategori, jawatan)')
     .order('created_at', { ascending: false });
   if (error) console.error('getLeaveRecords:', error.message);
   return data || [];
