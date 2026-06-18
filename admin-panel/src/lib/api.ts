@@ -185,10 +185,11 @@ export async function getWorkSchedules() {
 }
 
 export async function getLeaveRecords() {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('leave_records')
-    .select('*, users(nama, kategori)')
+    .select('*, users!leave_records_user_id_fkey(nama, kategori)')
     .order('created_at', { ascending: false });
+  if (error) console.error('getLeaveRecords:', error.message);
   return data || [];
 }
 
