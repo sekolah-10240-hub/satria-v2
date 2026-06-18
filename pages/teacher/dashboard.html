@@ -257,7 +257,7 @@
           [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Hantar', class: 'btn-danger' }]
         );
         if (sebab !== 1) return;
-        const reason = document.getElementById('emergency-reason')?.value;
+        const reason = SatriaUtils.getLastModalFields()['emergency-reason'];
         if (!reason) { SatriaUtils.showToast('Sila nyatakan sebab.', 'warning'); return; }
         await SatriaPunch.submitEmergency('masuk_sekolah', reason);
       });

@@ -46,10 +46,11 @@ const SatriaLeave = {
     );
     if (result !== 1) return false;
 
-    const tarikh_mula = document.getElementById('leave-mula')?.value;
-    const tarikh_tamat = document.getElementById('leave-tamat')?.value;
-    const jenis = document.getElementById('leave-jenis')?.value;
-    const sebab = document.getElementById('leave-catatan')?.value?.trim() || null;
+    const fields = SatriaUtils.getLastModalFields();
+    const tarikh_mula = fields['leave-mula'];
+    const tarikh_tamat = fields['leave-tamat'];
+    const jenis = fields['leave-jenis'];
+    const sebab = fields['leave-catatan']?.trim() || null;
 
     if (!tarikh_mula || !tarikh_tamat || !jenis) {
       SatriaUtils.showToast('Sila lengkapkan semua maklumat.', 'warning');

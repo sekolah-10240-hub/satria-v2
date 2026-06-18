@@ -141,6 +141,7 @@ const SatriaUtils = {
   },
 
   showModal(title, content, buttons = []) {
+    this._lastModalFields = null;
     return new Promise((resolve) => {
       const overlay = document.createElement('div');
       overlay.className = 'modal-overlay';
@@ -162,14 +163,23 @@ const SatriaUtils = {
         const action = e.target.dataset.action;
         if (action === 'close' || e.target === overlay) {
           overlay.remove();
+          this._lastModalFields = null;
           resolve(null);
         } else if (action !== undefined) {
+          this._lastModalFields = {};
+          overlay.querySelectorAll('input[id], select[id], textarea[id]').forEach((el) => {
+            this._lastModalFields[el.id] = el.value;
+          });
           overlay.remove();
           resolve(parseInt(action));
         }
       });
       document.body.appendChild(overlay);
     });
+  },
+
+  getLastModalFields() {
+    return this._lastModalFields || {};
   },
 
   punchTypeLabel(type) {

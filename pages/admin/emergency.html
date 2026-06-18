@@ -98,7 +98,7 @@
         if (result !== 1) return;
         const admin = SatriaAuth.getUser();
         await satriaDB.updateEmergencyRequest(id, {
-          status: 'ditolak', ulasan_admin: document.getElementById('reject-reason')?.value,
+          status: 'ditolak', ulasan_admin: SatriaUtils.getLastModalFields()['reject-reason'],
           reviewed_by: admin.id, reviewed_at: new Date().toISOString()
         });
         await satriaDB.logAudit(admin.id, 'Penolakan Permohonan Kecemasan', { requestId: id });
