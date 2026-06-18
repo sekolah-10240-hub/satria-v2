@@ -6,9 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { FileText, Download, Search } from 'lucide-react';
+import { FileText, Download, Search, FileDown } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { getAttendanceReport } from '@/lib/api';
+import { exportTableToPdf } from '@/lib/export-pdf';
 import { formatDate, KATEGORI_LABELS, PUNCH_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { Attendance } from '@/types';
 
@@ -58,18 +59,26 @@ export default function ReportsPage() {
     return rows;
   };
 
-  const exportCSV = () => {
+  const exportPDF = () => {
     const rows = exportData();
     if (!rows.length) return alert('Tiada data untuk dieksport');
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const csv = XLSX.utils.sheet_to_csv(ws);
-    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `laporan-kehadiran-${filters.bulan || filters.tarikh || 'semua'}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const columns = Object.keys(rows[0]);
+    const period = filters.tarikh
+      ? `Tarikh: ${filters.tarikh}`
+      : `Bulan: ${filters.bulan}`;
+    const filtersLabel = [
+      period,
+      filters.kategori ? `Kategori: ${KATEGORI_LABELS[filters.kategori] || filters.kategori}` : '',
+      filters.status ? `Status: ${STATUS_LABELS[filters.status] || filters.status}` : '',
+    ].filter(Boolean).join(' · ');
+
+    exportTableToPdf({
+      title: 'Laporan Kehadiran SATRIA',
+      subtitle: filtersLabel,
+      filename: `laporan-kehadiran-${filters.bulan || filters.tarikh || 'semua'}.pdf`,
+      columns,
+      rows: rows.map((r) => columns.map((col) => String(r[col as keyof typeof r] ?? ''))),
+    });
   };
 
   const exportExcel = () => {
@@ -117,7 +126,7 @@ export default function ReportsPage() {
             </div>
             <div className="flex flex-wrap gap-2 mt-4">
               <Button onClick={loadReport} disabled={loading}>{loading ? 'Memuatkan...' : 'Jana Laporan'}</Button>
-              <Button variant="outline" onClick={exportCSV} disabled={!filtered.length}><Download className="h-4 w-4" /> Eksport CSV</Button>
+              <Button variant="outline" onClick={exportPDF} disabled={!filtered.length}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
               <Button variant="outline" onClick={exportExcel} disabled={!filtered.length}><Download className="h-4 w-4" /> Eksport Excel</Button>
             </div>
           </CardContent>
