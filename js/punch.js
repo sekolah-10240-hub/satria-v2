@@ -2,6 +2,24 @@
  * SATRIA Punch Attendance Module
  */
 const SatriaPunch = {
+  async assertPunchAllowed(userId, punchType) {
+    const today = SatriaUtils.getToday();
+    const records = await satriaDB.getAttendanceByUser(userId, today);
+    const hasMasuk = records.some((r) => r.punch_type === 'masuk_sekolah');
+    const hasKeluar = records.some((r) => r.punch_type === 'keluar_sekolah');
+
+    if (punchType === 'masuk_sekolah' && hasMasuk) {
+      throw new Error('Anda sudah punch masuk hari ini.');
+    }
+    if (punchType === 'keluar_sekolah') {
+      if (!hasMasuk) throw new Error('Sila punch masuk terlebih dahulu.');
+      if (hasKeluar) throw new Error('Anda sudah punch keluar hari ini.');
+    }
+    if (records.some((r) => r.punch_type === punchType)) {
+      throw new Error(`Anda sudah ${SatriaUtils.punchTypeLabel(punchType).toLowerCase()} hari ini.`);
+    }
+  },
+
   async execute(punchType) {
     const user = SatriaAuth.getUser();
     if (!user) throw new Error('Sila log masuk terlebih dahulu.');
@@ -16,6 +34,8 @@ const SatriaPunch = {
     ]);
 
     if (!deviceOk) throw new Error('Peranti tidak berdaftar. Sila log masuk semula.');
+
+    await this.assertPunchAllowed(user.id, punchType);
 
     SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
     try {
@@ -128,7 +148,12 @@ const SatriaPunch = {
     const { data, error } = await satriaDB.createAttendance(record);
     SatriaUtils.hideLoading();
 
-    if (error) throw new Error('Gagal menyimpan rekod kehadiran.');
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error(`Anda sudah ${SatriaUtils.punchTypeLabel(punchType).toLowerCase()} hari ini.`);
+      }
+      throw new Error('Gagal menyimpan rekod kehadiran.');
+    }
 
     satriaDB.logAudit(user.id, `Punch ${SatriaUtils.punchTypeLabel(punchType)}`, { status, distance });
     satriaDB.createNotification(user.id, 'Punch Berjaya',

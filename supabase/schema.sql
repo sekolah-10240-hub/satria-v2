@@ -104,6 +104,7 @@ CREATE INDEX idx_attendance_user_id ON attendance(user_id);
 CREATE INDEX idx_attendance_tarikh ON attendance(tarikh);
 CREATE INDEX idx_attendance_punch_type ON attendance(punch_type);
 CREATE INDEX idx_attendance_status ON attendance(status);
+CREATE UNIQUE INDEX idx_attendance_user_date_punch ON attendance(user_id, tarikh, punch_type);
 
 -- ============================================
 -- EMERGENCY REQUESTS TABLE
