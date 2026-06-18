@@ -123,7 +123,8 @@
         satriaDB.getDevicesByUser(user.id)
       ]);
       const activeDevices = devices.filter((d) => d.status === 'aktif');
-      if (activeDevices.length >= (settings?.max_devices_per_user || 1)) {
+      // Admin account should not be locked out by device quota.
+      if (user.role !== 'admin' && activeDevices.length >= (settings?.max_devices_per_user || 1)) {
         throw new Error('Had peranti maksimum dicapai. Sila hubungi pentadbir.');
       }
       await satriaDB.registerDevice(
