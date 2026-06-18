@@ -30,20 +30,23 @@ const defaultForm = {
 
 function ScheduleTable({
   rows,
+  showSyif,
   onEdit,
   onDelete,
 }: {
   rows: WorkSchedule[];
+  showSyif: boolean;
   onEdit: (s: WorkSchedule) => void;
   onDelete: (id: string) => void;
 }) {
+  const colSpan = showSyif ? 8 : 7;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b text-left text-gray-500">
             <th className="pb-3 font-medium">Nama</th>
-            <th className="pb-3 font-medium">Syif</th>
+            {showSyif && <th className="pb-3 font-medium">Syif</th>}
             <th className="pb-3 font-medium">Masa Masuk</th>
             <th className="pb-3 font-medium">Masa Keluar</th>
             <th className="pb-3 font-medium">Waktu Fleksi</th>
@@ -55,7 +58,7 @@ function ScheduleTable({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={8} className="py-8 text-center text-gray-400">
+              <td colSpan={colSpan} className="py-8 text-center text-gray-400">
                 Tiada jadual waktu bekerja
               </td>
             </tr>
@@ -63,7 +66,7 @@ function ScheduleTable({
             rows.map((s) => (
               <tr key={s.id} className="border-b last:border-0 hover:bg-gray-50">
                 <td className="py-3 font-medium">{s.users?.nama || '-'}</td>
-                <td className="py-3">{s.nama_syif}</td>
+                {showSyif && <td className="py-3">{s.nama_syif}</td>}
                 <td className="py-3">{s.masa_masuk?.slice(0, 5)}</td>
                 <td className="py-3">{s.masa_keluar?.slice(0, 5)}</td>
                 <td className="py-3">
@@ -146,8 +149,11 @@ export default function WorkHoursPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { kategori, ...payload } = form;
-    void kategori;
-    const data = { ...payload, updated_at: new Date().toISOString() };
+    const data = {
+      ...payload,
+      nama_syif: kategori === 'akp' ? 'Waktu Bekerja' : payload.nama_syif,
+      updated_at: new Date().toISOString(),
+    };
     if (editing) {
       await supabase.from('work_schedules').update(data).eq('id', editing.id);
     } else {
@@ -222,7 +228,7 @@ export default function WorkHoursPage() {
       masa_masuk: tab === 'guru' ? defaultGuru.guru_masa_masuk : '07:30',
       masa_keluar: tab === 'guru' ? defaultGuru.guru_masa_keluar : '16:30',
       hari_bekerja: tab === 'guru' ? [...defaultGuru.guru_hari_bekerja] : defaultForm.hari_bekerja,
-      nama_syif: tab === 'guru' ? 'Waktu Standard' : '',
+      nama_syif: tab === 'guru' ? 'Waktu Standard' : 'Waktu Bekerja',
     });
     setShowForm(true);
   };
@@ -333,15 +339,17 @@ export default function WorkHoursPage() {
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="text-sm font-medium">Nama Syif</label>
-                  <Input
-                    value={form.nama_syif}
-                    onChange={(e) => setForm({ ...form, nama_syif: e.target.value })}
-                    placeholder={tab === 'guru' ? 'Waktu Standard' : 'Syif A'}
-                    required
-                  />
-                </div>
+                {tab === 'guru' && (
+                  <div>
+                    <label className="text-sm font-medium">Nama Syif</label>
+                    <Input
+                      value={form.nama_syif}
+                      onChange={(e) => setForm({ ...form, nama_syif: e.target.value })}
+                      placeholder="Waktu Standard"
+                      required
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="text-sm font-medium">Masa Masuk</label>
                   <Input
@@ -422,6 +430,7 @@ export default function WorkHoursPage() {
           <CardContent>
             <ScheduleTable
               rows={tab === 'guru' ? guruSchedules : akpSchedules}
+              showSyif={tab === 'guru'}
               onEdit={handleEdit}
               onDelete={handleDelete}
             />

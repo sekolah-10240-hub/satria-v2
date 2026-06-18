@@ -106,6 +106,6 @@ ON CONFLICT (no_kp) DO NOTHING;
 
 -- Sample work schedule for AKP
 INSERT INTO work_schedules (user_id, nama_syif, masa_masuk, masa_keluar, waktu_fleksi, fleksi_minit)
-SELECT id, 'Syif A', '07:30:00', '16:30:00', true, 15
+SELECT id, 'Waktu Bekerja', '07:30:00', '16:30:00', true, 15
 FROM users WHERE no_kp = '900101015432'
 ON CONFLICT DO NOTHING;
