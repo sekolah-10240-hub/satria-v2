@@ -1,4 +1,6 @@
 admin-panel/node_modules/
 admin-panel/.next/
 admin-panel/.env.local
+admin-panel/tsconfig.tsbuildinfo
+admin-panel/*.tsbuildinfo
 public/
