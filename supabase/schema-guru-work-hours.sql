@@ -12,7 +12,7 @@ UPDATE settings SET
 
 -- Jadual contoh untuk guru ujian
 INSERT INTO work_schedules (user_id, nama_syif, masa_masuk, masa_keluar, waktu_fleksi, fleksi_minit, hari_bekerja)
-SELECT id, 'Waktu Standard', '07:30:00', '13:45:00', false, 15,
+SELECT id, 'Waktu Bekerja', '07:30:00', '13:45:00', false, 15,
   ARRAY['Isnin','Selasa','Rabu','Khamis','Jumaat']
 FROM users WHERE no_kp = '850505055678'
   AND NOT EXISTS (SELECT 1 FROM work_schedules ws WHERE ws.user_id = users.id);
