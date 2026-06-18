@@ -193,6 +193,15 @@ export async function getLeaveRecords() {
   return data || [];
 }
 
+export async function getPendingLeaveCount() {
+  const { count, error } = await supabase
+    .from('leave_records')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'menunggu');
+  if (error) return 0;
+  return count || 0;
+}
+
 export async function getAnnouncements() {
   const { data } = await supabase
     .from('announcements')

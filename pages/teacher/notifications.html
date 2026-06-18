@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Notifikasi</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header-brand">
+      <a href="dashboard.html" class="btn btn-ghost btn-sm">← Kembali</a>
+    </div>
+    <div class="app-header-actions">
+      <span class="logo-text">Notifikasi</span>
+    </div>
+  </header>
+
+  <main class="main-content teacher-page">
+    <section class="section">
+      <h3 class="section-title"><span id="title-icon"></span> Notifikasi</h3>
+      <div id="notif-list">
+        <div class="empty-state"><p>Memuatkan...</p></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/icons.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/teacher-shell.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
+      satriaDB.init();
+      SatriaTeacherShell.mountBottomNav('notif');
+      document.getElementById('title-icon').innerHTML = SatriaIcons.bell(18);
+
+      const user = SatriaAuth.getUser();
+      const notifs = await satriaDB.getNotifications(user.id);
+      const container = document.getElementById('notif-list');
+
+      if (!notifs.length) {
+        container.innerHTML = '<div class="empty-state"><p>Tiada notifikasi</p></div>';
+        return;
+      }
+
+      container.innerHTML = notifs.map((n) => `
+        <div class="card record-card" style="flex-direction:column;align-items:flex-start;${n.read ? 'opacity:0.75' : ''}">
+          <div style="display:flex;justify-content:space-between;width:100%;gap:0.5rem">
+            <strong>${SatriaUtils.escapeHtml(n.title)}</strong>
+            ${n.read ? '' : '<span class="badge badge-info">Baru</span>'}
+          </div>
+          <p class="record-meta" style="margin-top:0.35rem">${SatriaUtils.escapeHtml(n.message)}</p>
+          <p class="record-meta">${new Date(n.created_at).toLocaleString('ms-MY')}</p>
+        </div>
+      `).join('');
+
+      await Promise.all(notifs.filter((n) => !n.read).map((n) => satriaDB.markNotificationRead(n.id)));
+    });
+  </script>
+</body>
+</html>

@@ -13,12 +13,13 @@ import { formatDate, KATEGORI_LABELS, LEAVE_LABELS } from '@/lib/utils';
 import type { LeaveRecord, User } from '@/types';
 
 type LeaveJenis = LeaveRecord['jenis'];
+type LeaveTab = 'menunggu' | 'diluluskan' | 'ditolak' | 'semua';
 
 export default function LeavePage() {
   const [records, setRecords] = useState<LeaveRecord[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [tab, setTab] = useState<LeaveTab>('menunggu');
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<LeaveRecord | null>(null);
   const [form, setForm] = useState<{
@@ -39,9 +40,16 @@ export default function LeavePage() {
 
   const filtered = records.filter(r => {
     const matchSearch = !search || r.users?.nama?.toLowerCase().includes(search.toLowerCase());
-    const matchStatus = !statusFilter || r.status === statusFilter;
-    return matchSearch && matchStatus;
+    const matchTab = tab === 'semua' || r.status === tab;
+    return matchSearch && matchTab;
   });
+
+  const tabCounts = {
+    menunggu: records.filter(r => r.status === 'menunggu').length,
+    diluluskan: records.filter(r => r.status === 'diluluskan').length,
+    ditolak: records.filter(r => r.status === 'ditolak').length,
+    semua: records.length,
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,17 +91,37 @@ export default function LeavePage() {
       <Header title="Cuti & Tugas Rasmi" subtitle="Pengurusan cuti dan urusan rasmi" />
       <div className="p-4 lg:p-8 space-y-6">
         <div className="flex flex-wrap gap-3 items-center justify-between">
-          <div className="flex gap-3 flex-1">
-            <div className="relative flex-1 max-w-sm">
+          <div className="flex gap-3 flex-1 flex-wrap">
+            <div className="relative flex-1 max-w-sm min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <Input placeholder="Cari nama..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
             </div>
-            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="h-10 rounded-lg border px-3 text-sm">
-              <option value="">Semua Status</option>
-              <option value="menunggu">Menunggu</option>
-              <option value="diluluskan">Diluluskan</option>
-              <option value="ditolak">Ditolak</option>
-            </select>
+            <div className="flex gap-1 rounded-lg border bg-white p-1">
+              {([
+                ['menunggu', 'Menunggu'],
+                ['diluluskan', 'Diluluskan'],
+                ['ditolak', 'Ditolak'],
+                ['semua', 'Semua'],
+              ] as [LeaveTab, string][]).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                    tab === key ? 'bg-primary text-white' : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  {label}
+                  {tabCounts[key] > 0 && (
+                    <span className={`ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                      tab === key ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {tabCounts[key]}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
           <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah Rekod</Button>
         </div>

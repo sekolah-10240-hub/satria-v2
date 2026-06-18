@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { getPendingLeaveCount } from '@/lib/api';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
   FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText,
   Settings, ChevronLeft, ChevronRight, Menu, X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const menuItems = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -36,6 +37,13 @@ export function Sidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState(0);
+
+  useEffect(() => {
+    getPendingLeaveCount().then(setPendingLeave);
+    const interval = setInterval(() => getPendingLeaveCount().then(setPendingLeave), 60000);
+    return () => clearInterval(interval);
+  }, [pathname]);
 
   const NavContent = () => (
     <>
@@ -60,6 +68,7 @@ export function Sidebar() {
           }
           const Icon = item.icon!;
           const active = pathname === item.href || pathname.startsWith(item.href + '/');
+          const badge = item.href === '/leave' && pendingLeave > 0 ? pendingLeave : 0;
           return (
             <Link
               key={item.href}
@@ -73,7 +82,16 @@ export function Sidebar() {
               )}
             >
               <Icon className="h-5 w-5 shrink-0" />
-              {!collapsed && <span>{item.label}</span>}
+              {!collapsed && (
+                <span className="flex flex-1 items-center justify-between gap-2">
+                  <span>{item.label}</span>
+                  {badge > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950">
+                      {badge}
+                    </span>
+                  )}
+                </span>
+              )}
             </Link>
           );
         })}

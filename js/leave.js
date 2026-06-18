@@ -93,7 +93,7 @@ const SatriaLeave = {
       return '<div class="empty-state"><p>Tiada rekod status</p></div>';
     }
     return records.map((r) => `
-      <div class="card leave-card">
+      <div class="card record-card leave-card">
         <div class="leave-card-main">
           <strong>${SatriaUtils.leaveTypeLabel(r.jenis)}</strong>
           <p class="leave-card-meta">${this.formatDateRange(r.tarikh_mula, r.tarikh_tamat)}</p>

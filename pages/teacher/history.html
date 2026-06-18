@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#184D47">
+  <title>SATRIA - Rekod Kehadiran</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header-brand">
+      <a href="dashboard.html" class="btn btn-ghost btn-sm">← Kembali</a>
+    </div>
+    <div class="app-header-actions">
+      <span class="logo-text">Rekod</span>
+    </div>
+  </header>
+
+  <main class="main-content teacher-page">
+    <section class="section">
+      <h3 class="section-title"><span id="title-icon"></span> Rekod Kehadiran</h3>
+      <div class="card" style="margin-bottom:1rem">
+        <label class="form-label" for="filter-bulan">Bulan</label>
+        <input type="month" class="form-input" id="filter-bulan">
+      </div>
+      <div id="history-list">
+        <div class="empty-state"><p>Memuatkan...</p></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/icons.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/teacher-shell.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
+      satriaDB.init();
+      SatriaTeacherShell.mountBottomNav('history');
+      document.getElementById('title-icon').innerHTML = SatriaIcons.clipboard(18);
+
+      const user = SatriaAuth.getUser();
+      const bulanInput = document.getElementById('filter-bulan');
+      const now = new Date();
+      bulanInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+      async function load() {
+        const records = await satriaDB.getAttendanceFiltered({
+          user_id: user.id,
+          bulan: bulanInput.value,
+        });
+        const container = document.getElementById('history-list');
+        if (!records.length) {
+          container.innerHTML = '<div class="empty-state"><p>Tiada rekod untuk bulan ini</p></div>';
+          return;
+        }
+        container.innerHTML = records.map((r) => `
+          <div class="card record-card">
+            <div>
+              <strong>${SatriaUtils.formatDateShort(r.tarikh)} · ${SatriaUtils.punchTypeLabel(r.punch_type)}</strong>
+              <p class="record-meta">${r.masa?.slice(0, 5) || '-'} · ${r.lokasi || '-'}</p>
+            </div>
+            ${SatriaUtils.statusBadge(r.status)}
+          </div>
+        `).join('');
+      }
+
+      bulanInput.addEventListener('change', load);
+      await load();
+    });
+  </script>
+</body>
+</html>

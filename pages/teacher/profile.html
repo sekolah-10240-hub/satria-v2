@@ -33,7 +33,7 @@
     </div>
 
     <div class="card">
-      <div class="card-title">🔐 Biometrik</div>
+      <div class="card-title" style="display:flex;align-items:center;gap:0.4rem"><span id="bio-icon"></span> Biometrik</div>
       <p id="bio-status" style="font-size:0.9rem;color:var(--color-text-muted);margin-bottom:1rem">Memuatkan...</p>
       <button class="btn btn-primary btn-block" id="btn-register-bio">Daftar Semula Biometrik</button>
       <p class="form-hint" style="margin-top:0.75rem">
@@ -42,23 +42,20 @@
     </div>
   </main>
 
-  <nav class="bottom-nav">
-    <a href="dashboard.html" class="bottom-nav-item"><span class="icon">🏠</span>Utama</a>
-    <a href="dashboard.html" class="bottom-nav-item"><span class="icon">📋</span>Rekod</a>
-    <a href="dashboard.html" class="bottom-nav-item"><span class="icon">🔔</span>Notifikasi</a>
-    <a href="profile.html" class="bottom-nav-item active"><span class="icon">👤</span>Profil</a>
-  </nav>
-
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/js/config.js"></script>
+  <script src="/js/icons.js"></script>
   <script src="/js/utils.js"></script>
   <script src="/js/supabase-client.js"></script>
   <script src="/js/webauthn.js"></script>
   <script src="/js/auth.js"></script>
+  <script src="/js/teacher-shell.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
       satriaDB.init();
+      SatriaTeacherShell.mountBottomNav('profile');
+      document.getElementById('bio-icon').innerHTML = SatriaIcons.user(18);
 
       const user = SatriaAuth.getUser();
       document.getElementById('profile-name').textContent = user.nama;
