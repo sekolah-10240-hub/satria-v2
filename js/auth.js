@@ -190,7 +190,7 @@
     const user = this.getUser();
     if (user) satriaDB.logAudit(user.id, 'Logout');
     this.clearSession();
-    window.location.href = '/index.html';
+    window.location.replace('/index.html');
   },
 
   getAdminPanelUrl() {
