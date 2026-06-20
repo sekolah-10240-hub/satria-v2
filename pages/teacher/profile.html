@@ -111,7 +111,20 @@
           btn.disabled = true;
         }
       }
+      
+      // Set timeout untuk prevent hanging
+      const bioTimeout = setTimeout(() => {
+        const el = document.getElementById('bio-status');
+        const btn = document.getElementById('btn-register-bio');
+        if (el && el.textContent === 'Memuatkan...') {
+          console.error('Bio status check timeout');
+          el.textContent = 'Status biometrik tidak dapat disemak. Sila refresh halaman.';
+          if (btn) btn.disabled = true;
+        }
+      }, 10000); // 10 second timeout
+      
       await refreshBioStatus();
+      clearTimeout(bioTimeout);
 
       document.getElementById('btn-register-bio').addEventListener('click', async () => {
         const confirm = await SatriaUtils.showModal(
