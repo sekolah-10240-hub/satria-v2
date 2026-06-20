@@ -64,12 +64,8 @@ function sortEntries(entries: RowEntry[]) {
 
 function attendanceToRow(group: Attendance[]): RowEntry {
   const base = group[0];
-  const masuk =
-    group.find((r) => r.punch_type === 'masuk_sekolah') ||
-    group.find((r) => r.punch_type === 'masuk_kelas');
-  const keluar =
-    group.find((r) => r.punch_type === 'keluar_sekolah') ||
-    group.find((r) => r.punch_type === 'keluar_kelas');
+  const masuk = group.find((r) => r.punch_type === 'masuk_sekolah');
+  const keluar = group.find((r) => r.punch_type === 'keluar_sekolah');
   const statusSource = masuk || keluar || base;
   const nama = base.users?.nama || '-';
 

@@ -205,8 +205,6 @@ const SatriaUtils = {
     const labels = {
       masuk_sekolah: 'Punch Masuk',
       keluar_sekolah: 'Punch Keluar',
-      masuk_kelas: 'Masuk Kelas',
-      keluar_kelas: 'Keluar Kelas'
     };
     return labels[type] || type;
   },

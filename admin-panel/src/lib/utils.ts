@@ -42,8 +42,6 @@ export const KATEGORI_LABELS: Record<string, string> = {
 export const PUNCH_LABELS: Record<string, string> = {
   masuk_sekolah: 'Punch Masuk',
   keluar_sekolah: 'Punch Keluar',
-  masuk_kelas: 'Masuk Kelas',
-  keluar_kelas: 'Keluar Kelas',
 };
 
 export const STATUS_LABELS: Record<string, string> = {

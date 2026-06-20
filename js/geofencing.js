@@ -99,15 +99,8 @@ const SatriaGeofencing = {
     };
   },
 
-  getLocationForPunchType(punchType, locations) {
-    const typeMap = {
-      masuk_sekolah: 'sekolah',
-      keluar_sekolah: 'sekolah',
-      masuk_kelas: 'kelas',
-      keluar_kelas: 'kelas'
-    };
-    const jenis = typeMap[punchType] || 'sekolah';
-    return locations.filter(l => l.jenis_lokasi === jenis || l.jenis_lokasi === 'sekolah');
+  getLocationForPunchType(_punchType, locations) {
+    return locations.filter((l) => l.jenis_lokasi === 'sekolah');
   },
 
   formatDistance(meters) {

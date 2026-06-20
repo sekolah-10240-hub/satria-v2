@@ -168,7 +168,7 @@ WebAuthn memerlukan **HTTPS** dan domain yang konsisten.
 ### Guru
 - Login No KP + biometrik
 - Dashboard dengan jam digital, status, GPS
-- 4 jenis punch (masuk/keluar sekolah & kelas)
+- 2 jenis punch (masuk & keluar sekolah)
 - Peta geofencing masa nyata
 - Selfie verification
 - Mod kecemasan

@@ -90,7 +90,7 @@ CREATE TABLE attendance (
   lokasi VARCHAR(255),
   location_id UUID REFERENCES locations(id),
   punch_type VARCHAR(30) NOT NULL CHECK (punch_type IN (
-    'masuk_sekolah', 'keluar_sekolah', 'masuk_kelas', 'keluar_kelas'
+    'masuk_sekolah', 'keluar_sekolah'
   )),
   status VARCHAR(30) NOT NULL DEFAULT 'hadir' CHECK (status IN (
     'hadir', 'lewat', 'luar_radius', 'menunggu_pengesahan', 'ditolak'

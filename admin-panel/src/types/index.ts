@@ -33,7 +33,7 @@ export interface Attendance {
   distance: number | null;
   lokasi: string | null;
   location_id: string | null;
-  punch_type: 'masuk_sekolah' | 'keluar_sekolah' | 'masuk_kelas' | 'keluar_kelas';
+  punch_type: 'masuk_sekolah' | 'keluar_sekolah';
   status: 'hadir' | 'lewat' | 'luar_radius' | 'menunggu_pengesahan' | 'ditolak';
   selfie_url: string | null;
   device_id: string | null;
