@@ -330,3 +330,44 @@ export async function deleteAttendanceRecord(id: string) {
   const { error } = await supabase.from('attendance').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
+
+export async function deleteDataByTable(table: string, filters?: Record<string, unknown>) {
+  let query = supabase.from(table).delete();
+  if (filters) {
+    Object.entries(filters).forEach(([key, value]) => {
+      query = query.eq(key, value);
+    });
+  }
+  const { error } = await query;
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
+export async function deleteDataByDateRange(table: string, startDate: string, endDate: string) {
+  const { error } = await supabase
+    .from(table)
+    .delete()
+    .gte('created_at', startDate)
+    .lte('created_at', endDate);
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
+export async function deleteAllDataFromTable(table: string) {
+  const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+  const { error } = await supabase.from(table).delete().neq('id', NIL_UUID);
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
+export async function getDataCount(table: string, filters?: Record<string, unknown>) {
+  let query = supabase.from(table).select('*', { count: 'exact', head: true });
+  if (filters) {
+    Object.entries(filters).forEach(([key, value]) => {
+      query = query.eq(key, value);
+    });
+  }
+  const { count, error } = await query;
+  if (error) throw new Error(error.message);
+  return count || 0;
+}

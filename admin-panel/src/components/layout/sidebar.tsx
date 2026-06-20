@@ -31,6 +31,7 @@ const menuItems = [
   { section: 'Sistem' },
   { label: 'Import Data', href: '/import', icon: Upload },
   { label: 'Backup', href: '/backup', icon: Database },
+  { label: 'Pengurusan Data', href: '/data-management', icon: Database },
   { label: 'Log Aktiviti', href: '/audit-log', icon: ScrollText },
   { label: 'Tetapan', href: '/settings', icon: Settings },
 ];
