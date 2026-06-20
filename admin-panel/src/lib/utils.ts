@@ -30,10 +30,7 @@ export function getInitials(name: string) {
 }
 
 export function getToday() {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60000;  // Offset dalam ms
-  const localDate = new Date(now.getTime() - offset);
-  return localDate.toISOString().split('T')[0];
+  return new Date().toISOString().split('T')[0];
 }
 
 export function getMonthEndDate(bulan: string) {

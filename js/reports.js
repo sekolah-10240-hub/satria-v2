@@ -161,9 +161,7 @@ const SatriaReports = {
     for (let i = 29; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
-      const offset = d.getTimezoneOffset() * 60000;  // Offset dalam ms
-      const localDate = new Date(d.getTime() - offset);
-      const dateStr = localDate.toISOString().split('T')[0];
+      const dateStr = d.toISOString().split('T')[0];
       labels.push(d.getDate().toString());
       const data = await satriaDB.getAttendanceByDate(dateStr);
       values.push(data.filter(a => a.punch_type === 'masuk_sekolah').length);

@@ -48,9 +48,7 @@ function expandDateRange(mula: string, tamat: string): string[] {
   const cur = new Date(`${mula}T12:00:00`);
   const end = new Date(`${tamat}T12:00:00`);
   while (cur <= end) {
-    const offset = cur.getTimezoneOffset() * 60000;  // Offset dalam ms
-    const localDate = new Date(cur.getTime() - offset);
-    days.push(localDate.toISOString().split('T')[0]);
+    days.push(cur.toISOString().split('T')[0]);
     cur.setDate(cur.getDate() + 1);
   }
   return days;
