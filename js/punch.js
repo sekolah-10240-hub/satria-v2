@@ -240,7 +240,7 @@ const SatriaPunch = {
         hint.textContent = 'Kehadiran hari ini selesai';
       } else if (state.hasMasuk) {
         const hour = new Date().getHours();
-        hint.textContent = hour >= 15
+        hint.textContent = hour >= 17
           ? 'Anda belum punch keluar — sila punch keluar sebelum pulang'
           : 'Sila punch keluar sebelum tamat waktu bekerja';
       } else {
@@ -254,7 +254,7 @@ const SatriaPunch = {
     if (!state.hasMasuk || state.hasKeluar) return;
 
     const now = new Date();
-    if (now.getHours() < 15) return;
+    if (now.getHours() < 17) return;
 
     const today = SatriaUtils.getToday();
     const key = `satria_remind_keluar_${userId}_${today}`;
