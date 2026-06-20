@@ -71,28 +71,38 @@
       async function loadAttendance() {
         const container = document.getElementById('history-list');
         container.innerHTML = '<div class="empty-state"><p>Memuatkan...</p></div>';
-        const records = await satriaDB.getAttendanceFiltered({
-          user_id: user.id,
-          bulan: bulanInput.value,
-        });
-        if (!records.length) {
-          container.innerHTML = '<div class="empty-state"><p>Tiada rekod untuk bulan ini</p></div>';
-          return;
-        }
-        container.innerHTML = records.map((r) => `
-          <div class="card record-card">
-            <div>
-              <strong>${SatriaUtils.formatDateShort(r.tarikh)} · ${SatriaUtils.punchTypeLabel(r.punch_type)}</strong>
-              <p class="record-meta">${SatriaUtils.formatMasa(r.masa)} · ${r.lokasi || '-'}</p>
+        try {
+          const records = await satriaDB.getAttendanceFiltered({
+            user_id: user.id,
+            bulan: bulanInput.value,
+          });
+          if (!records.length) {
+            container.innerHTML = '<div class="empty-state"><p>Tiada rekod untuk bulan ini</p></div>';
+            return;
+          }
+          container.innerHTML = records.map((r) => `
+            <div class="card record-card">
+              <div>
+                <strong>${SatriaUtils.formatDateShort(r.tarikh)} · ${SatriaUtils.punchTypeLabel(r.punch_type)}</strong>
+                <p class="record-meta">${SatriaUtils.formatMasa(r.masa)} · ${r.lokasi || '-'}</p>
+              </div>
+              ${SatriaUtils.punchRecordBadge(r.punch_type, r.status)}
             </div>
-            ${SatriaUtils.punchRecordBadge(r.punch_type, r.status)}
-          </div>
-        `).join('');
+          `).join('');
+        } catch (err) {
+          console.error('loadAttendance error:', err);
+          container.innerHTML = '<div class="empty-state"><p>Gagal memuatkan rekod. Sila cuba lagi.</p></div>';
+        }
       }
 
       bulanInput.addEventListener('change', loadAttendance);
       await loadAttendance();
-      await SatriaLeave.loadAndRender(user.id, 'leave-list');
+      try {
+        await SatriaLeave.loadAndRender(user.id, 'leave-list');
+      } catch (err) {
+        console.error('loadAndRender error:', err);
+        document.getElementById('leave-list').innerHTML = '<div class="empty-state"><p>Gagal memuatkan rekod cuti. Sila cuba lagi.</p></div>';
+      }
 
       if (location.hash === '#cuti') {
         document.getElementById('cuti')?.scrollIntoView({ behavior: 'smooth' });

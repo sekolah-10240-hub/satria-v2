@@ -75,20 +75,27 @@
       document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama);
 
       async function refreshBioStatus() {
-        const supported = await SatriaWebAuthn.isPlatformAuthenticatorAvailable();
-        const registered = await SatriaAuth.hasBiometricRegistered(user.id);
         const el = document.getElementById('bio-status');
         const btn = document.getElementById('btn-register-bio');
+        
+        try {
+          const supported = await SatriaWebAuthn.isPlatformAuthenticatorAvailable();
+          const registered = await SatriaAuth.hasBiometricRegistered(user.id);
 
-        if (!supported) {
-          el.textContent = 'Peranti ini tidak menyokong Face ID atau Fingerprint.';
+          if (!supported) {
+            el.textContent = 'Peranti ini tidak menyokong Face ID atau Fingerprint.';
+            btn.disabled = true;
+          } else if (registered) {
+            el.textContent = 'Biometrik didaftarkan pada peranti ini.';
+            btn.textContent = 'Daftar Semula Biometrik';
+          } else {
+            el.textContent = 'Biometrik belum didaftarkan pada peranti ini.';
+            btn.textContent = 'Daftar Biometrik';
+          }
+        } catch (err) {
+          console.error('refreshBioStatus error:', err);
+          el.textContent = 'Gagal menyemak status biometrik. Sila cuba lagi.';
           btn.disabled = true;
-        } else if (registered) {
-          el.textContent = 'Biometrik didaftarkan pada peranti ini.';
-          btn.textContent = 'Daftar Semula Biometrik';
-        } else {
-          el.textContent = 'Biometrik belum didaftarkan pada peranti ini.';
-          btn.textContent = 'Daftar Biometrik';
         }
       }
       await refreshBioStatus();

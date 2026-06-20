@@ -44,30 +44,36 @@
       satriaDB.init();
       SatriaBranding.apply();
       const user = SatriaAuth.getUser();
-      const notifs = await satriaDB.getNotifications(user.id);
-      const unread = notifs.filter((n) => !n.read).length;
-      SatriaTeacherShell.initChrome('notif', unread);
-      document.getElementById('title-icon').innerHTML = SatriaIcons.bell(18);
+      
+      try {
+        const notifs = await satriaDB.getNotifications(user.id);
+        const unread = notifs.filter((n) => !n.read).length;
+        SatriaTeacherShell.initChrome('notif', unread);
+        document.getElementById('title-icon').innerHTML = SatriaIcons.bell(18);
 
-      const container = document.getElementById('notif-list');
+        const container = document.getElementById('notif-list');
 
-      if (!notifs.length) {
-        container.innerHTML = '<div class="empty-state"><p>Tiada notifikasi</p></div>';
-        return;
-      }
+        if (!notifs.length) {
+          container.innerHTML = '<div class="empty-state"><p>Tiada notifikasi</p></div>';
+          return;
+        }
 
-      container.innerHTML = notifs.map((n) => `
-        <div class="card record-card" style="flex-direction:column;align-items:flex-start;${n.read ? 'opacity:0.75' : ''}">
-          <div style="display:flex;justify-content:space-between;width:100%;gap:0.5rem">
-            <strong>${SatriaUtils.escapeHtml(n.title)}</strong>
-            ${n.read ? '' : '<span class="badge badge-info">Baru</span>'}
+        container.innerHTML = notifs.map((n) => `
+          <div class="card record-card" style="flex-direction:column;align-items:flex-start;${n.read ? 'opacity:0.75' : ''}">
+            <div style="display:flex;justify-content:space-between;width:100%;gap:0.5rem">
+              <strong>${SatriaUtils.escapeHtml(n.title)}</strong>
+              ${n.read ? '' : '<span class="badge badge-info">Baru</span>'}
+            </div>
+            <p class="record-meta" style="margin-top:0.35rem">${SatriaUtils.escapeHtml(n.message)}</p>
+            <p class="record-meta">${new Date(n.created_at).toLocaleString('ms-MY')}</p>
           </div>
-          <p class="record-meta" style="margin-top:0.35rem">${SatriaUtils.escapeHtml(n.message)}</p>
-          <p class="record-meta">${new Date(n.created_at).toLocaleString('ms-MY')}</p>
-        </div>
-      `).join('');
+        `).join('');
 
-      await Promise.all(notifs.filter((n) => !n.read).map((n) => satriaDB.markNotificationRead(n.id)));
+        await Promise.all(notifs.filter((n) => !n.read).map((n) => satriaDB.markNotificationRead(n.id)));
+      } catch (err) {
+        console.error('loadNotifications error:', err);
+        document.getElementById('notif-list').innerHTML = '<div class="empty-state"><p>Gagal memuatkan notifikasi. Sila cuba lagi.</p></div>';
+      }
     });
   </script>
 </body>
