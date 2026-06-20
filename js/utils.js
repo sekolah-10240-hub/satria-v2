@@ -32,7 +32,10 @@ const SatriaUtils = {
   },
 
   getToday() {
-    return new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const offset = now.getTimezoneOffset() * 60000;  // Offset dalam ms
+    const localDate = new Date(now.getTime() - offset);
+    return localDate.toISOString().split('T')[0];
   },
 
   /** Akhir bulan dari input type="month" (YYYY-MM) */
