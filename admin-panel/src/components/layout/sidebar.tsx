@@ -8,32 +8,52 @@ import { getAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
   FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText,
-  Settings, ChevronLeft, ChevronRight, Menu, X, LogOut,
+  Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Menu, X, LogOut,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 
 const menuItems = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { section: 'Pengurusan' },
-  { label: 'Pengguna', href: '/users', icon: Users },
-  { label: 'Kehadiran', href: '/attendance', icon: Clock },
-  { label: 'Waktu Bekerja', href: '/work-hours', icon: Clock },
-  { label: 'GPS & Geofencing', href: '/locations', icon: MapPin },
-  { label: 'Cuti & Tugas Rasmi', href: '/leave', icon: CalendarOff },
-  { label: 'Peranti', href: '/devices', icon: Smartphone },
-  { section: 'Laporan & Analisis' },
-  { label: 'Laporan', href: '/reports', icon: FileText },
-  { label: 'Analisis', href: '/analytics', icon: BarChart3 },
-  { section: 'Komunikasi' },
-  { label: 'Notifikasi', href: '/notifications', icon: Bell },
-  { label: 'Pengumuman', href: '/announcements', icon: Megaphone },
-  { section: 'Sistem' },
-  { label: 'Import Data', href: '/import', icon: Upload },
-  { label: 'Backup', href: '/backup', icon: Database },
-  { label: 'Pengurusan Data', href: '/data-management', icon: Database },
-  { label: 'Log Aktiviti', href: '/audit-log', icon: ScrollText },
-  { label: 'Tetapan', href: '/settings', icon: Settings },
+  {
+    section: 'Pengurusan',
+    icon: Users,
+    items: [
+      { label: 'Pengguna', href: '/users', icon: Users },
+      { label: 'Kehadiran', href: '/attendance', icon: Clock },
+      { label: 'Waktu Bekerja', href: '/work-hours', icon: Clock },
+      { label: 'GPS & Geofencing', href: '/locations', icon: MapPin },
+      { label: 'Cuti & Tugas Rasmi', href: '/leave', icon: CalendarOff },
+      { label: 'Peranti', href: '/devices', icon: Smartphone },
+    ],
+  },
+  {
+    section: 'Laporan & Analisis',
+    icon: FileText,
+    items: [
+      { label: 'Laporan', href: '/reports', icon: FileText },
+      { label: 'Analisis', href: '/analytics', icon: BarChart3 },
+    ],
+  },
+  {
+    section: 'Komunikasi',
+    icon: Bell,
+    items: [
+      { label: 'Notifikasi', href: '/notifications', icon: Bell },
+      { label: 'Pengumuman', href: '/announcements', icon: Megaphone },
+    ],
+  },
+  {
+    section: 'Sistem',
+    icon: Settings,
+    items: [
+      { label: 'Import Data', href: '/import', icon: Upload },
+      { label: 'Backup', href: '/backup', icon: Database },
+      { label: 'Pengurusan Data', href: '/data-management', icon: Database },
+      { label: 'Log Aktiviti', href: '/audit-log', icon: ScrollText },
+      { label: 'Tetapan', href: '/settings', icon: Settings },
+    ],
+  },
 ];
 
 export function Sidebar() {
@@ -42,6 +62,12 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
+    'Pengurusan': true,
+    'Laporan & Analisis': false,
+    'Komunikasi': false,
+    'Sistem': false,
+  });
 
   const handleLogout = () => {
     logoutAdmin();
@@ -53,6 +79,13 @@ export function Sidebar() {
       if (s?.school_logo) setSchoolLogo(s.school_logo as string);
     });
   }, []);
+
+  const toggleSection = (section: string) => {
+    setExpandedSections((prev) => ({
+      ...prev,
+      [section]: !prev[section],
+    }));
+  };
 
   const NavContent = () => (
     <>
@@ -79,31 +112,86 @@ export function Sidebar() {
 
       <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
         {menuItems.map((item, i) => {
-          if ('section' in item) {
-            return !collapsed ? (
-              <p key={i} className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-primary-300">
-                {item.section}
-              </p>
-            ) : <div key={i} className="pt-2" />;
+          if ('href' in item) {
+            const Icon = item.icon;
+            const active = pathname === item.href || pathname.startsWith(item.href + '/');
+            return (
+              <Link
+                key={item.href}
+                href={item.href || ''}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
+                  active
+                    ? 'bg-white/15 text-white shadow-sm'
+                    : 'text-primary-100 hover:bg-white/10 hover:text-white'
+                )}
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+                {!collapsed && <span>{item.label}</span>}
+              </Link>
+            );
           }
-          const Icon = item.icon!;
-          const active = pathname === item.href || pathname.startsWith(item.href + '/');
-          return (
-            <Link
-              key={item.href}
-              href={item.href!}
-              onClick={() => setMobileOpen(false)}
-              className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
-                active
-                  ? 'bg-white/15 text-white shadow-sm'
-                  : 'text-primary-100 hover:bg-white/10 hover:text-white'
-              )}
-            >
-              <Icon className="h-5 w-5 shrink-0" />
-              {!collapsed && <span>{item.label}</span>}
-            </Link>
-          );
+
+          if ('section' in item) {
+            const Icon = item.icon!;
+            const isExpanded = expandedSections[item.section];
+            const hasActiveItem = item.items?.some(
+              (subItem) => pathname === subItem.href || pathname.startsWith(subItem.href + '/')
+            );
+
+            return (
+              <div key={item.section}>
+                <button
+                  onClick={() => toggleSection(item.section)}
+                  className={cn(
+                    'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
+                    hasActiveItem
+                      ? 'bg-white/15 text-white shadow-sm'
+                      : 'text-primary-100 hover:bg-white/10 hover:text-white'
+                  )}
+                >
+                  <Icon className="h-5 w-5 shrink-0" />
+                  {!collapsed && (
+                    <>
+                      <span className="flex-1 text-left">{item.section}</span>
+                      {isExpanded ? (
+                        <ChevronUp className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 shrink-0" />
+                      )}
+                    </>
+                  )}
+                </button>
+                {!collapsed && isExpanded && item.items && (
+                  <div className="ml-6 mt-1 space-y-0.5">
+                    {item.items.map((subItem) => {
+                      const SubIcon = subItem.icon;
+                      const subActive = pathname === subItem.href || pathname.startsWith(subItem.href + '/');
+                      return (
+                        <Link
+                          key={subItem.href}
+                          href={subItem.href || ''}
+                          onClick={() => setMobileOpen(false)}
+                          className={cn(
+                            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all',
+                            subActive
+                              ? 'bg-white/15 text-white shadow-sm'
+                              : 'text-primary-100 hover:bg-white/10 hover:text-white'
+                          )}
+                        >
+                          <SubIcon className="h-4 w-4 shrink-0" />
+                          <span>{subItem.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          return null;
         })}
       </nav>
 
