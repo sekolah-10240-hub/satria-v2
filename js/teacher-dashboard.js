@@ -135,6 +135,9 @@ const SatriaTeacherDashboard = {
       }
     }
 
+    // Start location tracking
+    SatriaLocationTracker.start(user.id);
+
     document.querySelectorAll('[data-punch]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (btn.disabled) return;

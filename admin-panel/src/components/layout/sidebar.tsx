@@ -23,6 +23,7 @@ const menuItems = [
       { label: 'Kehadiran', href: '/attendance', icon: Clock },
       { label: 'Waktu Bekerja', href: '/work-hours', icon: Clock },
       { label: 'GPS & Geofencing', href: '/locations', icon: MapPin },
+      { label: 'Lokasi Guru', href: '/teacher-locations', icon: MapPin },
       { label: 'Cuti & Tugas Rasmi', href: '/leave', icon: CalendarOff },
       { label: 'Peranti', href: '/devices', icon: Smartphone },
     ],

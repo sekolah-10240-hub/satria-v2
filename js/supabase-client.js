@@ -145,6 +145,50 @@ class SatriaDB {
     return data || [];
   }
 
+  // Teacher Locations
+  async upsertTeacherLocation(userId, latitude, longitude, accuracy, status) {
+    const { data, error } = await this.db
+      .from('teacher_locations')
+      .upsert({
+        user_id: userId,
+        latitude,
+        longitude,
+        accuracy,
+        status,
+        last_updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id' })
+      .select()
+      .single();
+    return { data, error };
+  }
+
+  async getTeacherLocation(userId) {
+    const { data } = await this.db
+      .from('teacher_locations')
+      .select('*')
+      .eq('user_id', userId)
+      .single();
+    return data;
+  }
+
+  async getAllTeacherLocations() {
+    const { data } = await this.db
+      .from('teacher_locations')
+      .select('*, users(nama, no_kp, jawatan)')
+      .order('last_updated_at', { ascending: false });
+    return data || [];
+  }
+
+  async updateTeacherLocationStatus(userId, status) {
+    const { data, error } = await this.db
+      .from('teacher_locations')
+      .update({ status, last_updated_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .select()
+      .single();
+    return { data, error };
+  }
+
   // Biometric
   async saveBiometricCredential(userId, credentialId, publicKey, deviceId) {
     const { data, error } = await this.db
