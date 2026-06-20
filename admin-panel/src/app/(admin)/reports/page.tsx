@@ -20,7 +20,12 @@ export default function ReportsPage() {
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState({
     tarikh: '',
-    bulan: new Date().toISOString().slice(0, 7),
+    bulan: (() => {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      const localDate = new Date(now.getTime() - offset);
+      return localDate.toISOString().slice(0, 7);
+    })(),
     kategori: '',
     status: '',
   });
