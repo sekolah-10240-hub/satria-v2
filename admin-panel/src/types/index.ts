@@ -15,6 +15,7 @@ export interface User {
   emel: string | null;
   avatar_url: string | null;
   jabatan: string | null;
+  biometric_exemption: boolean;
   arkib_pada?: string | null;
   sebab_arkib?: string | null;
   arkib_oleh?: string | null;

@@ -9,21 +9,27 @@ const SatriaPunch = {
     const deviceId = SatriaUtils.generateDeviceId();
     SatriaUtils.showLoading('Menyemak peranti...');
 
-    const [settings, deviceOk, credentials] = await Promise.all([
+    const [settings, deviceOk, credentials, userDetails] = await Promise.all([
       satriaDB.getSettings(),
       satriaDB.isDeviceRegistered(user.id, deviceId),
-      SatriaWebAuthn.prefetchCredentials(user.id)
+      SatriaWebAuthn.prefetchCredentials(user.id),
+      satriaDB.getUserById(user.id)
     ]);
 
     if (!deviceOk) throw new Error('Peranti tidak berdaftar. Sila log masuk semula.');
 
-    SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
-    try {
-      await SatriaWebAuthn.authenticate(user, credentials);
-    } catch (err) {
-      SatriaUtils.hideLoading();
-      satriaDB.createNotification(user.id, 'Gagal Biometrik', err.message, 'biometric_fail');
-      throw err;
+    // Check biometric requirement (global setting + user exemption)
+    const requireBiometric = settings?.biometric_required && !userDetails?.biometric_exemption;
+
+    if (requireBiometric) {
+      SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
+      try {
+        await SatriaWebAuthn.authenticate(user, credentials);
+      } catch (err) {
+        SatriaUtils.hideLoading();
+        satriaDB.createNotification(user.id, 'Gagal Biometrik', err.message, 'biometric_fail');
+        throw err;
+      }
     }
 
     // 3. GPS check

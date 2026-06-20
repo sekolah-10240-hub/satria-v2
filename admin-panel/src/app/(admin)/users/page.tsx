@@ -25,9 +25,10 @@ export default function UsersPage() {
   const [form, setForm] = useState<{
     nama: string; no_kp: string; jawatan: string; kategori: UserKategori;
     bahagian: string; telefon: string; emel: string; role: User['role']; status: User['status'];
+    biometric_exemption: boolean;
   }>({
     nama: '', no_kp: '', jawatan: '', kategori: 'guru',
-    bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif',
+    bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false,
   });
 
   const load = async () => {
@@ -52,7 +53,7 @@ export default function UsersPage() {
     }
     setShowForm(false);
     setEditing(null);
-    setForm({ nama: '', no_kp: '', jawatan: '', kategori: 'guru', bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif' });
+    setForm({ nama: '', no_kp: '', jawatan: '', kategori: 'guru', bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false });
     load();
   };
 
@@ -61,7 +62,7 @@ export default function UsersPage() {
     setForm({
       nama: u.nama, no_kp: u.no_kp, jawatan: u.jawatan || '', kategori: u.kategori,
       bahagian: u.bahagian || '', telefon: u.telefon || '', emel: u.emel || '',
-      role: u.role, status: u.status,
+      role: u.role, status: u.status, biometric_exemption: u.biometric_exemption || false,
     });
     setShowForm(true);
   };
@@ -155,6 +156,10 @@ export default function UsersPage() {
                 <div><label className="text-sm font-medium">Bahagian/Unit</label><Input value={form.bahagian} onChange={e => setForm({ ...form, bahagian: e.target.value })} /></div>
                 <div><label className="text-sm font-medium">Telefon</label><Input value={form.telefon} onChange={e => setForm({ ...form, telefon: e.target.value })} /></div>
                 <div><label className="text-sm font-medium">Emel</label><Input type="email" value={form.emel} onChange={e => setForm({ ...form, emel: e.target.value })} /></div>
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" id="biometric_exemption" checked={form.biometric_exemption} onChange={e => setForm({ ...form, biometric_exemption: e.target.checked })} />
+                  <label htmlFor="biometric_exemption" className="text-sm font-medium">Exempt Biometrik</label>
+                </div>
                 <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
                   <Button type="submit">{editing ? 'Kemaskini' : 'Simpan'}</Button>
                   <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Batal</Button>
