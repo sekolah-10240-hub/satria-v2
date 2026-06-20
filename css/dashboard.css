@@ -369,7 +369,7 @@
 .punch-btn .icon { font-size: 2rem; }
 
 .punch-btn.masuk-sekolah { background: linear-gradient(135deg, #184D47, #2D6A4F); }
-.punch-btn.keluar-sekolah { background: linear-gradient(135deg, #1b4332, #2d6a4f); }
+.punch-btn.keluar-sekolah { background: linear-gradient(135deg, #2563EB, #3B82F6); }
 
 .punch-btn.punch-done {
   opacity: 0.88;
