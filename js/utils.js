@@ -79,10 +79,31 @@ const SatriaUtils = {
   generateDeviceId() {
     let id = localStorage.getItem('satria_device_id');
     if (!id) {
+      id = this.getCookie('satria_device_id');
+    }
+    if (!id) {
       id = 'dev_' + crypto.randomUUID();
       localStorage.setItem('satria_device_id', id);
+      this.setCookie('satria_device_id', id, 365); // 1 tahun
     }
     return id;
+  },
+
+  setCookie(name, value, days) {
+    const expires = new Date();
+    expires.setTime(expires.getTime() + (days * 24 * 60 * 60 * 1000));
+    document.cookie = `${name}=${value};expires=${expires.toUTCString()};path=/;SameSite=Lax`;
+  },
+
+  getCookie(name) {
+    const nameEQ = name + '=';
+    const ca = document.cookie.split(';');
+    for (let i = 0; i < ca.length; i++) {
+      let c = ca[i];
+      while (c.charAt(0) === ' ') c = c.substring(1, c.length);
+      if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
+    }
+    return null;
   },
 
   getBrowserInfo() {
