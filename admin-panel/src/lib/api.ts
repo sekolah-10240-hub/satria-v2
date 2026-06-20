@@ -297,3 +297,35 @@ export async function getAttendanceReport(filters: {
   }
   return results as Attendance[];
 }
+
+export type AttendanceFormPayload = {
+  user_id: string;
+  tarikh: string;
+  masa: string;
+  punch_type: Attendance['punch_type'];
+  status: Attendance['status'];
+  lokasi?: string | null;
+};
+
+export async function saveAttendanceRecord(payload: AttendanceFormPayload, id?: string) {
+  const row = {
+    user_id: payload.user_id,
+    tarikh: payload.tarikh,
+    masa: payload.masa.length === 5 ? `${payload.masa}:00` : payload.masa,
+    punch_type: payload.punch_type,
+    status: payload.status,
+    lokasi: payload.lokasi?.trim() || null,
+  };
+  if (id) {
+    const { error } = await supabase.from('attendance').update(row).eq('id', id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const { error } = await supabase.from('attendance').insert({ ...row, device_id: 'admin_manual' });
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteAttendanceRecord(id: string) {
+  const { error } = await supabase.from('attendance').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}

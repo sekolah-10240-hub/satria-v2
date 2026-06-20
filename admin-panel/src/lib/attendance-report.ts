@@ -62,11 +62,24 @@ function sortEntries(entries: RowEntry[]) {
   });
 }
 
+function formatPunchKeluar(masuk?: Attendance, keluar?: Attendance) {
+  if (keluar?.masa) return formatTime(keluar.masa);
+  if (masuk?.masa) return 'Tiada punch keluar';
+  return '-';
+}
+
+function buildRowStatus(masuk?: Attendance, keluar?: Attendance) {
+  const source = masuk || keluar;
+  if (!source) return '-';
+  const base = attendanceStatusLabel(source.status);
+  if (masuk && !keluar) return `${base} · Tiada punch keluar`;
+  return base;
+}
+
 function attendanceToRow(group: Attendance[]): RowEntry {
   const base = group[0];
   const masuk = group.find((r) => r.punch_type === 'masuk_sekolah');
   const keluar = group.find((r) => r.punch_type === 'keluar_sekolah');
-  const statusSource = masuk || keluar || base;
   const nama = base.users?.nama || '-';
 
   return {
@@ -78,8 +91,8 @@ function attendanceToRow(group: Attendance[]): RowEntry {
       Kategori: KATEGORI_LABELS[base.users?.kategori || ''] || '-',
       Jawatan: base.users?.jawatan || '-',
       'Punch Masuk': formatTime(masuk?.masa),
-      'Punch Keluar': formatTime(keluar?.masa),
-      Status: attendanceStatusLabel(statusSource.status),
+      'Punch Keluar': formatPunchKeluar(masuk, keluar),
+      Status: buildRowStatus(masuk, keluar),
       Lokasi: masuk?.lokasi || keluar?.lokasi || base.lokasi || '-',
     },
   };

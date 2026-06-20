@@ -6,33 +6,55 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Search, RefreshCw } from 'lucide-react';
-import { getTodayAttendance, getAttendanceReport } from '@/lib/api';
+import { Search, RefreshCw, Plus, Pencil, Trash2 } from 'lucide-react';
+import {
+  getTodayAttendance,
+  getAttendanceReport,
+  getAllUsers,
+  saveAttendanceRecord,
+  deleteAttendanceRecord,
+  type AttendanceFormPayload,
+} from '@/lib/api';
 import { formatDate, getToday, KATEGORI_LABELS, PUNCH_LABELS, STATUS_LABELS } from '@/lib/utils';
-import type { Attendance } from '@/types';
+import type { Attendance, User } from '@/types';
+
+const EMPTY_FORM: AttendanceFormPayload = {
+  user_id: '',
+  tarikh: getToday(),
+  masa: '07:30',
+  punch_type: 'masuk_sekolah',
+  status: 'hadir',
+  lokasi: '',
+};
 
 export default function AttendancePage() {
   const [records, setRecords] = useState<Attendance[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [kategoriFilter, setKategoriFilter] = useState('');
   const [viewMode, setViewMode] = useState<'today' | 'report'>('today');
   const [reportDate, setReportDate] = useState(getToday());
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<Attendance | null>(null);
+  const [form, setForm] = useState<AttendanceFormPayload>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const load = async () => {
     setLoading(true);
     try {
+      const allUsers = await getAllUsers();
+      setUsers(allUsers.filter((u) => u.kategori === 'guru' || u.kategori === 'akp'));
       if (viewMode === 'today') {
-        const data = await getTodayAttendance();
-        setRecords(data);
+        setRecords(await getTodayAttendance());
       } else {
-        const data = await getAttendanceReport({
+        setRecords(await getAttendanceReport({
           tarikh: reportDate,
           kategori: kategoriFilter || undefined,
           status: statusFilter || undefined,
-        });
-        setRecords(data);
+        }));
       }
     } finally {
       setLoading(false);
@@ -41,7 +63,7 @@ export default function AttendancePage() {
 
   useEffect(() => { load(); }, [viewMode, reportDate]);
 
-  const filtered = records.filter(a => {
+  const filtered = records.filter((a) => {
     const matchSearch = !search ||
       a.users?.nama?.toLowerCase().includes(search.toLowerCase()) ||
       a.users?.no_kp?.includes(search);
@@ -51,45 +73,164 @@ export default function AttendancePage() {
   });
 
   const stats = {
-    hadir: filtered.filter(a => a.status === 'hadir').length,
-    lewat: filtered.filter(a => a.status === 'lewat').length,
-    luar: filtered.filter(a => a.status === 'luar_radius').length,
+    hadir: filtered.filter((a) => a.status === 'hadir').length,
+    lewat: filtered.filter((a) => a.status === 'lewat').length,
+    luar: filtered.filter((a) => a.status === 'luar_radius').length,
     total: filtered.length,
+  };
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ ...EMPTY_FORM, tarikh: viewMode === 'today' ? getToday() : reportDate });
+    setError('');
+    setShowForm(true);
+  };
+
+  const openEdit = (a: Attendance) => {
+    setEditing(a);
+    setForm({
+      user_id: a.user_id,
+      tarikh: a.tarikh,
+      masa: a.masa?.slice(0, 5) || '07:30',
+      punch_type: a.punch_type,
+      status: a.status,
+      lokasi: a.lokasi || '',
+    });
+    setError('');
+    setShowForm(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await saveAttendanceRecord(form, editing?.id);
+      setShowForm(false);
+      setEditing(null);
+      setForm(EMPTY_FORM);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan rekod.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Padam rekod kehadiran ini?')) return;
+    try {
+      await deleteAttendanceRecord(id);
+      await load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Gagal memadam rekod.');
+    }
   };
 
   return (
     <div>
-      <Header title="Kehadiran" subtitle="Senarai kehadiran harian dan laporan" />
+      <Header title="Kehadiran" subtitle="Senarai kehadiran harian — tambah, edit atau padam rekod punch" />
       <div className="p-4 lg:p-8 space-y-6">
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <div className="flex flex-wrap gap-3 flex-1">
             <div className="relative flex-1 min-w-[200px] max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input placeholder="Cari nama atau No KP..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
+              <Input placeholder="Cari nama atau No KP..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
             </div>
-            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="h-10 rounded-lg border px-3 text-sm">
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-10 rounded-lg border px-3 text-sm">
               <option value="">Semua Status</option>
               <option value="hadir">Hadir</option>
               <option value="lewat">Lewat</option>
               <option value="luar_radius">Luar Radius</option>
-              <option value="menunggu_pengesahan">Menunggu</option>
-              <option value="ditolak">Ditolak</option>
             </select>
-            <select value={kategoriFilter} onChange={e => setKategoriFilter(e.target.value)} className="h-10 rounded-lg border px-3 text-sm">
+            <select value={kategoriFilter} onChange={(e) => setKategoriFilter(e.target.value)} className="h-10 rounded-lg border px-3 text-sm">
               <option value="">Semua Kategori</option>
               <option value="guru">Guru</option>
               <option value="akp">AKP</option>
             </select>
             {viewMode === 'report' && (
-              <Input type="date" value={reportDate} onChange={e => setReportDate(e.target.value)} className="w-auto" />
+              <Input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="w-auto" />
             )}
           </div>
           <div className="flex gap-2">
+            <Button onClick={openCreate} size="sm"><Plus className="h-4 w-4" /> Tambah Rekod</Button>
             <Button variant={viewMode === 'today' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('today')}>Hari Ini</Button>
             <Button variant={viewMode === 'report' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('report')}>Laporan</Button>
             <Button variant="outline" size="sm" onClick={load}><RefreshCw className="h-4 w-4" /> Muat Semula</Button>
           </div>
         </div>
+
+        {showForm && (
+          <Card>
+            <CardHeader>
+              <CardTitle>{editing ? 'Edit Rekod Kehadiran' : 'Tambah Rekod Kehadiran'}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <label className="text-sm font-medium">Guru / AKP</label>
+                  <select
+                    className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
+                    value={form.user_id}
+                    onChange={(e) => setForm({ ...form, user_id: e.target.value })}
+                    required
+                    disabled={!!editing}
+                  >
+                    <option value="">— Pilih —</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>{u.nama} ({KATEGORI_LABELS[u.kategori]})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Tarikh</label>
+                  <Input type="date" value={form.tarikh} onChange={(e) => setForm({ ...form, tarikh: e.target.value })} required />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Masa</label>
+                  <Input type="time" value={form.masa} onChange={(e) => setForm({ ...form, masa: e.target.value })} required />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Jenis Punch</label>
+                  <select
+                    className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
+                    value={form.punch_type}
+                    onChange={(e) => setForm({ ...form, punch_type: e.target.value as Attendance['punch_type'] })}
+                    required
+                  >
+                    <option value="masuk_sekolah">Punch Masuk</option>
+                    <option value="keluar_sekolah">Punch Keluar</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Status</label>
+                  <select
+                    className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value as Attendance['status'] })}
+                    required
+                  >
+                    <option value="hadir">Hadir</option>
+                    <option value="lewat">Lewat</option>
+                    <option value="luar_radius">Luar Radius</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Lokasi (pilihan)</label>
+                  <Input value={form.lokasi || ''} onChange={(e) => setForm({ ...form, lokasi: e.target.value })} placeholder="cth. SMK SEMOP DARO" />
+                </div>
+                {error && <p className="text-sm text-red-600 sm:col-span-2 lg:col-span-3">{error}</p>}
+                <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
+                  <Button type="submit" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan'}</Button>
+                  <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditing(null); setError(''); }}>Batal</Button>
+                </div>
+              </form>
+              <p className="mt-3 text-xs text-gray-500">
+                Rekod manual ditandakan sebagai <code>admin_manual</code>. Satu guru hanya boleh ada satu punch masuk dan satu punch keluar sehari.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card><CardContent className="pt-6"><p className="text-sm text-gray-500">Jumlah Rekod</p><p className="text-2xl font-bold text-primary">{stats.total}</p></CardContent></Card>
@@ -111,21 +252,22 @@ export default function AttendancePage() {
                   <thead>
                     <tr className="border-b text-left text-gray-500">
                       <th className="pb-3 font-medium">Nama</th>
-                      <th className="pb-3 font-medium">No KP</th>
+                      <th className="pb-3 font-medium">Tarikh</th>
                       <th className="pb-3 font-medium">Kategori</th>
                       <th className="pb-3 font-medium">Jenis</th>
                       <th className="pb-3 font-medium">Masa</th>
                       <th className="pb-3 font-medium">Lokasi</th>
                       <th className="pb-3 font-medium">Status</th>
+                      <th className="pb-3 font-medium text-right">Tindakan</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filtered.length === 0 ? (
-                      <tr><td colSpan={7} className="py-8 text-center text-gray-400">Tiada rekod kehadiran</td></tr>
-                    ) : filtered.map(a => (
+                      <tr><td colSpan={8} className="py-8 text-center text-gray-400">Tiada rekod kehadiran</td></tr>
+                    ) : filtered.map((a) => (
                       <tr key={a.id} className="border-b last:border-0 hover:bg-gray-50">
                         <td className="py-3 font-medium">{a.users?.nama || '-'}</td>
-                        <td className="py-3">{a.users?.no_kp || '-'}</td>
+                        <td className="py-3">{formatDate(a.tarikh)}</td>
                         <td className="py-3"><Badge variant="info">{KATEGORI_LABELS[a.users?.kategori || ''] || '-'}</Badge></td>
                         <td className="py-3">{PUNCH_LABELS[a.punch_type] || a.punch_type}</td>
                         <td className="py-3">{a.masa?.slice(0, 5)}</td>
@@ -134,6 +276,15 @@ export default function AttendancePage() {
                           <Badge variant={a.status === 'hadir' ? 'success' : a.status === 'lewat' ? 'warning' : 'danger'}>
                             {STATUS_LABELS[a.status]}
                           </Badge>
+                          {a.device_id === 'admin_manual' && (
+                            <span className="ml-1 text-xs text-gray-400">(manual)</span>
+                          )}
+                        </td>
+                        <td className="py-3 text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="sm" onClick={() => openEdit(a)} title="Edit"><Pencil className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleDelete(a.id)} title="Padam"><Trash2 className="h-4 w-4 text-red-500" /></Button>
+                          </div>
                         </td>
                       </tr>
                     ))}

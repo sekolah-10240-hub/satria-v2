@@ -239,11 +239,46 @@ const SatriaPunch = {
       if (state.hasMasuk && state.hasKeluar) {
         hint.textContent = 'Kehadiran hari ini selesai';
       } else if (state.hasMasuk) {
-        hint.textContent = 'Sila punch keluar sebelum tamat waktu bekerja';
+        const hour = new Date().getHours();
+        hint.textContent = hour >= 15
+          ? 'Anda belum punch keluar — sila punch keluar sebelum pulang'
+          : 'Sila punch keluar sebelum tamat waktu bekerja';
       } else {
         hint.textContent = 'Sila punch masuk untuk merekod kehadiran';
       }
     }
+  },
+
+  /** Peringatan petang jika sudah masuk tetapi belum keluar (sekali sehari) */
+  maybeRemindPunchOut(userId, state) {
+    if (!state.hasMasuk || state.hasKeluar) return;
+
+    const now = new Date();
+    if (now.getHours() < 15) return;
+
+    const today = SatriaUtils.getToday();
+    const key = `satria_remind_keluar_${userId}_${today}`;
+    if (localStorage.getItem(key)) return;
+
+    localStorage.setItem(key, '1');
+    const title = 'Peringatan Punch Keluar';
+    const message = 'Anda sudah punch masuk tetapi belum punch keluar. Sila punch keluar sebelum pulang.';
+
+    satriaDB.createNotification(userId, title, message, 'punch_out_reminder');
+    if (window.SatriaNotifications) {
+      SatriaNotifications.showBrowserNotification(title, message);
+    }
+  },
+
+  startPunchOutReminder(userId, getStatus) {
+    const tick = async () => {
+      try {
+        const state = await getStatus();
+        this.maybeRemindPunchOut(userId, state);
+      } catch { /* abaikan */ }
+    };
+    tick();
+    return setInterval(tick, 60_000);
   },
 };
 
