@@ -33,6 +33,12 @@ export function getToday() {
   return new Date().toISOString().split('T')[0];
 }
 
+export function getMonthEndDate(bulan: string) {
+  const [y, m] = bulan.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return `${y}-${String(m).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
+}
+
 export const KATEGORI_LABELS: Record<string, string> = {
   guru: 'Guru',
   akp: 'AKP',

@@ -35,6 +35,13 @@ const SatriaUtils = {
     return new Date().toISOString().split('T')[0];
   },
 
+  /** Akhir bulan dari input type="month" (YYYY-MM) */
+  getMonthEndDate(bulan) {
+    const [year, month] = bulan.split('-').map(Number);
+    const lastDay = new Date(year, month, 0).getDate();
+    return `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  },
+
   validateIC(noKp) {
     return /^\d{12}$/.test(noKp.replace(/[-\s]/g, ''));
   },

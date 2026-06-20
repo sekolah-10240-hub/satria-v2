@@ -69,11 +69,12 @@
       bulanInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
       async function loadAttendance() {
+        const container = document.getElementById('history-list');
+        container.innerHTML = '<div class="empty-state"><p>Memuatkan...</p></div>';
         const records = await satriaDB.getAttendanceFiltered({
           user_id: user.id,
           bulan: bulanInput.value,
         });
-        const container = document.getElementById('history-list');
         if (!records.length) {
           container.innerHTML = '<div class="empty-state"><p>Tiada rekod untuk bulan ini</p></div>';
           return;

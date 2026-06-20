@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { getToday } from './utils';
+import { getToday, getMonthEndDate } from './utils';
 import type { DashboardStats, User, Attendance, AuditLog, EmergencyRequest } from '@/types';
 
 export async function getDashboardStats(): Promise<DashboardStats> {
@@ -100,8 +100,9 @@ export async function getAttendanceTrend() {
   const year = new Date().getFullYear();
 
   for (let m = 0; m < 12; m++) {
-    const start = `${year}-${String(m + 1).padStart(2, '0')}-01`;
-    const end = `${year}-${String(m + 1).padStart(2, '0')}-31`;
+    const bulan = `${year}-${String(m + 1).padStart(2, '0')}`;
+    const start = `${bulan}-01`;
+    const end = getMonthEndDate(bulan);
 
     const { data: guruData } = await supabase
       .from('attendance')
@@ -286,7 +287,7 @@ export async function getAttendanceReport(filters: {
   if (filters.tarikh) query = query.eq('tarikh', filters.tarikh);
   if (filters.bulan) {
     const [y, m] = filters.bulan.split('-');
-    query = query.gte('tarikh', `${y}-${m}-01`).lte('tarikh', `${y}-${m}-31`);
+    query = query.gte('tarikh', `${y}-${m}-01`).lte('tarikh', getMonthEndDate(`${y}-${m}`));
   }
   if (filters.status) query = query.eq('status', filters.status);
 

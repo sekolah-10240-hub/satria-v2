@@ -256,15 +256,15 @@ class SatriaDB {
 
     if (filters.tarikh) query = query.eq('tarikh', filters.tarikh);
     if (filters.bulan) {
-      const [year, month] = filters.bulan.split('-');
-      const start = `${year}-${month}-01`;
-      const end = `${year}-${month}-31`;
+      const start = `${filters.bulan}-01`;
+      const end = SatriaUtils.getMonthEndDate(filters.bulan);
       query = query.gte('tarikh', start).lte('tarikh', end);
     }
     if (filters.status) query = query.eq('status', filters.status);
     if (filters.user_id) query = query.eq('user_id', filters.user_id);
 
-    const { data } = await query.order('tarikh', { ascending: false }).order('masa', { ascending: false });
+    const { data, error } = await query.order('tarikh', { ascending: false }).order('masa', { ascending: false });
+    if (error) console.error('getAttendanceFiltered:', error.message);
     return data || [];
   }
 
