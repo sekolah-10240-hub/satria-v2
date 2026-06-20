@@ -60,6 +60,31 @@ const SatriaTeacherShell = {
     this.mountBottomNav(active, unread);
     this.mountLogoutInHeader();
     this.bindLogout();
+    this.startPunchOutReminder();
+  },
+
+  _reminderTimer: null,
+
+  startPunchOutReminder() {
+    // Clear existing timer if any
+    if (this._reminderTimer) {
+      clearInterval(this._reminderTimer);
+    }
+
+    const user = SatriaAuth.getUser();
+    if (!user) return;
+
+    this._reminderTimer = SatriaPunch.startPunchOutReminder(
+      user.id,
+      () => SatriaPunch.getTodayStatus(user.id)
+    );
+  },
+
+  stopPunchOutReminder() {
+    if (this._reminderTimer) {
+      clearInterval(this._reminderTimer);
+      this._reminderTimer = null;
+    }
   },
 
   updateLocationSummary(pos, locations) {

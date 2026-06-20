@@ -105,11 +105,6 @@ const SatriaTeacherDashboard = {
     document.getElementById('today-records').innerHTML = `<div class="skeleton-stack">${SatriaUtils.skeletonLines(2)}</div>`;
     await this.refresh(user);
 
-    this._reminderTimer = SatriaPunch.startPunchOutReminder(
-      user.id,
-      () => SatriaPunch.getTodayStatus(user.id)
-    );
-
     const notifs = await satriaDB.getNotifications(user.id);
     const unread = notifs.filter((n) => !n.read).length;
     SatriaTeacherShell.initChrome('home', unread);
