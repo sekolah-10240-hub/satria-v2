@@ -285,6 +285,44 @@ const SatriaUtils = {
   leaveStatusBadge() {
     return '';
   },
+
+  async clearServiceWorker() {
+    if ('serviceWorker' in navigator) {
+      try {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        for (const registration of registrations) {
+          await registration.unregister();
+        }
+        console.log('Service workers cleared');
+        return true;
+      } catch (err) {
+        console.error('Failed to clear service workers:', err);
+        return false;
+      }
+    }
+    return false;
+  },
+
+  async clearAllCaches() {
+    if ('caches' in window) {
+      try {
+        const cacheNames = await caches.keys();
+        await Promise.all(cacheNames.map(name => caches.delete(name)));
+        console.log('All caches cleared');
+        return true;
+      } catch (err) {
+        console.error('Failed to clear caches:', err);
+        return false;
+      }
+    }
+    return false;
+  },
+
+  async forceRefresh() {
+    await this.clearServiceWorker();
+    await this.clearAllCaches();
+    window.location.reload();
+  },
 };
 
 window.SatriaUtils = SatriaUtils;
