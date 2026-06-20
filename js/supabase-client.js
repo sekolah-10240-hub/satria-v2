@@ -330,13 +330,14 @@ class SatriaDB {
     return { data, error };
   }
 
-  async getLeaveRecordsByUser(userId, limit = 20) {
-    const { data } = await this.db
+  async getLeaveRecordsByUser(userId, limit) {
+    let query = this.db
       .from('leave_records')
       .select('*')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(limit);
+      .order('created_at', { ascending: false });
+    if (limit != null) query = query.limit(limit);
+    const { data } = await query;
     return data || [];
   }
 
