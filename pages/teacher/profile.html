@@ -63,16 +63,29 @@
       satriaDB.init();
       SatriaBranding.apply();
       const user = SatriaAuth.getUser();
-      const notifs = await satriaDB.getNotifications(user.id);
-      const unread = notifs.filter((n) => !n.read).length;
-      SatriaTeacherShell.initChrome('profile', unread);
+      
+      if (!user) {
+        console.error('User object is null or undefined');
+        document.getElementById('profile-name').textContent = 'Error: User tidak ditemui';
+        return;
+      }
+      
+      try {
+        const notifs = await satriaDB.getNotifications(user.id);
+        const unread = notifs.filter((n) => !n.read).length;
+        SatriaTeacherShell.initChrome('profile', unread);
+      } catch (err) {
+        console.error('getNotifications error:', err);
+        SatriaTeacherShell.initChrome('profile', 0);
+      }
+      
       document.getElementById('logout-block-icon').innerHTML = SatriaIcons.logOut(18);
       document.getElementById('bio-icon').innerHTML = SatriaIcons.user(18);
 
-      document.getElementById('profile-name').textContent = user.nama;
-      document.getElementById('profile-role').textContent = user.jawatan || user.role;
-      document.getElementById('profile-ic').textContent = SatriaUtils.formatIC(user.no_kp);
-      document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama);
+      document.getElementById('profile-name').textContent = user.nama || '-';
+      document.getElementById('profile-role').textContent = user.jawatan || user.role || '-';
+      document.getElementById('profile-ic').textContent = SatriaUtils.formatIC(user.no_kp) || '-';
+      document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama) || '?';
 
       async function refreshBioStatus() {
         const el = document.getElementById('bio-status');
