@@ -249,21 +249,32 @@ const SatriaPunch = {
     }
   },
 
-  /** Peringatan petang jika sudah masuk tetapi belum keluar (sekali sehari) */
+  /** Peringatan petang jika sudah masuk tetapi belum keluar (jam 5, 6, 7 petang) */
   maybeRemindPunchOut(userId, state) {
     if (!state.hasMasuk || state.hasKeluar) return;
 
     const now = new Date();
-    if (now.getHours() < 17) return;
+    const hour = now.getHours();
+
+    // Hanya check pada jam 5, 6, 7 petang
+    if (hour < 17 || hour > 19) return;
 
     const today = SatriaUtils.getToday();
-    const key = `satria_remind_keluar_${userId}_${today}`;
+    const key = `satria_remind_keluar_${userId}_${today}_hour_${hour}`;
     if (localStorage.getItem(key)) return;
 
     localStorage.setItem(key, '1');
-    const title = 'Peringatan Punch Keluar';
-    const message = 'Anda sudah punch masuk tetapi belum punch keluar. Sila punch keluar sebelum pulang.';
 
+    let message = '';
+    if (hour === 17) {
+      message = 'Anda sudah punch masuk tetapi belum punch keluar. Sila punch keluar sebelum pulang.';
+    } else if (hour === 18) {
+      message = 'Peringatan: Anda belum punch keluar. Sila punch keluar sekarang.';
+    } else if (hour === 19) {
+      message = 'Akhir peringatan: Anda belum punch keluar hari ini.';
+    }
+
+    const title = 'Peringatan Punch Keluar';
     satriaDB.createNotification(userId, title, message, 'punch_out_reminder');
     if (window.SatriaNotifications) {
       SatriaNotifications.showBrowserNotification(title, message);
