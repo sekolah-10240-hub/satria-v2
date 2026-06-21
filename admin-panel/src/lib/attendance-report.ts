@@ -2,6 +2,7 @@ import { formatDate, KATEGORI_LABELS, LEAVE_LABELS, STATUS_LABELS } from './util
 import type { Attendance, LeaveRecord, User } from '@/types';
 
 export const PDF_REPORT_COLUMNS = [
+  'Bil',
   'Tarikh',
   'Nama',
   'Kategori',
@@ -91,6 +92,7 @@ function attendanceToRow(group: Attendance[]): RowEntry {
     sortDate: base.tarikh,
     sortName: nama,
     row: {
+      Bil: '', // Will be filled in after sorting
       Tarikh: formatDate(base.tarikh),
       Nama: nama,
       Kategori: KATEGORI_LABELS[base.users?.kategori || ''] || '-',
@@ -157,6 +159,7 @@ export function buildPdfReportRows(
         sortDate: day,
         sortName: nama,
         row: {
+          Bil: '', // Will be filled in after sorting
           Tarikh: formatDate(day),
           Nama: nama,
           Kategori: KATEGORI_LABELS[user.kategori || ''] || '-',
@@ -201,6 +204,7 @@ export function buildPdfReportRows(
           sortDate: date,
           sortName: nama,
           row: {
+            Bil: '', // Will be filled in after sorting
             Tarikh: formatDate(date),
             Nama: nama,
             Kategori: KATEGORI_LABELS[user.kategori || ''] || '-',
@@ -215,7 +219,13 @@ export function buildPdfReportRows(
     }
   }
 
-  return sortEntries(entries).map((e) => e.row);
+  const sorted = sortEntries(entries);
+  // Add sequential numbering
+  sorted.forEach((e, index) => {
+    e.row.Bil = String(index + 1);
+  });
+  
+  return sorted.map((e) => e.row);
 }
 
 export function pdfRowsToTable(rows: PdfReportRow[]) {
