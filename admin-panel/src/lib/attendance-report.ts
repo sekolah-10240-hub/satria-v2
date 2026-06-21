@@ -1,5 +1,5 @@
 import { formatDate, KATEGORI_LABELS, LEAVE_LABELS, STATUS_LABELS } from './utils';
-import type { Attendance, LeaveRecord } from '@/types';
+import type { Attendance, LeaveRecord, User } from '@/types';
 
 export const PDF_REPORT_COLUMNS = [
   'Tarikh',
@@ -119,7 +119,8 @@ function monthEndDate(bulan: string) {
 export function buildPdfReportRows(
   records: Attendance[],
   leaves: LeaveRecord[],
-  filters: { tarikh?: string; bulan?: string; kategori?: string }
+  filters: { tarikh?: string; bulan?: string; kategori?: string },
+  allUsers?: User[]
 ): PdfReportRow[] {
   const existingKeys = new Set<string>();
   const entries = buildAttendanceEntries(records);
@@ -162,6 +163,50 @@ export function buildPdfReportRows(
           Lokasi: '-',
         },
       });
+    }
+  }
+
+  // Add users without attendance/leave records
+  if (allUsers && allUsers.length > 0) {
+    const datesToInclude: string[] = [];
+    if (filters.tarikh) {
+      datesToInclude.push(filters.tarikh);
+    } else if (monthStart && monthEnd) {
+      const cur = new Date(`${monthStart}T12:00:00`);
+      const end = new Date(`${monthEnd}T12:00:00`);
+      while (cur <= end) {
+        const offset = cur.getTimezoneOffset() * 60000;
+        const localDate = new Date(cur.getTime() - offset);
+        datesToInclude.push(localDate.toISOString().split('T')[0]);
+        cur.setDate(cur.getDate() + 1);
+      }
+    }
+
+    for (const user of allUsers) {
+      if (filters.kategori && user.kategori !== filters.kategori) continue;
+      if (user.status !== 'aktif') continue;
+
+      for (const date of datesToInclude) {
+        const key = groupKey(user.id, date);
+        if (existingKeys.has(key)) continue;
+        existingKeys.add(key);
+
+        const nama = user.nama || '-';
+        entries.push({
+          sortDate: date,
+          sortName: nama,
+          row: {
+            Tarikh: formatDate(date),
+            Nama: nama,
+            Kategori: KATEGORI_LABELS[user.kategori || ''] || '-',
+            Jawatan: user.jawatan || '-',
+            'Punch Masuk': 'Tiada punch masuk',
+            'Punch Keluar': '-',
+            Status: '-',
+            Lokasi: '-',
+          },
+        });
+      }
     }
   }
 

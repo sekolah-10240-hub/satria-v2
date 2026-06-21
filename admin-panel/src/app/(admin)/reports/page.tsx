@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { FileText, Download, Search, FileDown } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { getAttendanceReport, getLeaveRecords } from '@/lib/api';
+import { getAttendanceReport, getLeaveRecords, getAllUsers } from '@/lib/api';
 import { exportTableToPdf } from '@/lib/export-pdf';
 import { buildPdfReportRows, pdfRowsToTable } from '@/lib/attendance-report';
 import { formatDate, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/utils';
@@ -56,9 +56,9 @@ export default function ReportsPage() {
   });
 
   const buildExportRows = async () => {
-    if (!filtered.length) return null;
     const leaves = await getLeaveRecords();
-    const rows = buildPdfReportRows(filtered, leaves, reportFilters());
+    const allUsers = await getAllUsers(filters.kategori || undefined);
+    const rows = buildPdfReportRows(filtered, leaves, reportFilters(), allUsers);
     return rows.length ? rows : null;
   };
 
