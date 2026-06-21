@@ -232,6 +232,16 @@ class SatriaDB {
     return this._cache.locations;
   }
 
+  async getSchoolLocation() {
+    const { data } = await this.db
+      .from('locations')
+      .select('*')
+      .eq('jenis_lokasi', 'sekolah')
+      .eq('status', 'aktif')
+      .single();
+    return data;
+  }
+
   async getAllLocations() {
     const { data } = await this.db
       .from('locations')
