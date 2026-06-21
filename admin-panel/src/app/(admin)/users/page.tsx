@@ -6,8 +6,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, Download, Upload, Pencil, Archive, RotateCcw } from 'lucide-react';
-import { getAllUsers, getArchivedUsers, createUser, updateUser, archiveUser, restoreUser } from '@/lib/api';
+import { Plus, Search, Download, Upload, Pencil, Archive, RotateCcw, Trash2 } from 'lucide-react';
+import { getAllUsers, getArchivedUsers, createUser, updateUser, archiveUser, restoreUser, deleteUser } from '@/lib/api';
 import { formatIC, formatDateTime, getInitials, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { User, UserKategori } from '@/types';
 
@@ -83,6 +83,14 @@ export default function UsersPage() {
     if (!confirm(`Pulihkan ${u.nama} ke senarai aktif?`)) return;
     const { error } = await restoreUser(u.id);
     if (error) alert(`Pulih gagal: ${error.message}`);
+    else load();
+  };
+
+  const handleDelete = async (u: User) => {
+    if (!confirm(`Padam ${u.nama} secara kekal? Tindakan ini tidak boleh diundur.`)) return;
+    if (!confirm(`Anda pasti mahu memadam ${u.nama} secara kekal? Semua data akan hilang.`)) return;
+    const { error } = await deleteUser(u.id);
+    if (error) alert(`Padam gagal: ${error.message}`);
     else load();
   };
 
@@ -249,9 +257,14 @@ export default function UsersPage() {
                             </>
                           )}
                           {tab === 'arkib' && u.role !== 'admin' && (
-                            <Button variant="ghost" size="sm" onClick={() => handleRestore(u)} title="Pulihkan">
-                              <RotateCcw className="h-4 w-4 text-green-600" />
-                            </Button>
+                            <>
+                              <Button variant="ghost" size="sm" onClick={() => handleRestore(u)} title="Pulihkan">
+                                <RotateCcw className="h-4 w-4 text-green-600" />
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => handleDelete(u)} title="Padam Kekal">
+                                <Trash2 className="h-4 w-4 text-red-600" />
+                              </Button>
+                            </>
                           )}
                         </div>
                       </td>
