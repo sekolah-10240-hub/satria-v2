@@ -2,11 +2,38 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
+
+// Fix untuk default icon issue di Next.js
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+});
+
+// Component untuk update map bounds
+function MapBounds({ locations }: { locations: TeacherLocation[] }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (locations.length > 0) {
+      const bounds = L.latLngBounds(
+        locations.map(loc => [loc.latitude, loc.longitude])
+      );
+      map.fitBounds(bounds, { padding: [50, 50] });
+    }
+  }, [locations, map]);
+
+  return null;
+}
 
 interface TeacherLocation {
   id: string;
@@ -89,6 +116,26 @@ export default function TeacherLocationsPage() {
     return diffMinutes > 30;
   };
 
+  const getMarkerColor = (status: string) => {
+    switch (status) {
+      case 'in_school': return '#22c55e'; // green
+      case 'out_of_school': return '#ef4444'; // red
+      case 'online': return '#3b82f6'; // blue
+      case 'offline': return '#6b7280'; // gray
+      default: return '#6b7280';
+    }
+  };
+
+  const createCustomIcon = (status: string) => {
+    const color = getMarkerColor(status);
+    return L.divIcon({
+      className: 'custom-marker',
+      html: `<div style="background-color: ${color}; width: 30px; height: 30px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+    });
+  };
+
   return (
     <div className="p-6">
       <div className="mb-6">
@@ -159,13 +206,49 @@ export default function TeacherLocationsPage() {
 
         {/* Map and Details */}
         <div className="lg:col-span-2 space-y-4">
-          {/* Map Placeholder */}
+          {/* Map */}
           <div className="bg-white rounded-lg shadow p-4">
             <h2 className="text-lg font-semibold mb-4">Peta</h2>
-            <div className="bg-gray-200 rounded h-96 flex items-center justify-center">
-              <p className="text-gray-600">Peta akan dipaparkan di sini</p>
-              <p className="text-sm text-gray-500">(Leaflet.js integration diperlukan)</p>
-            </div>
+            {filteredLocations.length > 0 ? (
+              <MapContainer
+                center={[filteredLocations[0].latitude, filteredLocations[0].longitude]}
+                zoom={13}
+                style={{ height: '400px', width: '100%' }}
+              >
+                <TileLayer
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                />
+                <MapBounds locations={filteredLocations} />
+                {filteredLocations.map((loc) => (
+                  <Marker
+                    key={loc.id}
+                    position={[loc.latitude, loc.longitude]}
+                    icon={createCustomIcon(isOffline(loc) ? 'offline' : loc.status)}
+                    eventHandlers={{
+                      click: () => setSelectedTeacher(loc),
+                    }}
+                  >
+                    <Popup>
+                      <div className="p-2">
+                        <p className="font-semibold">{loc.users.nama}</p>
+                        <p className="text-sm text-gray-600">{loc.users.jawatan}</p>
+                        <p className="text-sm">
+                          Status: {isOffline(loc) ? 'Offline' : getStatusLabel(loc.status)}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          Update: {new Date(loc.last_updated_at).toLocaleString('ms-MY')}
+                        </p>
+                      </div>
+                    </Popup>
+                  </Marker>
+                ))}
+              </MapContainer>
+            ) : (
+              <div className="bg-gray-200 rounded h-96 flex items-center justify-center">
+                <p className="text-gray-600">Tiada data lokasi untuk dipaparkan</p>
+              </div>
+            )}
           </div>
 
           {/* Selected Teacher Details */}
