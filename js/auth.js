@@ -86,7 +86,7 @@
     const user = await satriaDB.getUserByIC(cleanIC);
     if (!user) {
       const any = await satriaDB.getUserByICAny(cleanIC);
-      if (any?.status === 'arkib') {
+      if (any?.status === 'tidak_aktif') {
         throw new Error('Akaun ini telah diarkib. Hubungi pentadbir sekolah.');
       }
       throw new Error('Nombor kad pengenalan tidak dijumpai dalam sistem.');

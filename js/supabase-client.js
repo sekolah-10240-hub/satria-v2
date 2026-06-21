@@ -489,7 +489,11 @@ class SatriaDB {
 
   // Sessions
   async createSession(userId, deviceId) {
-    const token = crypto.randomUUID();
+    // Fallback untuk older browsers yang tidak support crypto.randomUUID()
+    const randomUUID = typeof crypto !== 'undefined' && crypto.randomUUID 
+      ? crypto.randomUUID() 
+      : 'sess_' + Date.now().toString(36) + Math.random().toString(36).substring(2);
+    const token = randomUUID;
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     await this.db.from('sessions').insert({
       user_id: userId,

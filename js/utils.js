@@ -82,7 +82,11 @@ const SatriaUtils = {
       id = this.getCookie('satria_device_id');
     }
     if (!id) {
-      id = 'dev_' + crypto.randomUUID();
+      // Fallback untuk older browsers yang tidak support crypto.randomUUID()
+      const randomUUID = typeof crypto !== 'undefined' && crypto.randomUUID 
+        ? crypto.randomUUID() 
+        : 'dev_' + Date.now().toString(36) + Math.random().toString(36).substring(2);
+      id = randomUUID;
       localStorage.setItem('satria_device_id', id);
       this.setCookie('satria_device_id', id, 365); // 1 tahun
     }
