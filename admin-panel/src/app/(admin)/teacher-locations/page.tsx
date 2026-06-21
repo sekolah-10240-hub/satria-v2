@@ -67,13 +67,15 @@ export default function TeacherLocationsPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('teacher_locations')
-      .select('*, users(nama, no_kp, jawatan)')
+      .select('*, users(nama, no_kp, jawatan, role)')
       .order('last_updated_at', { ascending: false });
 
     if (error) {
       console.error('Error loading locations:', error);
     } else {
-      setLocations(data || []);
+      // Exclude admin users dari teacher locations
+      const filtered = (data || []).filter(loc => loc.users?.role !== 'admin');
+      setLocations(filtered);
     }
     setLoading(false);
   };

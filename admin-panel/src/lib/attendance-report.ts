@@ -185,6 +185,7 @@ export function buildPdfReportRows(
     for (const user of allUsers) {
       if (filters.kategori && user.kategori !== filters.kategori) continue;
       if (user.status !== 'aktif') continue;
+      if (user.role === 'admin') continue; // Exclude admin users dari laporan
 
       for (const date of datesToInclude) {
         const key = groupKey(user.id, date);
