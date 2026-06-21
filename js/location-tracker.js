@@ -83,9 +83,9 @@ const SatriaLocationTracker = {
         (position) => resolve(position),
         (error) => reject(error),
         {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0
+          enableHighAccuracy: false, // Disable high accuracy untuk faster response
+          timeout: 30000, // Increase ke 30 saat
+          maximumAge: 60000 // Allow cached position up to 1 min
         }
       );
     });
