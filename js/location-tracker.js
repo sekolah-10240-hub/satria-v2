@@ -5,7 +5,7 @@
 const SatriaLocationTracker = {
   intervalId: null,
   isTracking: false,
-  updateInterval: 60000, // 60 saat
+  updateInterval: 1800000, // 30 minit (untuk optimize Supabase Free Tier)
 
   async start(userId) {
     if (this.isTracking) return;
