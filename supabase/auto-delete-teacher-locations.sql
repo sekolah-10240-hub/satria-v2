@@ -1,7 +1,7 @@
 -- Auto-delete historical teacher_locations data
-- Enable pg_cron extension untuk scheduled jobs
-- Delete historical data lebih dari 7 hari
-- Keep latest location per user
+-- Enable pg_cron extension untuk scheduled jobs
+-- Delete historical data lebih dari 7 hari
+-- Keep latest location per user
 
 -- Enable pg_cron extension
 CREATE EXTENSION IF NOT EXISTS pg_cron;
