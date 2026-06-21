@@ -80,6 +80,9 @@ function buildRowStatus(masuk?: Attendance, keluar?: Attendance) {
 
 function attendanceToRow(group: Attendance[]): RowEntry {
   const base = group[0];
+  // Exclude admin users dari attendance records
+  if (base.users?.role === 'admin') return null as any;
+  
   const masuk = group.find((r) => r.punch_type === 'masuk_sekolah');
   const keluar = group.find((r) => r.punch_type === 'keluar_sekolah');
   const nama = base.users?.nama || '-';
@@ -107,7 +110,7 @@ function buildAttendanceEntries(records: Attendance[]): RowEntry[] {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(r);
   }
-  return sortEntries([...groups.values()].map(attendanceToRow));
+  return sortEntries([...groups.values()].map(attendanceToRow).filter(e => e !== null));
 }
 
 function monthEndDate(bulan: string) {
@@ -141,6 +144,7 @@ export function buildPdfReportRows(
     const user = leave.users;
     if (!user) continue;
     if (filters.kategori && user.kategori !== filters.kategori) continue;
+    if (user.role === 'admin') continue; // Exclude admin users dari leave records
 
     for (const day of expandDateRange(leave.tarikh_mula, leave.tarikh_tamat)) {
       if (!inScope(day)) continue;

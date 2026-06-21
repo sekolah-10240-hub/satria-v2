@@ -260,7 +260,7 @@ export async function getWorkSchedules() {
 export async function getLeaveRecords() {
   const { data, error } = await supabase
     .from('leave_records')
-    .select('*, users!leave_records_user_id_fkey(nama, kategori, jawatan)')
+    .select('*, users!leave_records_user_id_fkey(nama, kategori, jawatan, role)')
     .order('created_at', { ascending: false });
   if (error) console.error('getLeaveRecords:', error.message);
   return data || [];
@@ -282,7 +282,7 @@ export async function getAttendanceReport(filters: {
 }) {
   let query = supabase
     .from('attendance')
-    .select('*, users(nama, no_kp, jawatan, kategori, bahagian)');
+    .select('*, users(nama, no_kp, jawatan, kategori, bahagian, role)');
 
   if (filters.tarikh) query = query.eq('tarikh', filters.tarikh);
   if (filters.bulan) {

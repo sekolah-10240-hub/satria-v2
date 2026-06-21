@@ -39,7 +39,7 @@ export interface Attendance {
   selfie_url: string | null;
   device_id: string | null;
   created_at: string;
-  users?: Pick<User, 'nama' | 'no_kp' | 'jawatan' | 'kategori' | 'bahagian'>;
+  users?: Pick<User, 'nama' | 'no_kp' | 'jawatan' | 'kategori' | 'bahagian' | 'role'>;
 }
 
 export interface Location {
@@ -88,7 +88,7 @@ export interface LeaveRecord {
   tarikh_tamat: string;
   sebab: string | null;
   status: 'pemakluman';
-  users?: Pick<User, 'nama' | 'kategori' | 'jawatan'>;
+  users?: Pick<User, 'nama' | 'kategori' | 'jawatan' | 'role'>;
 }
 
 export interface EmergencyRequest {
