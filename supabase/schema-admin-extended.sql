@@ -101,23 +101,31 @@ DROP POLICY IF EXISTS "anon_all_backup" ON backup_logs;
 -- work_schedules: admin read/write, user read own
 CREATE POLICY "work_schedules_admin_all" ON work_schedules FOR ALL USING (
   EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+) WITH CHECK (
+  EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
 );
-CREATE POLICY "work_schedules_read_own" ON work_schedules FOR SELECT USING (user_id = auth.uid());
+CREATE POLICY "work_schedules_read_own" ON work_schedules FOR SELECT USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
 
 -- leave_records: admin read/write, user read/write own
 CREATE POLICY "leave_records_admin_all" ON leave_records FOR ALL USING (
   EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+) WITH CHECK (
+  EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
 );
-CREATE POLICY "leave_records_own_all" ON leave_records FOR ALL USING (user_id = auth.uid());
+CREATE POLICY "leave_records_own_all" ON leave_records FOR ALL USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
 
 -- announcements: admin read/write, authenticated read
 CREATE POLICY "announcements_admin_all" ON announcements FOR ALL USING (
+  EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+) WITH CHECK (
   EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
 );
 CREATE POLICY "announcements_read" ON announcements FOR SELECT USING (true);
 
 -- backup_logs: admin only
 CREATE POLICY "backup_logs_admin_all" ON backup_logs FOR ALL USING (
+  EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+) WITH CHECK (
   EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
 );
 
