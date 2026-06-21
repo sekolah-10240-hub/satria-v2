@@ -126,13 +126,43 @@ export default function TeacherLocationsPage() {
     }
   };
 
-  const createCustomIcon = (status: string) => {
+  const getInitials = (nama: string) => {
+    const words = nama.split(' ');
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    return nama.substring(0, 2).toUpperCase();
+  };
+
+  const createCustomIcon = (status: string, nama: string, isSelected: boolean) => {
     const color = getMarkerColor(status);
+    const initials = getInitials(nama);
+    const selectedColor = '#fbbf24'; // yellow untuk selected
+    const bgColor = isSelected ? selectedColor : color;
+    
     return L.divIcon({
       className: 'custom-marker',
-      html: `<div style="background-color: ${color}; width: 30px; height: 30px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
-      iconSize: [30, 30],
-      iconAnchor: [15, 15],
+      html: `
+        <div style="
+          background-color: ${bgColor};
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          border: 3px solid white;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: bold;
+          color: white;
+          font-size: 12px;
+          ${isSelected ? 'border-color: #f59e0b; border-width: 4px;' : ''}
+        ">
+          ${initials}
+        </div>
+      `,
+      iconSize: [40, 40],
+      iconAnchor: [20, 20],
     });
   };
 
@@ -210,40 +240,71 @@ export default function TeacherLocationsPage() {
           <div className="bg-white rounded-lg shadow p-4">
             <h2 className="text-lg font-semibold mb-4">Peta</h2>
             {filteredLocations.length > 0 ? (
-              <MapContainer
-                center={[filteredLocations[0].latitude, filteredLocations[0].longitude]}
-                zoom={13}
-                style={{ height: '400px', width: '100%' }}
-              >
-                <TileLayer
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                />
-                <MapBounds locations={filteredLocations} />
-                {filteredLocations.map((loc) => (
-                  <Marker
-                    key={loc.id}
-                    position={[loc.latitude, loc.longitude]}
-                    icon={createCustomIcon(isOffline(loc) ? 'offline' : loc.status)}
-                    eventHandlers={{
-                      click: () => setSelectedTeacher(loc),
-                    }}
-                  >
-                    <Popup>
-                      <div className="p-2">
-                        <p className="font-semibold">{loc.users.nama}</p>
-                        <p className="text-sm text-gray-600">{loc.users.jawatan}</p>
-                        <p className="text-sm">
-                          Status: {isOffline(loc) ? 'Offline' : getStatusLabel(loc.status)}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          Update: {new Date(loc.last_updated_at).toLocaleString('ms-MY')}
-                        </p>
+              <div>
+                <MapContainer
+                  center={[filteredLocations[0].latitude, filteredLocations[0].longitude]}
+                  zoom={13}
+                  style={{ height: '400px', width: '100%' }}
+                >
+                  <TileLayer
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                  />
+                  <MapBounds locations={filteredLocations} />
+                  {filteredLocations.map((loc) => (
+                    <Marker
+                      key={loc.id}
+                      position={[loc.latitude, loc.longitude]}
+                      icon={createCustomIcon(
+                        isOffline(loc) ? 'offline' : loc.status,
+                        loc.users.nama,
+                        selectedTeacher?.id === loc.id
+                      )}
+                      eventHandlers={{
+                        click: () => setSelectedTeacher(loc),
+                      }}
+                    >
+                      <Popup>
+                        <div className="p-2">
+                          <p className="font-semibold">{loc.users.nama}</p>
+                          <p className="text-sm text-gray-600">{loc.users.jawatan}</p>
+                          <p className="text-sm">
+                            Status: {isOffline(loc) ? 'Offline' : getStatusLabel(loc.status)}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            Update: {new Date(loc.last_updated_at).toLocaleString('ms-MY')}
+                          </p>
+                        </div>
+                      </Popup>
+                    </Marker>
+                  ))}
+                </MapContainer>
+                
+                {/* Legend */}
+                <div className="mt-4 p-4 bg-gray-50 rounded-lg">
+                  <h3 className="text-sm font-semibold mb-2">Legend Guru</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {filteredLocations.map((loc, index) => (
+                      <div
+                        key={loc.id}
+                        onClick={() => setSelectedTeacher(loc)}
+                        className={`flex items-center gap-2 p-2 rounded cursor-pointer hover:bg-gray-200 ${
+                          selectedTeacher?.id === loc.id ? 'bg-blue-100' : ''
+                        }`}
+                      >
+                        <div
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white ${
+                            selectedTeacher?.id === loc.id ? 'bg-yellow-500' : getStatusColor(isOffline(loc) ? 'offline' : loc.status)
+                          }`}
+                        >
+                          {index + 1}
+                        </div>
+                        <span className="text-xs">{loc.users.nama}</span>
                       </div>
-                    </Popup>
-                  </Marker>
-                ))}
-              </MapContainer>
+                    ))}
+                  </div>
+                </div>
+              </div>
             ) : (
               <div className="bg-gray-200 rounded h-96 flex items-center justify-center">
                 <p className="text-gray-600">Tiada data lokasi untuk dipaparkan</p>
