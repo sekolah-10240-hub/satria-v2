@@ -6,7 +6,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const today = getToday();
 
   const { count: totalUsers } = await supabase
-    .from('users').select('*', { count: 'exact', head: true }).eq('status', 'aktif');
+    .from('users').select('*', { count: 'exact', head: true }).eq('status', 'aktif').neq('role', 'admin');
 
   const { count: totalGuru } = await supabase
     .from('users').select('*', { count: 'exact', head: true })
