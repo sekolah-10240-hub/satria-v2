@@ -107,7 +107,7 @@ const SatriaPunch = {
     const now = new Date();
     const lateThreshold = settings?.late_threshold_minutes || 15;
     const schoolStart = new Date();
-    schoolStart.setHours(7, 30, 0, 0);
+    schoolStart.setHours(7, 0, 0, 0);
     const lateTime = new Date(schoolStart.getTime() + lateThreshold * 60000);
 
     if (punchType === 'masuk_sekolah' && now > lateTime) {
