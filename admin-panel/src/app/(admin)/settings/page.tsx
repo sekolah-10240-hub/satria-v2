@@ -19,7 +19,6 @@ export default function SettingsPage() {
     radius_dewan: 50,     radius_pejabat: 30, gps_min_accuracy: 50,
     guru_masa_masuk: '07:30', guru_masa_keluar: '13:45',
     guru_hari_bekerja: ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'] as string[],
-    guru_start_time: '07:00', akp_start_time: '08:00',
   });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -46,8 +45,6 @@ export default function SettingsPage() {
           guru_masa_masuk: data.guru_masa_masuk?.slice(0, 5) ?? '07:30',
           guru_masa_keluar: data.guru_masa_keluar?.slice(0, 5) ?? '13:45',
           guru_hari_bekerja: data.guru_hari_bekerja ?? ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
-          guru_start_time: data.guru_start_time?.slice(0, 5) ?? '07:00',
-          akp_start_time: data.akp_start_time?.slice(0, 5) ?? '08:00',
         });
       }
     });
@@ -125,14 +122,6 @@ export default function SettingsPage() {
             <CardContent className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div><label className="text-sm font-medium">Masa Masuk</label><Input type="time" value={form.guru_masa_masuk} onChange={e => setForm({ ...form, guru_masa_masuk: e.target.value })} /></div>
               <div><label className="text-sm font-medium">Masa Keluar</label><Input type="time" value={form.guru_masa_keluar} onChange={e => setForm({ ...form, guru_masa_keluar: e.target.value })} /></div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle>Masa Mula Kerja (untuk Lewat)</CardTitle></CardHeader>
-            <CardContent className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div><label className="text-sm font-medium">Guru - Masa Mula</label><Input type="time" value={form.guru_start_time} onChange={e => setForm({ ...form, guru_start_time: e.target.value })} /></div>
-              <div><label className="text-sm font-medium">AKP - Masa Mula</label><Input type="time" value={form.akp_start_time} onChange={e => setForm({ ...form, akp_start_time: e.target.value })} /></div>
             </CardContent>
           </Card>
 

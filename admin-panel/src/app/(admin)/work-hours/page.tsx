@@ -21,11 +21,13 @@ export default function WorkHoursPage() {
     guru_masa_masuk: '07:30',
     guru_masa_keluar: '13:45',
     guru_hari_bekerja: ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'] as string[],
+    guru_start_time: '07:00',
   });
   const [defaultAkp, setDefaultAkp] = useState({
     akp_masa_masuk: '08:00',
     akp_masa_keluar: '17:00',
     akp_hari_bekerja: ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'] as string[],
+    akp_start_time: '08:00',
   });
   const [saving, setSaving] = useState(false);
 
@@ -38,11 +40,13 @@ export default function WorkHoursPage() {
         guru_masa_masuk: s.guru_masa_masuk?.slice(0, 5) || '07:30',
         guru_masa_keluar: s.guru_masa_keluar?.slice(0, 5) || '13:45',
         guru_hari_bekerja: s.guru_hari_bekerja || ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
+        guru_start_time: s.guru_start_time?.slice(0, 5) || '07:00',
       });
       setDefaultAkp({
         akp_masa_masuk: s.akp_masa_masuk?.slice(0, 5) || '08:00',
         akp_masa_keluar: s.akp_masa_keluar?.slice(0, 5) || '17:00',
-        akp_hari_bekerja: s.akp_hari_bekerja || ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
+        akp_hari_bekerja: (s as any).akp_hari_bekerja || ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
+        akp_start_time: s.akp_start_time?.slice(0, 5) || '08:00',
       });
     }
   };
@@ -76,9 +80,11 @@ export default function WorkHoursPage() {
       guru_masa_masuk: defaultGuru.guru_masa_masuk,
       guru_masa_keluar: defaultGuru.guru_masa_keluar,
       guru_hari_bekerja: defaultGuru.guru_hari_bekerja,
+      guru_start_time: defaultGuru.guru_start_time,
       akp_masa_masuk: defaultAkp.akp_masa_masuk,
       akp_masa_keluar: defaultAkp.akp_masa_keluar,
       akp_hari_bekerja: defaultAkp.akp_hari_bekerja,
+      akp_start_time: defaultAkp.akp_start_time,
     });
     setSaving(false);
     load();
@@ -88,6 +94,7 @@ export default function WorkHoursPage() {
   const masaMasukKey = tab === 'guru' ? 'guru_masa_masuk' : 'akp_masa_masuk';
   const masaKeluarKey = tab === 'guru' ? 'guru_masa_keluar' : 'akp_masa_keluar';
   const hariBekerjaKey = tab === 'guru' ? 'guru_hari_bekerja' : 'akp_hari_bekerja';
+  const startTimeKey = tab === 'guru' ? 'guru_start_time' : 'akp_start_time';
 
   const handleMasaMasukChange = (value: string) => {
     if (tab === 'guru') {
@@ -102,6 +109,14 @@ export default function WorkHoursPage() {
       setDefaultGuru({ ...defaultGuru, guru_masa_keluar: value });
     } else {
       setDefaultAkp({ ...defaultAkp, akp_masa_keluar: value });
+    }
+  };
+
+  const handleStartTimeChange = (value: string) => {
+    if (tab === 'guru') {
+      setDefaultGuru({ ...defaultGuru, guru_start_time: value });
+    } else {
+      setDefaultAkp({ ...defaultAkp, akp_start_time: value });
     }
   };
 
@@ -156,6 +171,17 @@ export default function WorkHoursPage() {
                   <Save className="h-4 w-4" />
                   {saving ? 'Menyimpan...' : 'Simpan'}
                 </Button>
+              </div>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className="text-sm font-medium">Masa Mula untuk Lewat</label>
+                <Input
+                  type="time"
+                  value={currentDefault[startTimeKey as keyof typeof currentDefault] as string}
+                  onChange={(e) => handleStartTimeChange(e.target.value)}
+                />
+                <p className="text-xs text-gray-500 mt-1">Punch selepas masa ini akan dikira lewat</p>
               </div>
             </div>
             <div>
