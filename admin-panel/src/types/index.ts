@@ -146,7 +146,8 @@ export interface Settings {
   guru_hari_bekerja?: string[];
   akp_masa_masuk?: string;
   akp_masa_keluar?: string;
-  akp_hari_bekerja?: string[];
+  guru_start_time?: string;
+  akp_start_time?: string;
 }
 
 export interface DashboardStats {

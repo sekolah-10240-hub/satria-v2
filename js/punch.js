@@ -107,11 +107,15 @@ const SatriaPunch = {
     const now = new Date();
     const schoolStart = new Date();
     
-    // Set masa lewat berdasarkan kategori user (tanpa grace period)
+    // Set masa lewat berdasarkan kategori user dan settings
     if (userDetails?.kategori === 'akp') {
-      schoolStart.setHours(8, 0, 0, 0); // AKP mula 8:00 AM, lewat selepas 8:00 AM
+      const akpStartTime = settings?.akp_start_time || '08:00:00';
+      const [hours, minutes, seconds] = akpStartTime.split(':').map(Number);
+      schoolStart.setHours(hours, minutes, seconds || 0, 0);
     } else {
-      schoolStart.setHours(7, 0, 0, 0); // Guru mula 7:00 AM, lewat selepas 7:00 AM
+      const guruStartTime = settings?.guru_start_time || '07:00:00';
+      const [hours, minutes, seconds] = guruStartTime.split(':').map(Number);
+      schoolStart.setHours(hours, minutes, seconds || 0, 0);
     }
 
     if (punchType === 'masuk_sekolah' && now > schoolStart) {
