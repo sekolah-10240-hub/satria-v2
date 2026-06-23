@@ -105,19 +105,16 @@ const SatriaPunch = {
 
     // 6. Check late
     const now = new Date();
-    const lateThreshold = settings?.late_threshold_minutes || 15;
     const schoolStart = new Date();
     
-    // Set masa lewat berdasarkan kategori user
+    // Set masa lewat berdasarkan kategori user (tanpa grace period)
     if (userDetails?.kategori === 'akp') {
-      schoolStart.setHours(8, 0, 0, 0); // AKP mula 8:00 AM
+      schoolStart.setHours(8, 0, 0, 0); // AKP mula 8:00 AM, lewat selepas 8:00 AM
     } else {
-      schoolStart.setHours(7, 0, 0, 0); // Guru mula 7:00 AM
+      schoolStart.setHours(7, 0, 0, 0); // Guru mula 7:00 AM, lewat selepas 7:00 AM
     }
-    
-    const lateTime = new Date(schoolStart.getTime() + lateThreshold * 60000);
 
-    if (punchType === 'masuk_sekolah' && now > lateTime) {
+    if (punchType === 'masuk_sekolah' && now > schoolStart) {
       status = 'lewat';
     }
 
