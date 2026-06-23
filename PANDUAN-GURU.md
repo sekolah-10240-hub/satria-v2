@@ -29,7 +29,7 @@
 3. Tekan **"Log Masuk"**
 4. Sahkan biometrik:
    - **iPhone**: Gunakan Face ID atau Touch ID
-   - **Android**: Gunakan Fingerprint atau Face Unlock
+   - **Android**: Gunakan Fingerprint atau Face Unlock (Android tidak menggunakan Face ID)
 5. Peranti akan didaftarkan secara automatik (kali pertama sahaja)
 
 ### 2. Punch Masuk Sekolah
