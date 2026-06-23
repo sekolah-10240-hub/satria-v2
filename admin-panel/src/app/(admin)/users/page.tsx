@@ -10,10 +10,13 @@ import { Plus, Search, Download, Upload, Pencil, Archive, RotateCcw, Trash2 } fr
 import { getAllUsers, getArchivedUsers, createUser, updateUser, archiveUser, restoreUser, deleteUser } from '@/lib/api';
 import { formatIC, formatDateTime, getInitials, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { User, UserKategori } from '@/types';
+import * as XLSX from 'xlsx';
+import { useRouter } from 'next/navigation';
 
 type Tab = 'aktif' | 'arkib';
 
 export default function UsersPage() {
+  const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [tab, setTab] = useState<Tab>('aktif');
   const [search, setSearch] = useState('');
@@ -22,6 +25,7 @@ export default function UsersPage() {
   const [editing, setEditing] = useState<User | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<User | null>(null);
   const [sebabArkib, setSebabArkib] = useState('');
+  const [importing, setImporting] = useState(false);
   const [form, setForm] = useState<{
     nama: string; no_kp: string; jawatan: string; kategori: UserKategori;
     bahagian: string; telefon: string; emel: string; role: User['role']; status: User['status'];
@@ -106,6 +110,28 @@ export default function UsersPage() {
     return <Badge variant="muted">{STATUS_LABELS.tidak_aktif}</Badge>;
   };
 
+  const handleExport = () => {
+    const exportData = filtered.map(u => ({
+      Nama: u.nama,
+      'No KP': u.no_kp,
+      Jawatan: u.jawatan || '',
+      Kategori: KATEGORI_LABELS[u.kategori],
+      Bahagian: u.bahagian || '',
+      Telefon: u.telefon || '',
+      Emel: u.emel || '',
+      Status: STATUS_LABELS[u.status],
+      Role: u.role,
+    }));
+    const ws = XLSX.utils.json_to_sheet(exportData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Pengguna');
+    XLSX.writeFile(wb, `senarai-pengguna-${tab}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
+  const handleImport = () => {
+    router.push('/import');
+  };
+
   return (
     <div>
       <Header title="Pengurusan Pengguna" subtitle="Guru, AKP dan Pentadbir" />
@@ -142,8 +168,8 @@ export default function UsersPage() {
           </div>
           {tab === 'aktif' && (
             <div className="flex gap-2">
-              <Button variant="outline" size="sm"><Upload className="h-4 w-4" /> Import</Button>
-              <Button variant="outline" size="sm"><Download className="h-4 w-4" /> Eksport</Button>
+              <Button variant="outline" size="sm" onClick={handleImport} disabled={importing}><Upload className="h-4 w-4" /> Import</Button>
+              <Button variant="outline" size="sm" onClick={handleExport}><Download className="h-4 w-4" /> Eksport</Button>
               <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah</Button>
             </div>
           )}
