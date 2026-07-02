@@ -20,6 +20,10 @@ class SatriaDB {
       console.error('Supabase JS library not loaded');
       return null;
     }
+    if (!SATRIA_CONFIG?.supabase?.url || !SATRIA_CONFIG?.supabase?.anonKey) {
+      console.error('Supabase config missing or invalid');
+      return null;
+    }
     this.client = supabase.createClient(
       SATRIA_CONFIG.supabase.url,
       SATRIA_CONFIG.supabase.anonKey
@@ -29,7 +33,11 @@ class SatriaDB {
   }
 
   get db() {
-    return this.init();
+    if (!this.init()) {
+      console.error('Supabase client not initialized');
+      throw new Error('Supabase client not initialized');
+    }
+    return this.client;
   }
 
   // Users
