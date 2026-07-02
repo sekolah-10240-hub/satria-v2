@@ -87,7 +87,13 @@ const SatriaTeacherDashboard = {
 
   async init() {
     if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
-    satriaDB.init();
+    
+    const db = satriaDB.init();
+    if (!db) {
+      console.error('Supabase client initialization failed');
+      SatriaUtils.showToast('Gagal memuatkan database. Sila refresh halaman.', 'error');
+      return;
+    }
 
     const user = SatriaAuth.getUser();
     this.mountIcons();

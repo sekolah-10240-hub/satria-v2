@@ -54,7 +54,14 @@
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
-      satriaDB.init();
+      
+      const db = satriaDB.init();
+      if (!db) {
+        console.error('Supabase client initialization failed');
+        document.getElementById('history-list').innerHTML = '<div class="empty-state"><p>Gagal memuatkan database. Sila refresh halaman.</p></div>';
+        return;
+      }
+      
       SatriaBranding.apply();
 
       const user = SatriaAuth.getUser();
