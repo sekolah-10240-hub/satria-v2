@@ -17,28 +17,21 @@ class SatriaDB {
   init() {
     if (this.initialized) return this.client;
     
-    console.log('Checking Supabase library...');
     if (typeof supabase === 'undefined') {
       console.error('Supabase JS library not loaded');
       return null;
     }
     
-    console.log('Checking SATRIA_CONFIG...');
-    console.log('SATRIA_CONFIG:', typeof SATRIA_CONFIG, SATRIA_CONFIG);
-    
     if (!SATRIA_CONFIG?.supabase?.url || !SATRIA_CONFIG?.supabase?.anonKey) {
       console.error('Supabase config missing or invalid');
-      console.error('SATRIA_CONFIG.supabase:', SATRIA_CONFIG?.supabase);
       return null;
     }
     
-    console.log('Creating Supabase client...');
     this.client = supabase.createClient(
       SATRIA_CONFIG.supabase.url,
       SATRIA_CONFIG.supabase.anonKey
     );
     this.initialized = true;
-    console.log('Supabase client initialized successfully');
     return this.client;
   }
 
