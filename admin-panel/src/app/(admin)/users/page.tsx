@@ -62,6 +62,7 @@ export default function UsersPage() {
   };
 
   const handleEdit = (u: User) => {
+    console.log('handleEdit called for user:', u.nama);
     setEditing(u);
     setForm({
       nama: u.nama, no_kp: u.no_kp, jawatan: u.jawatan || '', kategori: u.kategori,
@@ -69,6 +70,7 @@ export default function UsersPage() {
       role: u.role, status: u.status, biometric_exemption: u.biometric_exemption || false,
     });
     setShowForm(true);
+    console.log('Form should now be visible');
   };
 
   const handleArchive = async () => {
