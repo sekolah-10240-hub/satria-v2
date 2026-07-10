@@ -42,6 +42,12 @@ export default function UsersPage() {
 
   useEffect(() => { load(); }, [tab]);
 
+  useEffect(() => {
+    console.log('showForm changed:', showForm);
+    console.log('tab changed:', tab);
+    console.log('Form should render:', showForm && tab === 'aktif');
+  }, [showForm, tab]);
+
   const filtered = users.filter(u => {
     const matchSearch = !search || u.nama.toLowerCase().includes(search.toLowerCase()) || u.no_kp.includes(search);
     const matchFilter = !filter || u.kategori === filter;
@@ -180,31 +186,34 @@ export default function UsersPage() {
         </div>
 
         {showForm && tab === 'aktif' && (
-          <Card>
-            <CardContent className="pt-6">
-              <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div><label className="text-sm font-medium">Nama Penuh</label><Input value={form.nama} onChange={e => setForm({ ...form, nama: e.target.value })} required /></div>
-                <div><label className="text-sm font-medium">No KP</label><Input value={form.no_kp} onChange={e => setForm({ ...form, no_kp: e.target.value })} required disabled={!!editing} /></div>
-                <div><label className="text-sm font-medium">Jawatan</label><Input value={form.jawatan} onChange={e => setForm({ ...form, jawatan: e.target.value })} /></div>
-                <div><label className="text-sm font-medium">Kategori</label>
-                  <select value={form.kategori} onChange={e => setForm({ ...form, kategori: e.target.value as UserKategori })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
-                    <option value="guru">Guru</option><option value="akp">AKP</option><option value="pentadbir">Pentadbir</option>
-                  </select>
-                </div>
-                <div><label className="text-sm font-medium">Bahagian/Unit</label><Input value={form.bahagian} onChange={e => setForm({ ...form, bahagian: e.target.value })} /></div>
-                <div><label className="text-sm font-medium">Telefon</label><Input value={form.telefon} onChange={e => setForm({ ...form, telefon: e.target.value })} /></div>
-                <div><label className="text-sm font-medium">Emel</label><Input type="email" value={form.emel} onChange={e => setForm({ ...form, emel: e.target.value })} /></div>
-                <div className="flex items-center gap-2">
-                  <input type="checkbox" id="biometric_exemption" checked={form.biometric_exemption} onChange={e => setForm({ ...form, biometric_exemption: e.target.checked })} />
-                  <label htmlFor="biometric_exemption" className="text-sm font-medium">Exempt Biometrik</label>
-                </div>
-                <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
-                  <Button type="submit">{editing ? 'Kemaskini' : 'Simpan'}</Button>
-                  <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Batal</Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
+          <>
+            {console.log('Rendering form - showForm:', showForm, 'tab:', tab)}
+            <Card>
+              <CardContent className="pt-6">
+                <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div><label className="text-sm font-medium">Nama Penuh</label><Input value={form.nama} onChange={e => setForm({ ...form, nama: e.target.value })} required /></div>
+                  <div><label className="text-sm font-medium">No KP</label><Input value={form.no_kp} onChange={e => setForm({ ...form, no_kp: e.target.value })} required disabled={!!editing} /></div>
+                  <div><label className="text-sm font-medium">Jawatan</label><Input value={form.jawatan} onChange={e => setForm({ ...form, jawatan: e.target.value })} /></div>
+                  <div><label className="text-sm font-medium">Kategori</label>
+                    <select value={form.kategori} onChange={e => setForm({ ...form, kategori: e.target.value as UserKategori })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                      <option value="guru">Guru</option><option value="akp">AKP</option><option value="pentadbir">Pentadbir</option>
+                    </select>
+                  </div>
+                  <div><label className="text-sm font-medium">Bahagian/Unit</label><Input value={form.bahagian} onChange={e => setForm({ ...form, bahagian: e.target.value })} /></div>
+                  <div><label className="text-sm font-medium">Telefon</label><Input value={form.telefon} onChange={e => setForm({ ...form, telefon: e.target.value })} /></div>
+                  <div><label className="text-sm font-medium">Emel</label><Input type="email" value={form.emel} onChange={e => setForm({ ...form, emel: e.target.value })} /></div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" id="biometric_exemption" checked={form.biometric_exemption} onChange={e => setForm({ ...form, biometric_exemption: e.target.checked })} />
+                    <label htmlFor="biometric_exemption" className="text-sm font-medium">Exempt Biometrik</label>
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
+                    <Button type="submit">{editing ? 'Kemaskini' : 'Simpan'}</Button>
+                    <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Batal</Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </>
         )}
 
         {archiveTarget && (
