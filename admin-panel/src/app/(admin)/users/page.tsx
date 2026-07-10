@@ -42,12 +42,6 @@ export default function UsersPage() {
 
   useEffect(() => { load(); }, [tab]);
 
-  useEffect(() => {
-    console.log('showForm changed:', showForm);
-    console.log('tab changed:', tab);
-    console.log('Form should render:', showForm && tab === 'aktif');
-  }, [showForm, tab]);
-
   const filtered = users.filter(u => {
     const matchSearch = !search || u.nama.toLowerCase().includes(search.toLowerCase()) || u.no_kp.includes(search);
     const matchFilter = !filter || u.kategori === filter;
@@ -68,9 +62,6 @@ export default function UsersPage() {
   };
 
   const handleEdit = (u: User) => {
-    console.log('handleEdit called for user:', u.nama);
-    console.log('Current tab:', tab);
-    console.log('Current showForm:', showForm);
     setEditing(u);
     setForm({
       nama: u.nama, no_kp: u.no_kp, jawatan: u.jawatan || '', kategori: u.kategori,
@@ -78,7 +69,6 @@ export default function UsersPage() {
       role: u.role, status: u.status, biometric_exemption: u.biometric_exemption || false,
     });
     setShowForm(true);
-    console.log('After setShowForm(true)');
   };
 
   const handleArchive = async () => {
@@ -186,11 +176,9 @@ export default function UsersPage() {
         </div>
 
         {showForm && tab === 'aktif' && (
-          <>
-            {console.log('Rendering form - showForm:', showForm, 'tab:', tab)}
-            <Card>
-              <CardContent className="pt-6">
-                <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Card>
+            <CardContent className="pt-6">
+              <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div><label className="text-sm font-medium">Nama Penuh</label><Input value={form.nama} onChange={e => setForm({ ...form, nama: e.target.value })} required /></div>
                   <div><label className="text-sm font-medium">No KP</label><Input value={form.no_kp} onChange={e => setForm({ ...form, no_kp: e.target.value })} required disabled={!!editing} /></div>
                   <div><label className="text-sm font-medium">Jawatan</label><Input value={form.jawatan} onChange={e => setForm({ ...form, jawatan: e.target.value })} /></div>
@@ -213,7 +201,6 @@ export default function UsersPage() {
                 </form>
               </CardContent>
             </Card>
-          </>
         )}
 
         {archiveTarget && (
