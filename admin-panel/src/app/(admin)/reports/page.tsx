@@ -125,39 +125,59 @@ export default function ReportsPage() {
     const { headers, rows } = matrixToPdfData(matrixData);
 
     // Add header
-    doc.setFontSize(16);
-    doc.text('SISTEM AUTOMASI & TEKNOLOGI REKOD INTEGRASI KEHADIRAN (SATRIA)', 14, 15);
+    doc.setFontSize(11);
+    doc.text('SISTEM AUTOMASI & TEKNOLOGI REKOD INTEGRASI KEHADIRAN (SATRIA)', 14, 12);
     doc.setFontSize(14);
-    doc.text('Laporan Kehadiran Bulanan (Matrix)', 14, 22);
-    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Laporan Kehadiran Bulanan (Matrix)', 14, 20);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
     doc.text(`Bulan: ${matrixData.month}/${matrixData.year}`, 14, 28);
-    doc.text(`Tarikh Cetakan: ${new Date().toLocaleDateString('ms-MY')}`, 14, 33);
+    doc.text(`Tarikh Cetakan: ${new Date().toLocaleDateString('ms-MY')}`, 14, 34);
+
+    // Add summary before table
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('RINGKASAN KEHADIRAN:', 14, 42);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text(`Jumlah Guru: ${matrixData.summary.total_guru}   Jumlah AKP: ${matrixData.summary.total_akp}`, 14, 48);
+    doc.text(`Jumlah Hadir: ${matrixData.summary.total_hadir}   Jumlah Lewat: ${matrixData.summary.total_lewat}`, 14, 54);
+    doc.text(`Tidak Hadir: ${matrixData.summary.total_tidak_hadir}   Cuti: ${matrixData.summary.total_cuti}   Bertugas Luar: ${matrixData.summary.total_tugas_luar}`, 14, 60);
 
     // Add table
     autoTable(doc, {
       head: headers,
       body: rows,
-      startY: 40,
+      startY: 65,
       styles: {
         fontSize: 6,
         cellPadding: 1,
+        valign: 'middle',
       },
       headStyles: {
         fillColor: [66, 66, 66],
         textColor: 255,
         fontStyle: 'bold',
+        halign: 'center',
       },
       columnStyles: {
-        0: { cellWidth: 8 }, // Bil
+        0: { cellWidth: 8, halign: 'center' }, // Bil
         1: { cellWidth: 30 }, // Nama
         2: { cellWidth: 25 }, // Jawatan
       },
+      alternateRowStyles: {
+        fillColor: [245, 245, 245],
+      },
       didDrawPage: (data) => {
         // Add header on each page
-        doc.setFontSize(10);
-        doc.text('Laporan Kehadiran Bulanan (Matrix)', 14, 15);
-        doc.text(`Bulan: ${matrixData.month}/${matrixData.year}`, 14, 20);
-        doc.text(`Halaman ${data.pageNumber}`, data.settings.margin.right, 20, { align: 'right' });
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Laporan Kehadiran Bulanan (Matrix)', 14, 12);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.text(`Bulan: ${matrixData.month}/${matrixData.year}`, 14, 18);
+        doc.text(`Halaman ${data.pageNumber}`, data.settings.margin.right, 18, { align: 'right' });
       },
     });
 
