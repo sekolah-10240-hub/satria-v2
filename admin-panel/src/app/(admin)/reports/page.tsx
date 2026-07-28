@@ -6,18 +6,25 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { FileText, Download, Search, FileDown } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { FileText, Download, Search, FileDown, Grid3x3 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { getAttendanceReport, getLeaveRecords, getAllUsers } from '@/lib/api';
 import { exportTableToPdf } from '@/lib/export-pdf';
 import { buildPdfReportRows, pdfRowsToTable } from '@/lib/attendance-report';
+import { buildMatrixData, matrixToPdfData, matrixToExcelData, type MatrixData } from '@/lib/matrix-report';
+import { MonthlyMatrixTable } from '@/components/reports/monthly-matrix-table';
 import { formatDate, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { Attendance } from '@/types';
 
 export default function ReportsPage() {
   const [records, setRecords] = useState<Attendance[]>([]);
+  const [matrixData, setMatrixData] = useState<MatrixData | null>(null);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
+  const [activeTab, setActiveTab] = useState('senarai');
   const [filters, setFilters] = useState({
     tarikh: '',
     bulan: (() => {
@@ -40,6 +47,23 @@ export default function ReportsPage() {
         status: filters.status || undefined,
       });
       setRecords(data);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadMatrixReport = async () => {
+    setLoading(true);
+    try {
+      const [attendance, leaves, users] = await Promise.all([
+        getAttendanceReport({ bulan: filters.bulan, kategori: filters.kategori || undefined }),
+        getLeaveRecords(),
+        getAllUsers(filters.kategori || undefined),
+      ]);
+
+      const [year, month] = filters.bulan.split('-').map(Number);
+      const matrix = buildMatrixData(users, attendance, leaves, year, month);
+      setMatrixData(matrix);
     } finally {
       setLoading(false);
     }
@@ -94,6 +118,62 @@ export default function ReportsPage() {
     XLSX.writeFile(wb, `laporan-kehadiran-${filters.bulan || filters.tarikh || 'semua'}.xlsx`);
   };
 
+  const exportMatrixPDF = async () => {
+    if (!matrixData) return alert('Tiada data matrix untuk dieksport');
+
+    const doc = new jsPDF('l', 'mm', 'a4');
+    const { headers, rows } = matrixToPdfData(matrixData);
+
+    // Add header
+    doc.setFontSize(16);
+    doc.text('SISTEM AUTOMASI & TEKNOLOGI REKOD INTEGRASI KEHADIRAN (SATRIA)', 14, 15);
+    doc.setFontSize(14);
+    doc.text('Laporan Kehadiran Bulanan (Matrix)', 14, 22);
+    doc.setFontSize(10);
+    doc.text(`Bulan: ${matrixData.month}/${matrixData.year}`, 14, 28);
+    doc.text(`Tarikh Cetakan: ${new Date().toLocaleDateString('ms-MY')}`, 14, 33);
+
+    // Add table
+    autoTable(doc, {
+      head: headers,
+      body: rows,
+      startY: 40,
+      styles: {
+        fontSize: 6,
+        cellPadding: 1,
+      },
+      headStyles: {
+        fillColor: [66, 66, 66],
+        textColor: 255,
+        fontStyle: 'bold',
+      },
+      columnStyles: {
+        0: { cellWidth: 8 }, // Bil
+        1: { cellWidth: 30 }, // Nama
+        2: { cellWidth: 25 }, // Jawatan
+      },
+      didDrawPage: (data) => {
+        // Add header on each page
+        doc.setFontSize(10);
+        doc.text('Laporan Kehadiran Bulanan (Matrix)', 14, 15);
+        doc.text(`Bulan: ${matrixData.month}/${matrixData.year}`, 14, 20);
+        doc.text(`Halaman ${data.pageNumber}`, data.settings.margin.right, 20, { align: 'right' });
+      },
+    });
+
+    doc.save(`laporan-matrix-${matrixData.year}-${matrixData.month}.pdf`);
+  };
+
+  const exportMatrixExcel = async () => {
+    if (!matrixData) return alert('Tiada data matrix untuk dieksport');
+
+    const data = matrixToExcelData(matrixData);
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Matrix');
+    XLSX.writeFile(wb, `laporan-matrix-${matrixData.year}-${matrixData.month}.xlsx`);
+  };
+
   return (
     <div>
       <Header title="Laporan" subtitle="Laporan kehadiran dan eksport data" />
@@ -101,42 +181,77 @@ export default function ReportsPage() {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> Penapis Laporan</CardTitle></CardHeader>
           <CardContent>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <label className="text-sm font-medium">Tarikh (pilihan)</label>
-                <Input type="date" value={filters.tarikh} onChange={e => setFilters({ ...filters, tarikh: e.target.value })} />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Bulan</label>
-                <Input type="month" value={filters.bulan} onChange={e => setFilters({ ...filters, bulan: e.target.value })} disabled={!!filters.tarikh} />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Kategori</label>
-                <select value={filters.kategori} onChange={e => setFilters({ ...filters, kategori: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
-                  <option value="">Semua</option>
-                  <option value="guru">Guru</option>
-                  <option value="akp">AKP</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Status</label>
-                <select value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
-                  <option value="">Semua</option>
-                  <option value="hadir">Hadir</option>
-                  <option value="lewat">Lewat</option>
-                  <option value="luar_radius">Luar Radius</option>
-                </select>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2 mt-4">
-              <Button onClick={loadReport} disabled={loading}>{loading ? 'Memuatkan...' : 'Jana Laporan'}</Button>
-              <Button variant="outline" onClick={exportPDF} disabled={!filtered.length}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
-              <Button variant="outline" onClick={exportExcel} disabled={!filtered.length}><Download className="h-4 w-4" /> Eksport Excel</Button>
-            </div>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="senarai">Senarai Kehadiran</TabsTrigger>
+                <TabsTrigger value="matrix">Matrix Bulanan</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="senarai" className="space-y-4">
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="text-sm font-medium">Tarikh (pilihan)</label>
+                    <Input type="date" value={filters.tarikh} onChange={e => setFilters({ ...filters, tarikh: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Bulan</label>
+                    <Input type="month" value={filters.bulan} onChange={e => setFilters({ ...filters, bulan: e.target.value })} disabled={!!filters.tarikh} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Kategori</label>
+                    <select value={filters.kategori} onChange={e => setFilters({ ...filters, kategori: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                      <option value="">Semua</option>
+                      <option value="guru">Guru</option>
+                      <option value="akp">AKP</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Status</label>
+                    <select value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                      <option value="">Semua</option>
+                      <option value="hadir">Hadir</option>
+                      <option value="lewat">Lewat</option>
+                      <option value="luar_radius">Luar Radius</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <Button onClick={loadReport} disabled={loading}>{loading ? 'Memuatkan...' : 'Jana Laporan'}</Button>
+                  <Button variant="outline" onClick={exportPDF} disabled={!filtered.length}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
+                  <Button variant="outline" onClick={exportExcel} disabled={!filtered.length}><Download className="h-4 w-4" /> Eksport Excel</Button>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="matrix" className="space-y-4">
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-sm font-medium">Bulan</label>
+                    <Input type="month" value={filters.bulan} onChange={e => setFilters({ ...filters, bulan: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Kategori</label>
+                    <select value={filters.kategori} onChange={e => setFilters({ ...filters, kategori: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                      <option value="">Semua</option>
+                      <option value="guru">Guru</option>
+                      <option value="akp">AKP</option>
+                    </select>
+                  </div>
+                  <div className="flex items-end">
+                    <Button onClick={loadMatrixReport} disabled={loading} className="w-full">
+                      {loading ? 'Memuatkan...' : 'Jana Matrix'}
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <Button variant="outline" onClick={exportMatrixPDF} disabled={!matrixData}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
+                  <Button variant="outline" onClick={exportMatrixExcel} disabled={!matrixData}><Download className="h-4 w-4" /> Eksport Excel</Button>
+                </div>
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
 
-        {records.length > 0 && (
+        {activeTab === 'senarai' && records.length > 0 && (
           <>
             <div className="relative max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -176,6 +291,20 @@ export default function ReportsPage() {
               </CardContent>
             </Card>
           </>
+        )}
+
+        {activeTab === 'matrix' && matrixData && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Grid3x3 className="h-5 w-5" />
+                Laporan Kehadiran Bulanan (Matrix)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <MonthlyMatrixTable data={matrixData} />
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>
