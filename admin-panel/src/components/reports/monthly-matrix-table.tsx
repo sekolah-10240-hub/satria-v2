@@ -1,8 +1,6 @@
 'use client';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Button } from '@/components/ui/button';
-import { Printer } from 'lucide-react';
 import { MatrixData, MatrixCell } from '@/lib/matrix-report';
 
 interface MonthlyMatrixTableProps {
@@ -80,21 +78,9 @@ export function MonthlyMatrixTable({ data }: MonthlyMatrixTableProps) {
     );
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   return (
     <TooltipProvider>
-      <div className="space-y-4 no-print">
-        {/* Print Button */}
-        <div className="flex justify-end">
-          <Button onClick={handlePrint} variant="outline" size="sm">
-            <Printer className="h-4 w-4 mr-2" />
-            Cetak Laporan
-          </Button>
-        </div>
-
+      <div className="space-y-4">
         {/* Summary Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
           <div className="bg-blue-50 p-4 rounded-lg">

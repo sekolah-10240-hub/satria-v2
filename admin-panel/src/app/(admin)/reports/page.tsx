@@ -263,7 +263,6 @@ export default function ReportsPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-4">
-                  <Button variant="outline" onClick={exportMatrixPDF} disabled={!matrixData}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
                   <Button variant="outline" onClick={exportMatrixExcel} disabled={!matrixData}><Download className="h-4 w-4" /> Eksport Excel</Button>
                 </div>
               </TabsContent>
