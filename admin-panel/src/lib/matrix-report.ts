@@ -127,8 +127,14 @@ export function buildMatrixData(
     }
   });
 
+  // Filter out Admin SATRIA users
+  const filteredUsers = users.filter(user => 
+    !user.nama.toLowerCase().includes('admin satria') && 
+    !user.nama.toLowerCase().includes('admin')
+  );
+
   // Sort users by name A-Z
-  const sortedUsers = [...users].sort((a, b) => a.nama.localeCompare(b.nama));
+  const sortedUsers = [...filteredUsers].sort((a, b) => a.nama.localeCompare(b.nama));
 
   const rows: MatrixRow[] = sortedUsers.map((user, index) => {
     const days: MatrixCell[] = [];
