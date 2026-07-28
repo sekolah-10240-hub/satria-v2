@@ -20,7 +20,10 @@ const STATUS_COLORS = {
 
 export function MonthlyMatrixTable({ data }: MonthlyMatrixTableProps) {
   const getCellColor = (cell: MatrixCell, type: 'in' | 'out') => {
-    if (cell.leave) return STATUS_COLORS.cuti;
+    if (cell.leave) {
+      if (cell.leave.type.includes('cuti')) return STATUS_COLORS.cuti;
+      return STATUS_COLORS.tugas_luar;
+    }
     
     const punch = type === 'in' ? cell.in : cell.out;
     if (!punch) return STATUS_COLORS.default;
@@ -33,7 +36,10 @@ export function MonthlyMatrixTable({ data }: MonthlyMatrixTableProps) {
   };
 
   const getCellContent = (cell: MatrixCell, type: 'in' | 'out') => {
-    if (cell.leave) return 'CUTI';
+    if (cell.leave) {
+      if (cell.leave.type.includes('cuti')) return 'CUTI';
+      return 'TUGAS';
+    }
     
     const punch = type === 'in' ? cell.in : cell.out;
     return punch?.time || '--';
@@ -41,10 +47,11 @@ export function MonthlyMatrixTable({ data }: MonthlyMatrixTableProps) {
 
   const renderTooltip = (cell: MatrixCell, type: 'in' | 'out', day: number) => {
     if (cell.leave) {
+      const isCuti = cell.leave.type.includes('cuti');
       return (
         <div className="text-sm space-y-1">
           <p className="font-semibold">Hari: {day} ({data.dayNames[day - 1]})</p>
-          <p>Status: Cuti</p>
+          <p>Status: {isCuti ? 'Cuti' : 'Tugas Rasmi'}</p>
           <p>Jenis: {cell.leave.type}</p>
           {cell.leave.reason && <p>Sebab: {cell.leave.reason}</p>}
         </div>

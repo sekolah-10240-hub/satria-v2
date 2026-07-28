@@ -270,7 +270,11 @@ export function matrixToPdfData(matrixData: MatrixData): {
 
     row.days.forEach((day, dayIndex) => {
       if (day.leave) {
-        dataRow.push('CUTI', '');
+        if (day.leave.type.includes('cuti')) {
+          dataRow.push('CUTI', '');
+        } else {
+          dataRow.push('TUGAS', '');
+        }
       } else {
         dataRow.push(day.in?.time || '--', day.out?.time || '--');
       }
@@ -342,7 +346,11 @@ export function matrixToExcelData(matrixData: MatrixData): any[] {
 
     row.days.forEach((day, dayIndex) => {
       if (day.leave) {
-        dataRow[`${dayIndex + 1} IN`] = 'CUTI';
+        if (day.leave.type.includes('cuti')) {
+          dataRow[`${dayIndex + 1} IN`] = 'CUTI';
+        } else {
+          dataRow[`${dayIndex + 1} IN`] = 'TUGAS';
+        }
         dataRow[`${dayIndex + 1} OUT`] = day.leave.type;
       } else {
         dataRow[`${dayIndex + 1} IN`] = day.in?.time || '--';
