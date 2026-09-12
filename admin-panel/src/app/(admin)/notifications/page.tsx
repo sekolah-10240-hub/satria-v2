@@ -1,19 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Header } from '@/components/layout/sidebar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Bell, CheckCheck, Trash2 } from 'lucide-react';
+import { Bell, CheckCheck, Send, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { getAllUsers } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
-import type { Notification } from '@/types';
+import type { Notification, User } from '@/types';
+
+type RecipientMode = 'individu' | 'semua' | 'guru' | 'akp';
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
   const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [form, setForm] = useState({
+    title: '',
+    message: '',
+    type: 'info',
+    mode: 'individu' as RecipientMode,
+    userId: '',
+  });
 
   const load = async () => {
     setLoading(true);
@@ -26,7 +39,44 @@ export default function NotificationsPage() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    getAllUsers().then((data) => setUsers(data.filter((user) => user.status === 'aktif')));
+  }, []);
+
+  const recipients = useMemo(() => {
+    if (form.mode === 'individu') return users.filter((user) => user.id === form.userId);
+    if (form.mode === 'guru' || form.mode === 'akp') return users.filter((user) => user.kategori === form.mode);
+    return users;
+  }, [form.mode, form.userId, users]);
+
+  const sendNotification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recipients.length) {
+      alert(form.mode === 'individu' ? 'Sila pilih pengguna.' : 'Tiada pengguna aktif untuk sasaran ini.');
+      return;
+    }
+
+    setSending(true);
+    const { error } = await supabase.from('notifications').insert(
+      recipients.map((user) => ({
+        user_id: user.id,
+        title: form.title.trim(),
+        message: form.message.trim(),
+        type: form.type,
+      }))
+    );
+    setSending(false);
+
+    if (error) {
+      alert(`Penghantaran gagal: ${error.message}`);
+      return;
+    }
+
+    alert(`Notifikasi berjaya dihantar kepada ${recipients.length} pengguna.`);
+    setForm({ title: '', message: '', type: 'info', mode: 'individu', userId: '' });
+    load();
+  };
 
   const filtered = notifications.filter(n => {
     if (filter === 'unread') return !n.read;
@@ -64,6 +114,58 @@ export default function NotificationsPage() {
     <div>
       <Header title="Notifikasi" subtitle="Pusat notifikasi sistem" />
       <div className="p-4 lg:p-8 space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Send className="h-5 w-5" /> Hantar Notifikasi</CardTitle>
+            <p className="text-sm text-gray-500">Hantar notifikasi kepada seorang pengguna atau kumpulan pengguna aktif.</p>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={sendNotification} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="notification-title" className="text-sm font-medium">Tajuk</label>
+                  <Input id="notification-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Contoh: Peringatan mesyuarat" required maxLength={255} />
+                </div>
+                <div>
+                  <label htmlFor="notification-type" className="text-sm font-medium">Jenis</label>
+                  <select id="notification-type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="mt-1 flex h-10 w-full rounded-lg border px-3 text-sm">
+                    <option value="info">Maklumat</option>
+                    <option value="success">Berjaya</option>
+                    <option value="warning">Peringatan</option>
+                    <option value="error">Penting</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="notification-recipient" className="text-sm font-medium">Penerima</label>
+                  <select id="notification-recipient" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value as RecipientMode, userId: '' })} className="mt-1 flex h-10 w-full rounded-lg border px-3 text-sm">
+                    <option value="individu">Seorang pengguna</option>
+                    <option value="semua">Semua pengguna aktif</option>
+                    <option value="guru">Semua guru</option>
+                    <option value="akp">Semua AKP</option>
+                  </select>
+                </div>
+                {form.mode === 'individu' && (
+                  <div>
+                    <label htmlFor="notification-user" className="text-sm font-medium">Pilih pengguna</label>
+                    <select id="notification-user" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })} className="mt-1 flex h-10 w-full rounded-lg border px-3 text-sm" required>
+                      <option value="">Pilih pengguna...</option>
+                      {users.map((user) => <option key={user.id} value={user.id}>{user.nama} ({user.kategori.toUpperCase()})</option>)}
+                    </select>
+                  </div>
+                )}
+              </div>
+              <div>
+                <label htmlFor="notification-message" className="text-sm font-medium">Mesej</label>
+                <textarea id="notification-message" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Tulis mesej notifikasi..." required rows={4} maxLength={2000} className="mt-1 flex w-full rounded-lg border px-3 py-2 text-sm" />
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="submit" disabled={sending || !users.length}><Send className="h-4 w-4" /> {sending ? 'Menghantar...' : 'Hantar Sekarang'}</Button>
+                <span className="text-sm text-gray-500">{recipients.length} penerima dipilih</span>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <div className="flex gap-2">
             <Button variant={filter === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setFilter('all')}>
