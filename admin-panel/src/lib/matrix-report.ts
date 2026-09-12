@@ -301,46 +301,49 @@ export function matrixToPdfData(matrixData: MatrixData): {
 export function matrixToExcelData(matrixData: MatrixData): any[] {
   const data: any[] = [];
 
-  // Add summary row at the beginning
-  data.push({
-    '': 'RINGKASAN',
-    '': '',
-    '': '',
-    '': `Jumlah Guru: ${matrixData.summary.total_guru}`,
-    '': `Jumlah AKP: ${matrixData.summary.total_akp}`,
-    '': '',
-    '': '',
-  });
-  
-  data.push({
-    '': '',
-    '': '',
-    '': '',
-    '': `Jumlah Hadir: ${matrixData.summary.total_hadir}`,
-    '': `Jumlah Lewat: ${matrixData.summary.total_lewat}`,
-    '': '',
-    '': '',
-  });
+  // Build header row with professional formatting
+  const headerRow: any = {
+    Bil: 'Bil',
+    Nama: 'Nama',
+    Jawatan: 'Jawatan',
+  };
 
-  data.push({});
+  for (let day = 1; day <= matrixData.daysInMonth; day++) {
+    headerRow[`${day} IN`] = `${day} IN`;
+    headerRow[`${day} OUT`] = `${day} OUT`;
+  }
 
-  // Build header
-  const header: any = {
+  headerRow['Jumlah Hadir'] = 'Jumlah Hadir';
+  headerRow['Lewat'] = 'Lewat';
+  headerRow['Tidak Hadir'] = 'Tidak Hadir';
+  headerRow['Cuti'] = 'Cuti';
+  headerRow['Tugas Luar'] = 'Tugas Luar';
+  headerRow['Jumlah Hari Bekerja'] = 'Jumlah Hari Bekerja';
+  headerRow['Peratus Kehadiran'] = 'Peratus Kehadiran';
+
+  data.push(headerRow);
+
+  // Build day names row (second header row)
+  const dayNamesRow: any = {
     Bil: '',
     Nama: '',
     Jawatan: '',
   };
 
   for (let day = 1; day <= matrixData.daysInMonth; day++) {
-    header[`${day} IN`] = matrixData.dayNames[day - 1];
-    header[`${day} OUT`] = '';
+    dayNamesRow[`${day} IN`] = matrixData.dayNames[day - 1];
+    dayNamesRow[`${day} OUT`] = '';
   }
 
-  header['Jumlah Hadir'] = '';
-  header['Lewat'] = '';
-  header['Tidak Hadir'] = '';
+  dayNamesRow['Jumlah Hadir'] = '';
+  dayNamesRow['Lewat'] = '';
+  dayNamesRow['Tidak Hadir'] = '';
+  dayNamesRow['Cuti'] = '';
+  dayNamesRow['Tugas Luar'] = '';
+  dayNamesRow['Jumlah Hari Bekerja'] = '';
+  dayNamesRow['Peratus Kehadiran'] = '';
 
-  data.push(header);
+  data.push(dayNamesRow);
 
   // Build data rows
   matrixData.rows.forEach(row => {
@@ -359,17 +362,54 @@ export function matrixToExcelData(matrixData: MatrixData): any[] {
         }
         dataRow[`${dayIndex + 1} OUT`] = day.leave.type;
       } else {
-        dataRow[`${dayIndex + 1} IN`] = day.in?.time || '--';
-        dataRow[`${dayIndex + 1} OUT`] = day.out?.time || '--';
+        dataRow[`${dayIndex + 1} IN`] = day.in?.time || '-';
+        dataRow[`${dayIndex + 1} OUT`] = day.out?.time || '-';
       }
     });
 
     dataRow['Jumlah Hadir'] = row.statistics.hadir;
     dataRow['Lewat'] = row.statistics.lewat;
     dataRow['Tidak Hadir'] = row.statistics.tidak_hadir;
+    dataRow['Cuti'] = row.statistics.cuti;
+    dataRow['Tugas Luar'] = row.statistics.tugas_luar;
+    
+    // Calculate working days (excluding weekends)
+    const workingDays = row.days.filter((day, index) => {
+      const dayName = matrixData.dayNames[index];
+      return dayName !== 'Sabtu' && dayName !== 'Ahad';
+    }).length;
+    
+    dataRow['Jumlah Hari Bekerja'] = workingDays;
+    
+    // Calculate attendance percentage
+    const totalPresent = row.statistics.hadir + row.statistics.lewat;
+    const percentage = workingDays > 0 ? ((totalPresent / workingDays) * 100).toFixed(1) : '0.0';
+    dataRow['Peratus Kehadiran'] = `${percentage}%`;
 
     data.push(dataRow);
   });
+
+  // Add summary row at the bottom
+  const summaryRow: any = {
+    Bil: '',
+    Nama: 'JUMLAH',
+    Jawatan: '',
+  };
+
+  for (let day = 1; day <= matrixData.daysInMonth; day++) {
+    summaryRow[`${day} IN`] = '';
+    summaryRow[`${day} OUT`] = '';
+  }
+
+  summaryRow['Jumlah Hadir'] = matrixData.summary.total_hadir;
+  summaryRow['Lewat'] = matrixData.summary.total_lewat;
+  summaryRow['Tidak Hadir'] = matrixData.summary.total_tidak_hadir;
+  summaryRow['Cuti'] = matrixData.summary.total_cuti;
+  summaryRow['Tugas Luar'] = matrixData.summary.total_tugas_luar;
+  summaryRow['Jumlah Hari Bekerja'] = '';
+  summaryRow['Peratus Kehadiran'] = '';
+
+  data.push(summaryRow);
 
   return data;
 }

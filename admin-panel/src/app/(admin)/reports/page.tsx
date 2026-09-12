@@ -190,6 +190,168 @@ export default function ReportsPage() {
     const data = matrixToExcelData(matrixData);
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
+
+    // Apply styling to worksheet
+    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+    const colCount = range.e.c + 1;
+    const rowCount = range.e.r + 1;
+
+    // Set column widths
+    ws['!cols'] = [];
+    ws['!cols'][0] = { wch: 6 }; // Bil
+    ws['!cols'][1] = { wch: 35 }; // Nama
+    ws['!cols'][2] = { wch: 25 }; // Jawatan
+
+    for (let i = 3; i < colCount; i++) {
+      ws['!cols'][i] = { wch: 8 }; // Day columns
+    }
+
+    // Style header rows (first two rows)
+    for (let col = 0; col <= range.e.c; col++) {
+      const cellAddress = XLSX.utils.encode_cell({ r: 0, c: col });
+      if (ws[cellAddress]) {
+        ws[cellAddress].s = {
+          fill: { fgColor: { rgb: '1F4E78' } }, // Dark blue
+          font: { bold: true, color: { rgb: 'FFFFFF' } }, // White bold text
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'thin', color: { auto: 1 } },
+            bottom: { style: 'thin', color: { auto: 1 } },
+            left: { style: 'thin', color: { auto: 1 } },
+            right: { style: 'thin', color: { auto: 1 } },
+          },
+        };
+      }
+
+      const cellAddress2 = XLSX.utils.encode_cell({ r: 1, c: col });
+      if (ws[cellAddress2]) {
+        ws[cellAddress2].s = {
+          fill: { fgColor: { rgb: '1F4E78' } },
+          font: { bold: true, color: { rgb: 'FFFFFF' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'thin', color: { auto: 1 } },
+            bottom: { style: 'thin', color: { auto: 1 } },
+            left: { style: 'thin', color: { auto: 1 } },
+            right: { style: 'thin', color: { auto: 1 } },
+          },
+        };
+      }
+    }
+
+    // Style data rows with zebra striping, borders, and conditional formatting
+    for (let row = 2; row < rowCount; row++) {
+      const isEven = row % 2 === 0;
+      for (let col = 0; col <= range.e.c; col++) {
+        const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+        if (ws[cellAddress]) {
+          const cellValue = ws[cellAddress].v;
+          const cellStyle: any = {
+            border: {
+              top: { style: 'thin', color: { auto: 1 } },
+              bottom: { style: 'thin', color: { auto: 1 } },
+              left: { style: 'thin', color: { auto: 1 } },
+              right: { style: 'thin', color: { auto: 1 } },
+            },
+            alignment: {
+              horizontal: col === 1 ? 'left' : 'center', // Left align for name, center for others
+              vertical: 'center',
+            },
+          };
+
+          // Zebra striping
+          if (isEven) {
+            cellStyle.fill = { fgColor: { rgb: 'F2F2F2' } };
+          }
+
+          // Conditional formatting for attendance status
+          if (typeof cellValue === 'string') {
+            // Check for CUTI or TUGAS
+            if (cellValue === 'CUTI') {
+              cellStyle.fill = { fgColor: { rgb: 'E7E6E6' } }; // Light gray for leave
+              cellStyle.font = { color: { rgb: '000000' } };
+            } else if (cellValue === 'TUGAS') {
+              cellStyle.fill = { fgColor: { rgb: 'D9E1F2' } }; // Light blue for official duty
+              cellStyle.font = { color: { rgb: '000000' } };
+            } else if (cellValue === '-') {
+              cellStyle.fill = { fgColor: { rgb: 'E0E0E0' } }; // Gray for no record
+              cellStyle.font = { color: { rgb: '666666' } };
+            } else if (cellValue.match(/^\d{2}:\d{2}$/)) {
+              // Time format - check if it's late (after 7:30 AM for IN)
+              const [hours, minutes] = cellValue.split(':').map(Number);
+              const isMorning = hours < 12;
+              const isLate = isMorning && (hours > 7 || (hours === 7 && minutes > 30));
+              
+              if (isLate) {
+                cellStyle.fill = { fgColor: { rgb: 'FFF2CC' } }; // Light yellow for late
+                cellStyle.font = { color: { rgb: '000000' } };
+              } else {
+                cellStyle.fill = { fgColor: { rgb: 'E2EFDA' } }; // Light green for on time
+                cellStyle.font = { color: { rgb: '000000' } };
+              }
+            }
+          }
+
+          ws[cellAddress].s = cellStyle;
+        }
+      }
+    }
+
+    // Style summary row (last row)
+    const lastRow = rowCount - 1;
+    for (let col = 0; col <= range.e.c; col++) {
+      const cellAddress = XLSX.utils.encode_cell({ r: lastRow, c: col });
+      if (ws[cellAddress]) {
+        ws[cellAddress].s = {
+          fill: { fgColor: { rgb: '1F4E78' } },
+          font: { bold: true, color: { rgb: 'FFFFFF' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'thin', color: { auto: 1 } },
+            bottom: { style: 'thin', color: { auto: 1 } },
+            left: { style: 'thin', color: { auto: 1 } },
+            right: { style: 'thin', color: { auto: 1 } },
+          },
+        };
+      }
+    }
+
+    // Set print area and page setup
+    ws['!pageSetup'] = {
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      paperSize: 9, // A4
+      margins: {
+        left: 0.25,
+        right: 0.25,
+        top: 0.25,
+        bottom: 0.25,
+        header: 0.3,
+        footer: 0.3,
+      },
+    };
+
+    ws['!printArea'] = ws['!ref'];
+
+    // Set freeze panes (freeze first 3 columns and first 2 rows)
+    ws['!freeze'] = { xSplit: 3, ySplit: 2 };
+
+    // Enable auto filter on header row
+    if (ws['!ref']) {
+      const filterRef = ws['!ref'];
+      ws['!autofilter'] = { ref: filterRef };
+    }
+
+    // Set row heights
+    ws['!rows'] = [];
+    ws['!rows'][0] = { hpt: 20 }; // Header row 1
+    ws['!rows'][1] = { hpt: 18 }; // Header row 2 (day names)
+    for (let i = 2; i < rowCount; i++) {
+      ws['!rows'][i] = { hpt: 18 }; // Data rows
+    }
+
     XLSX.utils.book_append_sheet(wb, ws, 'Matrix');
     XLSX.writeFile(wb, `laporan-matrix-${matrixData.year}-${matrixData.month}.xlsx`);
   };
