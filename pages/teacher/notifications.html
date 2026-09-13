@@ -82,6 +82,10 @@
         console.error('loadNotifications error:', err);
         document.getElementById('notif-list').innerHTML = '<div class="empty-state"><p>Gagal memuatkan notifikasi. Sila cuba lagi.</p></div>';
       }
+
+      setInterval(() => {
+        if (!document.hidden) window.location.reload();
+      }, 15000);
     });
   </script>
 </body>

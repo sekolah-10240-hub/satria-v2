@@ -121,6 +121,17 @@ const SatriaTeacherDashboard = {
       headerBadge.style.display = 'flex';
     }
 
+    const refreshNotificationBadge = async () => {
+      if (document.hidden) return;
+      const latest = await satriaDB.getNotifications(user.id);
+      const latestUnread = latest.filter((notification) => !notification.read).length;
+      const badge = document.querySelector('.notification-badge');
+      if (!badge) return;
+      badge.textContent = latestUnread;
+      badge.style.display = latestUnread > 0 ? 'flex' : 'none';
+    };
+    setInterval(refreshNotificationBadge, 15000);
+
     const locations = await satriaDB.getActiveLocations();
     SatriaMap.init('teacher-map');
     SatriaMap.addAllLocations('teacher-map', locations);
