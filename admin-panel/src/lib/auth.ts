@@ -1,6 +1,5 @@
-import { supabase } from './supabase';
-
 const SESSION_KEY = 'satria_admin_user';
+export const ADMIN_API_BASE = (process.env.NEXT_PUBLIC_SATRIA_API_URL || 'https://satria-v2.vercel.app').replace(/\/$/, '');
 
 export interface AdminUser {
   id: string;
@@ -8,6 +7,7 @@ export interface AdminUser {
   no_kp: string;
   jawatan: string | null;
   role: string;
+  sessionToken?: string;
 }
 
 export function getAdminUser(): AdminUser | null {
@@ -34,25 +34,14 @@ export async function loginWithIC(noKp: string): Promise<AdminUser> {
     throw new Error('Nombor kad pengenalan mesti 12 digit.');
   }
 
-  const { data, error } = await supabase
-    .from('users')
-    .select('id, nama, no_kp, jawatan, role, status')
-    .eq('no_kp', clean)
-    .eq('role', 'admin')
-    .eq('status', 'aktif')
-    .single();
-
-  if (error || !data) {
-    throw new Error('Akaun pentadbir tidak dijumpai atau tidak aktif.');
-  }
-
-  const user: AdminUser = {
-    id: data.id,
-    nama: data.nama,
-    no_kp: data.no_kp,
-    jawatan: data.jawatan,
-    role: data.role,
-  };
+  const response = await fetch(`${ADMIN_API_BASE}/api/admin/session`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ no_kp: clean }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.user || !result.token) throw new Error(result.error || 'Log masuk admin gagal.');
+  const user: AdminUser = { ...result.user, sessionToken: result.token };
   setAdminUser(user);
   return user;
 }

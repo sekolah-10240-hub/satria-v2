@@ -2,8 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "buildCommand": "npm run build",
-  "installCommand": "",
+  "installCommand": "npm install",
   "outputDirectory": "public",
+  "crons": [
+    { "path": "/api/reminders", "schedule": "* * * * *" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

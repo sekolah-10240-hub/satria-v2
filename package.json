@@ -3,5 +3,8 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build-static.js"
+  },
+  "dependencies": {
+    "web-push": "^3.6.7"
   }
 }
