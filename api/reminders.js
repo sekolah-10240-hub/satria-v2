@@ -23,13 +23,14 @@ function renderMessage(template, user, time, date) {
 }
 
 function validCron(req) {
-  if (!process.env.CRON_SECRET) return true;
-  return req.headers.authorization === `Bearer ${process.env.CRON_SECRET}`;
+  const secret = process.env.REMINDER_CRON_SECRET;
+  return Boolean(secret) && req.headers.authorization === `Bearer ${secret}`;
 }
 
 module.exports = async (req, res) => {
   try {
     if (req.method !== 'GET') return json(res, 405, { error: 'Method tidak disokong.' });
+    if (!process.env.REMINDER_CRON_SECRET) return json(res, 503, { error: 'REMINDER_CRON_SECRET belum dikonfigurasi.' });
     if (!validCron(req)) return json(res, 401, { error: 'Cron authorization gagal.' });
     if (!process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_SUBJECT) {
       return json(res, 503, { error: 'VAPID push belum dikonfigurasi.' });
@@ -46,7 +47,12 @@ module.exports = async (req, res) => {
     const dayIsWorking = calendar?.[0] ? calendar[0].is_working_day : Boolean(weekly?.[0]?.enabled);
     if (!dayIsWorking) return json(res, 200, { ok: true, sent: 0, skipped: 'non_working_day', date: now.date });
 
-    const activeSettings = settings.filter((item) => String(item.reminder_time).slice(0, 5) === now.time);
+    const currentMinutes = Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3, 5));
+    const activeSettings = settings.filter((item) => {
+      const reminderTime = String(item.reminder_time).slice(0, 5);
+      const reminderMinutes = Number(reminderTime.slice(0, 2)) * 60 + Number(reminderTime.slice(3, 5));
+      return reminderMinutes <= currentMinutes;
+    });
     if (!activeSettings.length) return json(res, 200, { ok: true, sent: 0, skipped: 'no_schedule', date: now.date });
 
     const users = await supabaseRequest('users?select=id,nama,role,kategori,status&status=eq.aktif&role=neq.admin');
@@ -65,6 +71,17 @@ module.exports = async (req, res) => {
       const list = subscriptionsByUser.get(subscription.user_id) || [];
       list.push(subscription);
       subscriptionsByUser.set(subscription.user_id, list);
+    }
+
+    if (req.query?.dry_run === '1') {
+      return json(res, 200, {
+        ok: true,
+        dry_run: true,
+        date: now.date,
+        time: now.time,
+        due_roles: [...roleSettings.keys()],
+        eligible_users: targets.filter((user) => !punched.has(user.id) && (subscriptionsByUser.get(user.id) || []).length).length,
+      });
     }
 
     let sent = 0;
