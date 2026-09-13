@@ -30,7 +30,13 @@ ADMIN_PANEL_ORIGIN=https://satria-v2-ko88.vercel.app
 
 Jana pasangan VAPID secara lokal dengan `npx web-push generate-vapid-keys`. Jangan masukkan private key ke source code atau browser.
 
-Vercel Cron memanggil `/api/reminders` setiap minit. Endpoint hanya menerima cron apabila `CRON_SECRET` dikonfigurasi dan header Authorization sepadan.
+Vercel Cron memanggil `/api/reminders` setiap minit apabila projek menggunakan pelan Vercel Pro/Enterprise. Pelan Hobby Vercel menolak deployment untuk cron yang berjalan lebih daripada sekali sehari, jadi cron perlu diaktifkan selepas upgrade plan dengan konfigurasi berikut dalam `vercel.json`:
+
+```json
+"crons": [{ "path": "/api/reminders", "schedule": "* * * * *" }]
+```
+
+Endpoint hanya menerima cron apabila `CRON_SECRET` dikonfigurasi dan header Authorization sepadan. Tanpa cron aktif, engine masih boleh diuji melalui request scheduler yang diauthorized atau scheduler luaran.
 
 ## 3. Vercel admin panel
 

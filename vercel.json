@@ -4,9 +4,6 @@
   "buildCommand": "npm run build",
   "installCommand": "npm install",
   "outputDirectory": "public",
-  "crons": [
-    { "path": "/api/reminders", "schedule": "* * * * *" }
-  ],
   "headers": [
     {
       "source": "/(.*)",
