@@ -89,6 +89,42 @@ class SatriaDB {
     return data;
   }
 
+  async ensureTeacherByIC(noKp) {
+    const cleanIC = noKp.replace(/[-\s]/g, '');
+    const existing = await this.getUserByICAny(cleanIC);
+    if (existing?.status === 'aktif') return existing;
+
+    if (existing) {
+      const { data, error } = await this.db
+        .from('users')
+        .update({ status: 'aktif', role: 'guru' })
+        .eq('id', existing.id)
+        .select()
+        .single();
+      if (error || !data) {
+        throw new Error(`Gagal memulihkan rekod guru: ${error?.message || 'rekod tidak ditemui'}`);
+      }
+      return data;
+    }
+
+    const { data, error } = await this.db
+      .from('users')
+      .insert({
+        nama: `Guru ${cleanIC}`,
+        no_kp: cleanIC,
+        role: 'guru',
+        status: 'aktif',
+      })
+      .select()
+      .single();
+    if (error || !data) {
+      const racedUser = await this.getUserByICAny(cleanIC);
+      if (racedUser?.status === 'aktif') return racedUser;
+      throw new Error(`Gagal mencipta rekod guru: ${error?.message || 'rekod tidak dikembalikan'}`);
+    }
+    return data;
+  }
+
   async getUserById(id) {
     const { data, error } = await this.db
       .from('users')
@@ -556,17 +592,25 @@ class SatriaDB {
       : 'sess_' + Date.now().toString(36) + Math.random().toString(36).substring(2);
     const token = randomUUID;
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const { error } = await this.db.from('sessions').insert({
-      user_id: userId,
-      device_id: deviceId,
-      token,
-      expires_at: expiresAt
+    const response = await fetch(`${SATRIA_CONFIG.supabase.url}/rest/v1/sessions`, {
+      method: 'POST',
+      headers: {
+        apikey: SATRIA_CONFIG.supabase.anonKey,
+        Authorization: `Bearer ${SATRIA_CONFIG.supabase.anonKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify({ user_id: userId, device_id: deviceId, token, expires_at: expiresAt }),
+      cache: 'no-store',
     });
-
-    if (error) {
-      throw new Error(`Gagal mencipta sesi: ${error.message}`);
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(`Gagal mencipta sesi: ${body?.message || body?.details || `HTTP ${response.status}`}`);
     }
-
+    const created = Array.isArray(body) ? body[0] : body;
+    if (!created || created.user_id !== userId || created.token !== token) {
+      throw new Error('Gagal mencipta sesi: Supabase tidak mengembalikan row session yang sah.');
+    }
     return token;
   }
 

@@ -44,6 +44,13 @@ CREATE POLICY "sessions_insert_custom" ON public.sessions
     AND expires_at <= pg_catalog.now() + INTERVAL '24 hours'
   );
 
+DROP POLICY IF EXISTS "sessions_read_current" ON public.sessions;
+CREATE POLICY "sessions_read_current" ON public.sessions
+  FOR SELECT TO anon, authenticated
+  USING (
+    token = current_setting('request.headers', true)::jsonb ->> 'x-satria-session'
+  );
+
 DROP POLICY IF EXISTS "anon_all_leave" ON public.leave_records;
 DROP POLICY IF EXISTS "leave_records_admin_all" ON public.leave_records;
 DROP POLICY IF EXISTS "leave_records_own_all" ON public.leave_records;
