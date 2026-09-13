@@ -27,9 +27,27 @@ class SatriaDB {
       return null;
     }
     
+    const session = localStorage.getItem('satria_session');
+    let sessionToken = null;
+    try {
+      sessionToken = session ? JSON.parse(session).token : null;
+    } catch {
+      sessionToken = null;
+    }
+
     this.client = supabase.createClient(
       SATRIA_CONFIG.supabase.url,
-      SATRIA_CONFIG.supabase.anonKey
+      SATRIA_CONFIG.supabase.anonKey,
+      {
+        global: {
+          headers: sessionToken ? { 'x-satria-session': sessionToken } : {},
+        },
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      }
     );
     this.initialized = true;
     return this.client;
@@ -387,12 +405,24 @@ class SatriaDB {
 
   // Leave / Cuti & Tugas Rasmi
   async createLeaveRecord(record) {
-    const { data, error } = await this.db
-      .from('leave_records')
-      .insert(record)
-      .select()
-      .single();
-    return { data, error };
+    const session = SatriaAuth.getSession();
+    const response = await fetch(`${SATRIA_CONFIG.supabase.url}/rest/v1/leave_records`, {
+      method: 'POST',
+      headers: {
+        apikey: SATRIA_CONFIG.supabase.anonKey,
+        Authorization: `Bearer ${SATRIA_CONFIG.supabase.anonKey}`,
+        ...(session?.token ? { 'x-satria-session': session.token } : {}),
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify(record),
+      cache: 'no-store',
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      return { data: null, error: body || { message: `HTTP ${response.status}` } };
+    }
+    return { data: Array.isArray(body) ? body[0] : body, error: null };
   }
 
   async getLeaveRecordsByUser(userId, limit) {
@@ -520,12 +550,17 @@ class SatriaDB {
       : 'sess_' + Date.now().toString(36) + Math.random().toString(36).substring(2);
     const token = randomUUID;
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    await this.db.from('sessions').insert({
+    const { error } = await this.db.from('sessions').insert({
       user_id: userId,
       device_id: deviceId,
       token,
       expires_at: expiresAt
     });
+
+    if (error) {
+      throw new Error(`Gagal mencipta sesi: ${error.message}`);
+    }
+
     return token;
   }
 
