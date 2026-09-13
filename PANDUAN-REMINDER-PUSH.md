@@ -45,7 +45,7 @@ Langkah setup:
 Request yang dihantar:
 
 ```text
-GET https://satria-v2.vercel.app/api/reminders
+GET https://satria-v2-one.vercel.app/api/reminders
 Authorization: Bearer <REMINDER_CRON_SECRET>
 ```
 
@@ -63,7 +63,7 @@ Ujian selamat tanpa menghantar push sebenar:
 
 ```bash
 curl --fail -H "Authorization: Bearer $REMINDER_CRON_SECRET" \
-	"https://satria-v2.vercel.app/api/reminders?dry_run=1"
+	"https://satria-v2-one.vercel.app/api/reminders?dry_run=1"
 ```
 
 `dry_run=1` hanya membaca konfigurasi, takwim, status punch, dan subscription. Ia tidak menulis delivery log, tidak mencipta notifikasi, dan tidak menghantar push.
