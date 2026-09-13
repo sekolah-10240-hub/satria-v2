@@ -1,14 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "npm run build",
-  "installCommand": "npm install",
-  "outputDirectory": "public",
-  "functions": {
-    "api/reminders.js": {
-      "maxDuration": 60
-    }
-  },
+  "builds": [
+    { "src": "api/**/*.js", "use": "@vercel/node" },
+    { "src": "package.json", "use": "@vercel/static-build", "config": { "distDir": "public" } }
+  ],
   "headers": [
     {
       "source": "/(.*)",
