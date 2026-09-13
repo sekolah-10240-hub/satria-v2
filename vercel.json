@@ -5,7 +5,7 @@
   "installCommand": "npm install",
   "outputDirectory": "public",
   "functions": {
-    "api/**/*.js": {
+    "api/reminders.js": {
       "maxDuration": 60
     }
   },
