@@ -448,12 +448,15 @@ class SatriaDB {
   // Leave / Cuti & Tugas Rasmi
   async createLeaveRecord(record) {
     const session = SatriaAuth.getSession();
+    if (!session?.token) {
+      return { data: null, error: { message: 'Sesi anda telah tamat. Sila log masuk semula.' } };
+    }
     const response = await fetch(`${SATRIA_CONFIG.supabase.url}/rest/v1/leave_records`, {
       method: 'POST',
       headers: {
         apikey: SATRIA_CONFIG.supabase.anonKey,
         Authorization: `Bearer ${SATRIA_CONFIG.supabase.anonKey}`,
-        ...(session?.token ? { 'x-satria-session': session.token } : {}),
+        'x-satria-session': session.token,
         'Content-Type': 'application/json',
         Prefer: 'return=representation',
       },
@@ -462,7 +465,8 @@ class SatriaDB {
     });
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      return { data: null, error: body || { message: `HTTP ${response.status}` } };
+      const msg = body?.message || body?.hint || body?.details || `HTTP ${response.status}`;
+      return { data: null, error: { message: msg } };
     }
     return { data: Array.isArray(body) ? body[0] : body, error: null };
   }

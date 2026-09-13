@@ -11,7 +11,10 @@ AS $$
   SELECT s.user_id
   FROM public.sessions AS s
   JOIN public.users AS u ON u.id = s.user_id
-  WHERE s.token = current_setting('request.headers', true)::jsonb ->> 'x-satria-session'
+  WHERE (
+    s.token = COALESCE(NULLIF(current_setting('request.headers', true), ''), '{}')::jsonb ->> 'x-satria-session'
+    OR s.token = COALESCE(NULLIF(current_setting('request.headers', true), ''), '{}')::jsonb ->> 'x-satria-admin-session'
+  )
     AND s.expires_at > pg_catalog.now()
     AND u.status = 'aktif'
   LIMIT 1;
@@ -48,7 +51,8 @@ DROP POLICY IF EXISTS "sessions_read_current" ON public.sessions;
 CREATE POLICY "sessions_read_current" ON public.sessions
   FOR SELECT TO anon, authenticated
   USING (
-    token = current_setting('request.headers', true)::jsonb ->> 'x-satria-session'
+    token = COALESCE(NULLIF(current_setting('request.headers', true), ''), '{}')::jsonb ->> 'x-satria-session'
+    OR token = COALESCE(NULLIF(current_setting('request.headers', true), ''), '{}')::jsonb ->> 'x-satria-admin-session'
   );
 
 DROP POLICY IF EXISTS "anon_all_leave" ON public.leave_records;
@@ -61,7 +65,9 @@ DROP POLICY IF EXISTS "leave_records_insert_admin" ON public.leave_records;
 
 CREATE POLICY "leave_records_insert_own" ON public.leave_records
   FOR INSERT TO anon, authenticated
-  WITH CHECK (user_id = public.satria_current_user_id());
+  WITH CHECK (
+    user_id = public.satria_current_user_id()
+  );
 
 CREATE POLICY "leave_records_insert_admin" ON public.leave_records
   FOR INSERT TO anon, authenticated
