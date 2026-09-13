@@ -81,6 +81,7 @@ const SatriaTeacherDashboard = {
 
     this.renderTodayRecords(status.records);
     SatriaPunch.applyPunchButtons(status);
+    SatriaPunch.maybeRemindPunchIn(user.id, status);
     SatriaPunch.maybeRemindPunchOut(user.id, status);
     await SatriaLeave.loadDashboard(user.id, 'leave-today');
   },

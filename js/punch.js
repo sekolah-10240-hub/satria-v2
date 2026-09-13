@@ -263,6 +263,43 @@ const SatriaPunch = {
     }
   },
 
+  /** Peringatan 10 minit sebelum lewat jika belum punch masuk */
+  async maybeRemindPunchIn(userId, state) {
+    if (state.hasMasuk) return;
+
+    const user = SatriaAuth.getUser();
+    if (!user) return;
+
+    const settings = await satriaDB.getSettings().catch(() => null);
+    const startTimeStr = user.kategori === 'akp'
+      ? (settings?.akp_start_time || '08:00:00')
+      : (settings?.guru_start_time || '07:00:00');
+
+    const [hours, minutes] = startTimeStr.split(':').map(Number);
+    const deadlineMinutes = (hours * 60) + (minutes || 0);
+    const now = new Date();
+    const currentMinutes = (now.getHours() * 60) + now.getMinutes();
+    const diff = deadlineMinutes - currentMinutes;
+
+    // Ingatkan apabila tinggal antara 1 hingga 10 minit sebelum dikira lewat
+    if (diff > 0 && diff <= 10) {
+      const today = SatriaUtils.getToday();
+      const key = `satria_remind_masuk_${userId}_${today}`;
+      if (localStorage.getItem(key)) return;
+
+      localStorage.setItem(key, '1');
+
+      const title = 'Peringatan Punch Masuk';
+      const message = `Masa tinggal ${diff} minit sebelum dikira lewat (${String(hours).padStart(2, '0')}:${String(minutes || 0).padStart(2, '0')}). Sila punch masuk kehadiran anda sekarang.`;
+
+      satriaDB.createNotification(userId, title, message, 'punch_in_reminder');
+      if (window.SatriaNotifications) {
+        SatriaNotifications.showBrowserNotification(title, message);
+      }
+      SatriaUtils.showToast(message, 'warning', 6000);
+    }
+  },
+
   /** Peringatan petang jika sudah masuk tetapi belum keluar (jam 5, 6, 7 petang) */
   maybeRemindPunchOut(userId, state) {
     if (!state.hasMasuk || state.hasKeluar) return;
@@ -295,15 +332,20 @@ const SatriaPunch = {
     }
   },
 
-  startPunchOutReminder(userId, getStatus) {
+  startAttendanceReminder(userId, getStatus) {
     const tick = async () => {
       try {
         const state = await getStatus();
+        this.maybeRemindPunchIn(userId, state);
         this.maybeRemindPunchOut(userId, state);
       } catch { /* abaikan */ }
     };
     tick();
-    return setInterval(tick, 60_000);
+    return setInterval(tick, 30_000);
+  },
+
+  startPunchOutReminder(userId, getStatus) {
+    return this.startAttendanceReminder(userId, getStatus);
   },
 };
 
