@@ -62,6 +62,9 @@ DROP POLICY IF EXISTS "leave_records_insert_own" ON public.leave_records;
 DROP POLICY IF EXISTS "leave_records_read_own" ON public.leave_records;
 DROP POLICY IF EXISTS "leave_records_update_own" ON public.leave_records;
 DROP POLICY IF EXISTS "leave_records_insert_admin" ON public.leave_records;
+DROP POLICY IF EXISTS "leave_records_read_own_or_admin" ON public.leave_records;
+DROP POLICY IF EXISTS "leave_records_update_own_or_admin" ON public.leave_records;
+DROP POLICY IF EXISTS "leave_records_delete_admin" ON public.leave_records;
 
 CREATE POLICY "leave_records_insert_own" ON public.leave_records
   FOR INSERT TO anon, authenticated
