@@ -6,7 +6,7 @@
     { "src": "package.json", "use": "@vercel/static-build", "config": { "distDir": "public" } }
   ],
   "routes": [
-    { "src": "/api/reminders(?:/)?", "dest": "/api/reminders.js" },
+    { "src": "/api/(.*)", "dest": "/api/$1.js" },
     { "handle": "filesystem" }
   ],
   "headers": [
