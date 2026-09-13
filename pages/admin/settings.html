@@ -43,7 +43,17 @@
               <input class="form-input" id="max_devices" type="number" min="1" max="5" value="${settings?.max_devices_per_user || 1}">
             </div>
             <div class="form-group">
-              <label class="form-label">Ambang Lewat (minit selepas 7:30 pagi)</label>
+              <label class="form-label">Waktu Mula Guru (Mula Lewat & Peringatan)</label>
+              <input class="form-input" id="guru_start_time" type="time" value="${settings?.guru_start_time ? String(settings.guru_start_time).slice(0, 5) : '07:00'}">
+              <small style="color:var(--color-text-secondary);font-size:0.75rem;">Peringatan automatik akan aktif 10 minit sebelum masa ini (cth: 06:50 jika 07:00).</small>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Waktu Mula AKP (Mula Lewat & Peringatan)</label>
+              <input class="form-input" id="akp_start_time" type="time" value="${settings?.akp_start_time ? String(settings.akp_start_time).slice(0, 5) : '08:00'}">
+              <small style="color:var(--color-text-secondary);font-size:0.75rem;">Peringatan automatik akan aktif 10 minit sebelum masa ini (cth: 07:50 jika 08:00).</small>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ambang Lewat (minit selepas waktu mula)</label>
               <input class="form-input" id="late_threshold" type="number" min="0" value="${settings?.late_threshold_minutes || 15}">
             </div>
             <div class="form-group">
@@ -66,6 +76,8 @@
         const updates = {
           school_name: document.getElementById('school_name').value,
           primary_color: document.getElementById('primary_color').value,
+          guru_start_time: document.getElementById('guru_start_time').value,
+          akp_start_time: document.getElementById('akp_start_time').value,
           max_devices_per_user: parseInt(document.getElementById('max_devices').value),
           late_threshold_minutes: parseInt(document.getElementById('late_threshold').value),
           gps_required: document.getElementById('gps_required').checked,
