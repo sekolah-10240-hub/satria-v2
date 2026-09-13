@@ -153,6 +153,22 @@ const SatriaTeacherDashboard = {
       }
     }
 
+    const gpsDiagRefreshBtn = document.getElementById('gps-diag-refresh');
+    if (gpsDiagRefreshBtn) {
+      gpsDiagRefreshBtn.addEventListener('click', async () => {
+        gpsDiagRefreshBtn.disabled = true;
+        gpsDiagRefreshBtn.textContent = 'Mengesan...';
+        try {
+          onPosition(await SatriaGeofencing.getCurrentPosition());
+        } catch (err) {
+          SatriaUtils.showToast(err.message, 'error');
+        } finally {
+          gpsDiagRefreshBtn.disabled = false;
+          gpsDiagRefreshBtn.textContent = 'Refresh GPS';
+        }
+      });
+    }
+
     // Start location tracking
     SatriaLocationTracker.start(user.id);
 

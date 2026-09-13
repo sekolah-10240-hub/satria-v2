@@ -23,6 +23,11 @@ const SATRIA_CONFIG = {
     defaultRadius: 100,
     maxAccuracy: 50
   },
+  // Sementara: senarai no_kp/id pengguna untuk aktifkan log GPS terperinci semasa siasatan.
+  // Tiada kesan kepada pengguna lain. Kosongkan selepas siasatan selesai.
+  debug: {
+    gpsUserIds: ['810512135799']
+  },
   storage: {
     selfiesBucket: 'selfies',
     avatarsBucket: 'avatars',
@@ -36,4 +41,5 @@ Object.freeze(SATRIA_CONFIG.supabase);
 Object.freeze(SATRIA_CONFIG.app);
 Object.freeze(SATRIA_CONFIG.webauthn);
 Object.freeze(SATRIA_CONFIG.geofencing);
+Object.freeze(SATRIA_CONFIG.debug);
 Object.freeze(SATRIA_CONFIG.storage);

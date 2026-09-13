@@ -138,6 +138,17 @@ const SatriaPunch = {
       selfie_url: selfieUrl,
       device_id: deviceId
     };
+    SatriaUtils.gpsDebugLog('punch_record', user, {
+      punchType,
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracy: position.accuracy,
+      positionTimestamp: position.timestamp,
+      distance,
+      matchedLocation: matchedLocation.nama_lokasi,
+      radius: matchedLocation.radius_meter,
+      status
+    });
 
     const { data, error } = await satriaDB.createAttendance(record);
     SatriaUtils.hideLoading();

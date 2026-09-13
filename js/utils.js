@@ -2,6 +2,28 @@
  * SATRIA Utility Functions
  */
 const SatriaUtils = {
+  /** Sementara (siasatan GPS): aktif via localStorage 'satria_gps_debug'='1' atau senarai di config.debug.gpsUserIds */
+  isGpsDebugEnabled(user) {
+    try {
+      if (window.localStorage && localStorage.getItem('satria_gps_debug') === '1') return true;
+      const ids = (window.SATRIA_CONFIG && SATRIA_CONFIG.debug && SATRIA_CONFIG.debug.gpsUserIds) || [];
+      if (!user || !ids.length) return false;
+      return ids.includes(user.id) || ids.includes(user.no_kp);
+    } catch {
+      return false;
+    }
+  },
+
+  /** Sementara (siasatan GPS): log terperinci untuk pengguna yang diaktifkan sahaja, tiada kesan kepada pengguna lain */
+  gpsDebugLog(context, user, data) {
+    if (!this.isGpsDebugEnabled(user)) return;
+    console.log(`[GPS-DEBUG] ${context}`, {
+      user: (user && (user.no_kp || user.id)) || 'unknown',
+      loggedAt: new Date().toISOString(),
+      ...data
+    });
+  },
+
   formatDate(date) {
     const d = date instanceof Date ? date : new Date(date);
     return d.toLocaleDateString('ms-MY', {
