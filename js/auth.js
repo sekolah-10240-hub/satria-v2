@@ -38,15 +38,16 @@
     }));
   },
 
-  setSession(user, token) {
+  setSession(user, token, deviceId) {
     localStorage.setItem(this.USER_KEY, JSON.stringify(user));
     localStorage.setItem(this.SESSION_KEY, JSON.stringify({
       token,
       userId: user.id,
-      deviceId: SatriaUtils.generateDeviceId(),
+      deviceId,
       loginAt: new Date().toISOString()
     }));
     this.saveLastUser(user);
+    satriaDB.refreshSessionClient();
   },
 
   clearSession() {
@@ -82,6 +83,7 @@
       throw new Error('Nombor kad pengenalan tidak sah. Mesti 12 digit.');
     }
 
+    this.clearSession();
     SatriaUtils.updateLoading('Menyemak akaun...');
     const user = await satriaDB.getUserByIC(cleanIC);
     if (!user) {
@@ -119,22 +121,30 @@
   },
 
   async completeSession(user) {
+    const currentUser = await satriaDB.getUserById(user?.id);
+    if (!currentUser || currentUser.status !== 'aktif') {
+      console.error('Sesi dibatalkan: users.id tidak wujud atau tidak aktif.', {
+        userId: user?.id,
+      });
+      throw new Error('Akaun pengguna tidak sah atau tidak aktif. Sila log masuk semula.');
+    }
+
     const deviceId = SatriaUtils.generateDeviceId();
     SatriaUtils.updateLoading('Menyemak peranti...');
 
-    const isRegistered = await satriaDB.isDeviceRegistered(user.id, deviceId);
+    const isRegistered = await satriaDB.isDeviceRegistered(currentUser.id, deviceId);
     if (!isRegistered) {
       const [settings, devices] = await Promise.all([
         satriaDB.getSettings(),
-        satriaDB.getDevicesByUser(user.id)
+        satriaDB.getDevicesByUser(currentUser.id)
       ]);
       const activeDevices = devices.filter((d) => d.status === 'aktif');
       // Admin account should not be locked out by device quota.
-      if (user.role !== 'admin' && activeDevices.length >= (settings?.max_devices_per_user || 1)) {
+      if (currentUser.role !== 'admin' && activeDevices.length >= (settings?.max_devices_per_user || 1)) {
         throw new Error('Had peranti maksimum dicapai. Sila hubungi pentadbir.');
       }
       await satriaDB.registerDevice(
-        user.id,
+        currentUser.id,
         deviceId,
         SatriaUtils.getDeviceName(),
         SatriaUtils.getBrowserInfo()
@@ -142,12 +152,12 @@
     }
 
     SatriaUtils.updateLoading('Menyimpan sesi...');
-    const token = await satriaDB.createSession(user.id, deviceId);
-    this.setSession(user, token);
+    const token = await satriaDB.createSession(currentUser.id, deviceId);
+    this.setSession(currentUser, token, deviceId);
 
-    satriaDB.logAudit(user.id, 'Login');
-    satriaDB.createNotification(user.id, 'Login Berjaya', `Selamat datang, ${user.nama}!`, 'login');
-    return user;
+    satriaDB.logAudit(currentUser.id, 'Login');
+    satriaDB.createNotification(currentUser.id, 'Login Berjaya', `Selamat datang, ${currentUser.nama}!`, 'login');
+    return currentUser;
   },
 
   async registerBiometric(user) {

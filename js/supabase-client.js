@@ -61,6 +61,12 @@ class SatriaDB {
     return this.client;
   }
 
+  refreshSessionClient() {
+    this.client = null;
+    this.initialized = false;
+    return this.init();
+  }
+
   // Users
   async getUserByIC(noKp) {
     const { data, error } = await this.db
