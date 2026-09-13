@@ -23,8 +23,13 @@ function renderMessage(template, user, time, date) {
 }
 
 function validCron(req) {
-  const secret = process.env.REMINDER_CRON_SECRET;
-  return Boolean(secret) && req.headers.authorization === `Bearer ${secret}`;
+  const secret = process.env.REMINDER_CRON_SECRET?.trim();
+  const auth = req.headers.authorization?.trim();
+
+  if (!secret || !auth) return false;
+
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  return Boolean(match) && match[1].trim() === secret;
 }
 
 module.exports = async (req, res) => {
