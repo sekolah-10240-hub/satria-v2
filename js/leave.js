@@ -11,6 +11,7 @@ const SatriaLeave = {
       ['mesyuarat', 'Mesyuarat'],
       ['kursus', 'Kursus'],
       ['aktiviti_luar', 'Aktiviti Luar Sekolah'],
+      ['lain_lain_urusan', 'Lain-lain Urusan'],
     ];
     const options = types.map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
     return `

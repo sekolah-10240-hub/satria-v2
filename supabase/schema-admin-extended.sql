@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS leave_records (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   jenis VARCHAR(50) NOT NULL CHECK (jenis IN (
     'cuti_rehat_khas', 'cuti_sakit', 'cuti_tanpa_rekod',
-    'kursus', 'mesyuarat', 'tugas_rasmi', 'aktiviti_luar'
+    'kursus', 'mesyuarat', 'tugas_rasmi', 'aktiviti_luar', 'lain_lain_urusan'
   )),
   tarikh_mula DATE NOT NULL,
   tarikh_tamat DATE NOT NULL,

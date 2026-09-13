@@ -83,7 +83,7 @@ export interface WorkSchedule {
 export interface LeaveRecord {
   id: string;
   user_id: string;
-  jenis: 'cuti_rehat_khas' | 'cuti_sakit' | 'cuti_tanpa_rekod' | 'kursus' | 'mesyuarat' | 'tugas_rasmi' | 'aktiviti_luar';
+  jenis: 'cuti_rehat_khas' | 'cuti_sakit' | 'cuti_tanpa_rekod' | 'kursus' | 'mesyuarat' | 'tugas_rasmi' | 'aktiviti_luar' | 'lain_lain_urusan';
   tarikh_mula: string;
   tarikh_tamat: string;
   sebab: string | null;

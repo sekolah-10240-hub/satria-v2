@@ -23,6 +23,7 @@ const LEAVE_STATUS_SHORT: Record<string, string> = {
   mesyuarat: 'Mesyuarat',
   tugas_rasmi: 'Tugas Rasmi',
   aktiviti_luar: 'Aktiviti Luar',
+  lain_lain_urusan: 'Lain-lain Urusan',
 };
 
 type RowEntry = { sortDate: string; sortName: string; row: PdfReportRow };

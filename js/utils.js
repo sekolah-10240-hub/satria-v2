@@ -295,7 +295,8 @@ const SatriaUtils = {
       kursus: 'Kursus',
       mesyuarat: 'Mesyuarat',
       tugas_rasmi: 'Tugas Rasmi',
-      aktiviti_luar: 'Aktiviti Luar Sekolah'
+      aktiviti_luar: 'Aktiviti Luar Sekolah',
+      lain_lain_urusan: 'Lain-lain Urusan'
     };
     return labels[jenis] || jenis;
   },
