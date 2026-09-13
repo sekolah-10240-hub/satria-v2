@@ -4,3 +4,4 @@ admin-panel/.env.local
 admin-panel/tsconfig.tsbuildinfo
 admin-panel/*.tsbuildinfo
 public/
+.env*

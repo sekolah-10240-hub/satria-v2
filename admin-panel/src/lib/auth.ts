@@ -1,5 +1,5 @@
 const SESSION_KEY = 'satria_admin_user';
-export const ADMIN_API_BASE = (process.env.NEXT_PUBLIC_SATRIA_API_URL || 'https://satria-v2.vercel.app').replace(/\/$/, '');
+export const ADMIN_API_BASE = (process.env.NEXT_PUBLIC_SATRIA_API_URL || 'https://satria-v2-one.vercel.app').replace(/\/$/, '');
 
 export interface AdminUser {
   id: string;

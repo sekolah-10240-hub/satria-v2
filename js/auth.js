@@ -197,7 +197,7 @@
   },
 
   getAdminPanelUrl() {
-    const base = SATRIA_CONFIG.app.adminPanelUrl || 'https://satria-v2-ko88.vercel.app';
+    const base = SATRIA_CONFIG.app.adminPanelUrl || 'https://satria-admin-panel.vercel.app';
     return base.replace(/\/$/, '');
   },
 

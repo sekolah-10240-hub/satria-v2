@@ -58,9 +58,21 @@ function json(res, status, body) {
 }
 
 function cors(req, res) {
-  const allowedOrigin = process.env.ADMIN_PANEL_ORIGIN || 'https://satria-v2-ko88.vercel.app';
-  if (req.headers.origin === allowedOrigin) res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-user-id, x-satria-session, x-satria-admin-session');
+  const origin = req.headers.origin;
+  const allowedOrigin = process.env.ADMIN_PANEL_ORIGIN;
+  if (origin) {
+    if (
+      (allowedOrigin && origin === allowedOrigin)
+      || origin === 'https://satria-admin-panel.vercel.app'
+      || origin === 'https://satria-v2-one.vercel.app'
+      || origin === 'https://satria-v2-ko88.vercel.app'
+      || origin.endsWith('.vercel.app')
+      || origin.startsWith('http://localhost:')
+    ) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+    }
+  }
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-user-id, x-satria-session, x-satria-admin-session, Authorization');
   res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS');
 }
 
