@@ -21,6 +21,8 @@ DROP POLICY IF EXISTS "emergency_admin_write" ON emergency_requests;
 DROP POLICY IF EXISTS "notifications_own" ON notifications;
 DROP POLICY IF EXISTS "audit_admin" ON audit_logs;
 DROP POLICY IF EXISTS "biometric_own" ON biometric_credentials;
+DROP POLICY IF EXISTS "announcements_admin_all" ON announcements;
+DROP POLICY IF EXISTS "announcements_read" ON announcements;
 
 -- Polisi untuk peranan anon (aplikasi web)
 -- Keselamatan diuruskan di peringkat aplikasi + HTTPS + WebAuthn
@@ -37,6 +39,7 @@ CREATE POLICY "anon_all_attendance" ON attendance FOR ALL TO anon, authenticated
 CREATE POLICY "anon_all_emergency" ON emergency_requests FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY "anon_all_audit" ON audit_logs FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY "anon_all_notifications" ON notifications FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_announcements" ON announcements FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY "anon_all_settings" ON settings FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY "anon_all_sessions" ON sessions FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 

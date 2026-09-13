@@ -458,6 +458,20 @@ class SatriaDB {
     return data || [];
   }
 
+  async getAnnouncements(userId) {
+    const user = await this.getUserById(userId);
+    if (!user) return [];
+    const today = new Date().toISOString().slice(0, 10);
+    const { data } = await this.db
+      .from('announcements')
+      .select('*')
+      .eq('status', 'aktif')
+      .or(`sasaran.eq.semua,sasaran.eq.${user.kategori},and(sasaran.eq.individu,target_user_id.eq.${userId})`)
+      .or(`expires_at.is.null,expires_at.gte.${today}`)
+      .order('created_at', { ascending: false });
+    return data || [];
+  }
+
   async markNotificationRead(id) {
     await this.db.from('notifications').update({ read: true }).eq('id', id);
   }

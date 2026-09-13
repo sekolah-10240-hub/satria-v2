@@ -10,19 +10,20 @@ import { Plus, Pencil, Trash2, Megaphone } from 'lucide-react';
 import { getAnnouncements } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { formatDateTime } from '@/lib/utils';
-import type { Announcement } from '@/types';
+import type { Announcement, User } from '@/types';
 
 export default function AnnouncementsPage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [form, setForm] = useState<{
     tajuk: string; kandungan: string;
-    jenis: Announcement['jenis']; sasaran: Announcement['sasaran'];
+    jenis: Announcement['jenis']; sasaran: Announcement['sasaran']; user_id: string;
     status: Announcement['status']; expires_at: string;
   }>({
     tajuk: '', kandungan: '', jenis: 'pengumuman',
-    sasaran: 'semua', status: 'aktif', expires_at: '',
+    sasaran: 'semua', user_id: '', status: 'aktif', expires_at: '',
   });
 
   const load = async () => {
@@ -30,12 +31,25 @@ export default function AnnouncementsPage() {
     setAnnouncements(data as Announcement[]);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    supabase.from('users').select('*').eq('status', 'aktif').neq('role', 'admin').order('nama')
+      .then(({ data }) => setUsers((data || []) as User[]));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.sasaran === 'individu' && !form.user_id) {
+      alert('Sila pilih pengguna.');
+      return;
+    }
     const payload = {
-      ...form,
+      tajuk: form.tajuk,
+      kandungan: form.kandungan,
+      jenis: form.jenis,
+      sasaran: form.sasaran,
+      status: form.status,
+      target_user_id: form.sasaran === 'individu' ? form.user_id : null,
       expires_at: form.expires_at || null,
     };
     if (editing) {
@@ -45,7 +59,7 @@ export default function AnnouncementsPage() {
     }
     setShowForm(false);
     setEditing(null);
-    setForm({ tajuk: '', kandungan: '', jenis: 'pengumuman', sasaran: 'semua', status: 'aktif', expires_at: '' });
+    setForm({ tajuk: '', kandungan: '', jenis: 'pengumuman', sasaran: 'semua', user_id: '', status: 'aktif', expires_at: '' });
     load();
   };
 
@@ -53,7 +67,7 @@ export default function AnnouncementsPage() {
     setEditing(a);
     setForm({
       tajuk: a.tajuk, kandungan: a.kandungan, jenis: a.jenis,
-      sasaran: a.sasaran, status: a.status,
+      sasaran: a.sasaran, user_id: a.target_user_id || '', status: a.status,
       expires_at: a.expires_at?.slice(0, 10) || '',
     });
     setShowForm(true);
@@ -66,7 +80,7 @@ export default function AnnouncementsPage() {
     }
   };
 
-  const SASARAN_LABELS: Record<string, string> = { semua: 'Semua', guru: 'Guru', akp: 'AKP' };
+  const SASARAN_LABELS: Record<string, string> = { semua: 'Semua', guru: 'Guru', akp: 'AKP', individu: 'Individu' };
   const JENIS_LABELS: Record<string, string> = { pengumuman: 'Pengumuman', makluman: 'Makluman', notis: 'Notis' };
 
   return (
@@ -90,8 +104,18 @@ export default function AnnouncementsPage() {
                       <option value="semua">Semua</option>
                       <option value="guru">Guru</option>
                       <option value="akp">AKP</option>
+                      <option value="individu">Seorang pengguna</option>
                     </select>
                   </div>
+                  {form.sasaran === 'individu' && (
+                    <div>
+                      <label className="text-sm font-medium">Pilih pengguna</label>
+                      <select value={form.user_id} onChange={e => setForm({ ...form, user_id: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm" required>
+                        <option value="">Pilih pengguna...</option>
+                        {users.map(user => <option key={user.id} value={user.id}>{user.nama} ({user.kategori.toUpperCase()})</option>)}
+                      </select>
+                    </div>
+                  )}
                   <div>
                     <label className="text-sm font-medium">Jenis</label>
                     <select value={form.jenis} onChange={e => setForm({ ...form, jenis: e.target.value as Announcement['jenis'] })} className="flex h-10 w-full rounded-lg border px-3 text-sm">

@@ -52,6 +52,11 @@ CREATE TABLE IF NOT EXISTS announcements (
   expires_at TIMESTAMPTZ
 );
 
+ALTER TABLE announcements DROP CONSTRAINT IF EXISTS announcements_sasaran_check;
+ALTER TABLE announcements ADD CONSTRAINT announcements_sasaran_check
+  CHECK (sasaran IN ('semua', 'guru', 'akp', 'individu'));
+ALTER TABLE announcements ADD COLUMN IF NOT EXISTS target_user_id UUID REFERENCES users(id) ON DELETE CASCADE;
+
 -- Backup Log
 CREATE TABLE IF NOT EXISTS backup_logs (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

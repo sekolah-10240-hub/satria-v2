@@ -119,7 +119,8 @@ export interface Announcement {
   tajuk: string;
   kandungan: string;
   jenis: 'pengumuman' | 'makluman' | 'notis';
-  sasaran: 'semua' | 'guru' | 'akp';
+  sasaran: 'semua' | 'guru' | 'akp' | 'individu';
+  target_user_id?: string | null;
   status: 'aktif' | 'tidak_aktif';
   created_at: string;
   expires_at: string | null;
