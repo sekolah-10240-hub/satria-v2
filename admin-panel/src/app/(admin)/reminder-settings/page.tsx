@@ -51,6 +51,17 @@ export default function ReminderSettingsPage() {
   return <div>
     <Header title="Pengurusan Reminder" subtitle="Konfigurasi push reminder punch in" />
     <div className="p-4 lg:p-8 space-y-6">
+      {/* Banner Peringatan Automatik 10 Minit */}
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+        <div className="flex items-center gap-2 font-semibold text-amber-900">
+          <BellRing className="h-5 w-5 text-amber-600" />
+          Peringatan Automatik 10 Minit Sebelum Lewat
+        </div>
+        <p className="mt-1 text-sm text-amber-800">
+          Sistem secara automatik akan mengingatkan Guru/AKP tepat <strong>10 minit sebelum waktu mula</strong> (cth: jam 06:50 untuk Guru 07:00, dan 07:50 untuk AKP 08:00) sekiranya belum punch masuk. Anda boleh mengubah waktu mula pada menu <strong>Waktu Bekerja</strong> atau <strong>Tetapan Sistem</strong>.
+        </p>
+      </div>
+
       {loading ? <p>Memuatkan tetapan...</p> : <form onSubmit={save} className="space-y-6">
         <div className="flex justify-end"><Button type="button" variant="outline" onClick={addReminder}><Plus className="h-4 w-4" /> Tambah Reminder</Button></div>
         <div className="grid gap-6 lg:grid-cols-2">

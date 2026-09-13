@@ -5,9 +5,19 @@ import { Header } from '@/components/layout/sidebar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Settings, Save, CheckCircle } from 'lucide-react';
+import { Settings, Save, CheckCircle, BellRing } from 'lucide-react';
 import { getSettings, updateSettings } from '@/lib/api';
 import type { Settings as SettingsType } from '@/types';
+
+function calculateReminderTime(timeStr: string) {
+  if (!timeStr) return '--:--';
+  const [h, m] = timeStr.split(':').map(Number);
+  if (isNaN(h)) return '--:--';
+  const totalMins = (h * 60 + (m || 0) - 10 + 1440) % 1440;
+  const remH = Math.floor(totalMins / 60);
+  const remM = totalMins % 60;
+  return `${String(remH).padStart(2, '0')}:${String(remM).padStart(2, '0')}`;
+}
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<SettingsType | null>(null);
@@ -104,21 +114,24 @@ export default function SettingsPage() {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Waktu Mula & Peringatan Punch In</CardTitle></CardHeader>
-            <CardContent className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div>
-                <label className="text-sm font-medium">Waktu Mula Guru</label>
-                <Input type="time" value={form.guru_start_time} onChange={e => setForm({ ...form, guru_start_time: e.target.value })} />
-                <p className="text-xs text-gray-500 mt-1">Peringatan automatik: 10 minit sebelum masa ini</p>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Waktu Mula AKP</label>
-                <Input type="time" value={form.akp_start_time} onChange={e => setForm({ ...form, akp_start_time: e.target.value })} />
-                <p className="text-xs text-gray-500 mt-1">Peringatan automatik: 10 minit sebelum masa ini</p>
-              </div>
-              <div>
-                <label className="text-sm font-medium">Ambang Lewat (minit)</label>
-                <Input type="number" value={form.late_threshold_minutes} onChange={e => setForm({ ...form, late_threshold_minutes: Number(e.target.value) })} min={0} />
+            <CardHeader><CardTitle className="flex items-center gap-2"><BellRing className="h-5 w-5 text-amber-600" /> Waktu Mula & Peringatan Automatik Punch In</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Waktu Mula Guru</label>
+                  <Input type="time" value={form.guru_start_time} onChange={e => setForm({ ...form, guru_start_time: e.target.value })} />
+                  <p className="text-xs text-amber-800 font-medium mt-1">🔔 Peringatan automatik: <strong>{calculateReminderTime(form.guru_start_time)} pagi</strong> (10 minit sebelum)</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Waktu Mula AKP</label>
+                  <Input type="time" value={form.akp_start_time} onChange={e => setForm({ ...form, akp_start_time: e.target.value })} />
+                  <p className="text-xs text-amber-800 font-medium mt-1">🔔 Peringatan automatik: <strong>{calculateReminderTime(form.akp_start_time)} pagi</strong> (10 minit sebelum)</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Ambang Lewat (minit)</label>
+                  <Input type="number" value={form.late_threshold_minutes} onChange={e => setForm({ ...form, late_threshold_minutes: Number(e.target.value) })} min={0} />
+                  <p className="text-xs text-gray-500 mt-1">Tempoh kelonggaran sebelum status menjadi 'lewat'</p>
+                </div>
               </div>
             </CardContent>
           </Card>

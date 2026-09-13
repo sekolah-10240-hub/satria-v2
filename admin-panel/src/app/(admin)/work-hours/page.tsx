@@ -5,7 +5,7 @@ import { Header } from '@/components/layout/sidebar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Save } from 'lucide-react';
+import { Save, BellRing, Clock } from 'lucide-react';
 import { getSettings, updateSettings } from '@/lib/api';
 import { KATEGORI_LABELS } from '@/lib/utils';
 import type { Settings } from '@/types';
@@ -13,6 +13,16 @@ import type { Settings } from '@/types';
 const HARI_OPTIONS = ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu', 'Ahad'];
 
 type Tab = 'guru' | 'akp';
+
+function calculateReminderTime(timeStr: string) {
+  if (!timeStr) return '--:--';
+  const [h, m] = timeStr.split(':').map(Number);
+  if (isNaN(h)) return '--:--';
+  const totalMins = (h * 60 + (m || 0) - 10 + 1440) % 1440;
+  const remH = Math.floor(totalMins / 60);
+  const remM = totalMins % 60;
+  return `${String(remH).padStart(2, '0')}:${String(remM).padStart(2, '0')}`;
+}
 
 export default function WorkHoursPage() {
   const [tab, setTab] = useState<Tab>('guru');
@@ -184,6 +194,18 @@ export default function WorkHoursPage() {
                 <p className="text-xs text-gray-500 mt-1">Punch selepas masa ini akan dikira lewat</p>
               </div>
             </div>
+
+            {/* Kad Maklumat Peringatan Automatik */}
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+              <div className="flex items-center gap-2 font-semibold text-amber-900">
+                <BellRing className="h-5 w-5 text-amber-600" />
+                Peringatan Automatik Punch In (10 Minit Sebelum Lewat)
+              </div>
+              <p className="mt-1 text-sm text-amber-800">
+                Berdasarkan masa mula lewat ({currentDefault[startTimeKey as keyof typeof currentDefault] as string || '--:--'}), sistem akan secara automatik mengingatkan {KATEGORI_LABELS[tab]} pada jam <strong className="text-amber-950 font-bold underline">{calculateReminderTime(currentDefault[startTimeKey as keyof typeof currentDefault] as string)} pagi</strong> (10 minit sebelum) sekiranya belum punch masuk.
+              </p>
+            </div>
+
             <div>
               <label className="text-sm font-medium">Hari Bekerja</label>
               <div className="flex flex-wrap gap-2 mt-2">
