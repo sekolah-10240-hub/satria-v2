@@ -114,8 +114,8 @@
   },
 
   async completeSession(user) {
-    const currentUser = await satriaDB.getUserById(user?.id);
-    if (!currentUser || currentUser.status !== 'aktif') {
+    const currentUser = user;
+    if (!currentUser?.id || currentUser.status !== 'aktif') {
       console.error('Sesi dibatalkan: users.id tidak wujud atau tidak aktif.', {
         userId: user?.id,
       });
