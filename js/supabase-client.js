@@ -451,24 +451,21 @@ class SatriaDB {
     if (!session?.token) {
       return { data: null, error: { message: 'Sesi anda telah tamat. Sila log masuk semula.' } };
     }
-    const response = await fetch(`${SATRIA_CONFIG.supabase.url}/rest/v1/leave_records`, {
+    const response = await fetch('/api/leave-record', {
       method: 'POST',
       headers: {
-        apikey: SATRIA_CONFIG.supabase.anonKey,
-        Authorization: `Bearer ${SATRIA_CONFIG.supabase.anonKey}`,
         'x-satria-session': session.token,
         'Content-Type': 'application/json',
-        Prefer: 'return=representation',
       },
       body: JSON.stringify(record),
       cache: 'no-store',
     });
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      const msg = body?.message || body?.hint || body?.details || `HTTP ${response.status}`;
+      const msg = body?.error || body?.message || `HTTP ${response.status}`;
       return { data: null, error: { message: msg } };
     }
-    return { data: Array.isArray(body) ? body[0] : body, error: null };
+    return { data: body?.data ?? null, error: null };
   }
 
   async getLeaveRecordsByUser(userId, limit) {
