@@ -21,8 +21,15 @@ const SatriaPunch = {
     // Check biometric requirement (global setting + user exemption)
     const requireBiometric = settings?.biometric_required && !userDetails?.biometric_exemption;
 
-    if (requireBiometric) {
-      SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
+    // Peranti yang tidak menyokong biometrik/WebAuthn platform authenticator langsung
+    // dibenarkan punch tanpa pengesahan tambahan (fallback). Peranti yang menyokong
+    // (termasuk skrin kunci PIN/pattern/password) tetap guna kaedah WebAuthn sedia ada.
+    const platformAuthAvailable = requireBiometric
+      ? await SatriaWebAuthn.isPlatformAuthenticatorAvailable()
+      : false;
+
+    if (requireBiometric && platformAuthAvailable) {
+      SatriaUtils.updateLoading('Sahkan skrin kunci / Face ID / Fingerprint...');
       try {
         await SatriaWebAuthn.authenticate(user, credentials);
       } catch (err) {
@@ -30,6 +37,9 @@ const SatriaPunch = {
         satriaDB.createNotification(user.id, 'Gagal Biometrik', err.message, 'biometric_fail');
         throw err;
       }
+    } else if (requireBiometric && !platformAuthAvailable) {
+      satriaDB.createNotification(user.id, 'Fallback Peranti',
+        'Peranti ini tidak menyokong biometrik/WebAuthn. Punch diteruskan tanpa pengesahan peranti tambahan.', 'biometric_fallback');
     }
 
     // 3. GPS check
