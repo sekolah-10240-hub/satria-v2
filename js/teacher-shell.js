@@ -2,6 +2,45 @@
  * SATRIA — shared teacher PWA chrome
  */
 const SatriaTeacherShell = {
+  renderDesktopNav(active, unread = 0) {
+    const items = [
+      { id: 'home', href: 'dashboard.html', label: 'Utama', icon: 'home' },
+      { id: 'history', href: 'history.html', label: 'Rekod', icon: 'clipboard' },
+      { id: 'notif', href: 'notifications.html', label: 'Notifikasi', icon: 'bell', badge: unread },
+      { id: 'profile', href: 'profile.html', label: 'Profil', icon: 'user' },
+    ];
+
+    return `<aside class="sidebar teacher-desktop-sidebar">
+      <nav class="sidebar-nav" aria-label="Menu Guru">
+        <div class="sidebar-section">Menu Guru</div>
+        ${items.map((item) => `
+          <a href="${item.href}" class="sidebar-link${active === item.id ? ' active' : ''}"${active === item.id ? ' aria-current="page"' : ''}>
+            <span class="icon">${SatriaIcons[item.icon](20)}</span>
+            <span>${item.label}</span>
+            ${item.badge > 0 ? `<span class="teacher-sidebar-badge">${item.badge > 9 ? '9+' : item.badge}</span>` : ''}
+          </a>
+        `).join('')}
+      </nav>
+    </aside>`;
+  },
+
+  mountDesktopNav(active, unread = 0) {
+    document.querySelector('.teacher-desktop-sidebar')?.remove();
+
+    const main = document.querySelector('main.main-content');
+    if (!main) return;
+
+    let layout = document.querySelector('.app-layout');
+    if (!layout) {
+      layout = document.createElement('div');
+      layout.className = 'app-layout';
+      main.parentNode.insertBefore(layout, main);
+      layout.appendChild(main);
+    }
+
+    layout.insertAdjacentHTML('afterbegin', this.renderDesktopNav(active, unread));
+  },
+
   renderBottomNav(active, unread = 0) {
     const items = [
       { id: 'home', href: 'dashboard.html', label: 'Utama', icon: 'home' },
@@ -57,6 +96,7 @@ const SatriaTeacherShell = {
   },
 
   initChrome(active, unread = 0) {
+    this.mountDesktopNav(active, unread);
     this.mountBottomNav(active, unread);
     this.mountLogoutInHeader();
     this.bindLogout();
