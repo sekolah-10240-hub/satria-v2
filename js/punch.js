@@ -21,8 +21,15 @@ const SatriaPunch = {
     // Check biometric requirement (global setting + user exemption)
     const requireBiometric = settings?.biometric_required && !userDetails?.biometric_exemption;
 
-    if (requireBiometric) {
-      SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
+    // Peranti yang tidak menyokong biometrik/WebAuthn platform authenticator langsung
+    // dibenarkan punch tanpa pengesahan tambahan (fallback). Peranti yang menyokong
+    // (termasuk skrin kunci PIN/pattern/password) tetap guna kaedah WebAuthn sedia ada.
+    const platformAuthAvailable = requireBiometric
+      ? await SatriaWebAuthn.isPlatformAuthenticatorAvailable()
+      : false;
+
+    if (requireBiometric && platformAuthAvailable) {
+      SatriaUtils.updateLoading('Sahkan skrin kunci / Face ID / Fingerprint...');
       try {
         await SatriaWebAuthn.authenticate(user, credentials);
       } catch (err) {
@@ -30,6 +37,9 @@ const SatriaPunch = {
         satriaDB.createNotification(user.id, 'Gagal Biometrik', err.message, 'biometric_fail');
         throw err;
       }
+    } else if (requireBiometric && !platformAuthAvailable) {
+      satriaDB.createNotification(user.id, 'Fallback Peranti',
+        'Peranti ini tidak menyokong biometrik/WebAuthn. Punch diteruskan tanpa pengesahan peranti tambahan.', 'biometric_fallback');
     }
 
     // 3. GPS check
@@ -138,6 +148,17 @@ const SatriaPunch = {
       selfie_url: selfieUrl,
       device_id: deviceId
     };
+    SatriaUtils.gpsDebugLog('punch_record', user, {
+      punchType,
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracy: position.accuracy,
+      positionTimestamp: position.timestamp,
+      distance,
+      matchedLocation: matchedLocation.nama_lokasi,
+      radius: matchedLocation.radius_meter,
+      status
+    });
 
     const { data, error } = await satriaDB.createAttendance(record);
     SatriaUtils.hideLoading();
@@ -263,6 +284,43 @@ const SatriaPunch = {
     }
   },
 
+  /** Peringatan 10 minit sebelum lewat jika belum punch masuk */
+  async maybeRemindPunchIn(userId, state) {
+    if (state.hasMasuk) return;
+
+    const user = SatriaAuth.getUser();
+    if (!user) return;
+
+    const settings = await satriaDB.getSettings().catch(() => null);
+    const startTimeStr = user.kategori === 'akp'
+      ? (settings?.akp_start_time || '08:00:00')
+      : (settings?.guru_start_time || '07:00:00');
+
+    const [hours, minutes] = startTimeStr.split(':').map(Number);
+    const deadlineMinutes = (hours * 60) + (minutes || 0);
+    const now = new Date();
+    const currentMinutes = (now.getHours() * 60) + now.getMinutes();
+    const diff = deadlineMinutes - currentMinutes;
+
+    // Ingatkan apabila tinggal antara 1 hingga 10 minit sebelum dikira lewat
+    if (diff > 0 && diff <= 10) {
+      const today = SatriaUtils.getToday();
+      const key = `satria_remind_masuk_${userId}_${today}`;
+      if (localStorage.getItem(key)) return;
+
+      localStorage.setItem(key, '1');
+
+      const title = 'Peringatan Punch Masuk';
+      const message = `Masa tinggal ${diff} minit sebelum dikira lewat (${String(hours).padStart(2, '0')}:${String(minutes || 0).padStart(2, '0')}). Sila punch masuk kehadiran anda sekarang.`;
+
+      satriaDB.createNotification(userId, title, message, 'punch_in_reminder');
+      if (window.SatriaNotifications) {
+        SatriaNotifications.showBrowserNotification(title, message);
+      }
+      SatriaUtils.showToast(message, 'warning', 6000);
+    }
+  },
+
   /** Peringatan petang jika sudah masuk tetapi belum keluar (jam 5, 6, 7 petang) */
   maybeRemindPunchOut(userId, state) {
     if (!state.hasMasuk || state.hasKeluar) return;
@@ -295,15 +353,20 @@ const SatriaPunch = {
     }
   },
 
-  startPunchOutReminder(userId, getStatus) {
+  startAttendanceReminder(userId, getStatus) {
     const tick = async () => {
       try {
         const state = await getStatus();
+        this.maybeRemindPunchIn(userId, state);
         this.maybeRemindPunchOut(userId, state);
       } catch { /* abaikan */ }
     };
     tick();
-    return setInterval(tick, 60_000);
+    return setInterval(tick, 30_000);
+  },
+
+  startPunchOutReminder(userId, getStatus) {
+    return this.startAttendanceReminder(userId, getStatus);
   },
 };
 

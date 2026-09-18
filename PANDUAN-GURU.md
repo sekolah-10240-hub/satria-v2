@@ -681,7 +681,7 @@ Jika menghadapi masalah yang tidak boleh diselesaikan:
 Jika perlu report masalah kepada admin teknikal:
 
 - **URL Sistem**: `https://satria-v2.vercel.app`
-- **Admin Panel**: `https://satria-v2-ko88.vercel.app`
+- **Admin Panel**: `https://satria-admin-panel-beryl.vercel.app`
 - **Database**: Supabase
 - **Framework**: Next.js (Admin Panel), Vanilla JS (Guru App)
 

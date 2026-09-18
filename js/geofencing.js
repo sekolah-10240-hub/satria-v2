@@ -19,6 +19,7 @@ const SatriaGeofencing = {
             accuracy: pos.coords.accuracy,
             timestamp: pos.timestamp
           };
+          this._debugLogPosition('getCurrentPosition', this.currentPosition);
           resolve(this.currentPosition);
         },
         (err) => {
@@ -27,6 +28,7 @@ const SatriaGeofencing = {
             2: 'GPS tidak tersedia. Sila aktifkan GPS.',
             3: 'GPS tamat masa. Sila cuba lagi.'
           };
+          this._debugLogPosition('getCurrentPosition_error', { errorCode: err.code, errorMessage: err.message });
           reject(new Error(messages[err.code] || 'Ralat GPS.'));
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -44,12 +46,22 @@ const SatriaGeofencing = {
           accuracy: pos.coords.accuracy,
           timestamp: pos.timestamp
         };
+        this._debugLogPosition('watchPosition', this.currentPosition);
         if (callback) callback(this.currentPosition);
       },
       () => {},
       { enableHighAccuracy: true, maximumAge: 5000 }
     );
   },
+
+  /** Sementara (siasatan GPS): log bacaan mentah untuk pengguna yang diaktifkan sahaja */
+  _debugLogPosition(context, data) {
+    if (!window.SatriaUtils || !window.SatriaAuth) return;
+    const user = SatriaAuth.getUser && SatriaAuth.getUser();
+    SatriaUtils.gpsDebugLog(context, user, data);
+  },
+
+
 
   stopWatching() {
     if (this.watchId !== null) {
@@ -92,6 +104,17 @@ const SatriaGeofencing = {
       position.latitude, position.longitude,
       location.latitude, location.longitude
     );
+    this._debugLogPosition('isWithinRadius', {
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracy: position.accuracy,
+      positionTimestamp: position.timestamp,
+      schoolLocation: location.nama_lokasi,
+      schoolLatitude: location.latitude,
+      schoolLongitude: location.longitude,
+      distance: Math.round(distance),
+      radius: location.radius_meter
+    });
     return {
       within: distance <= location.radius_meter,
       distance: Math.round(distance),

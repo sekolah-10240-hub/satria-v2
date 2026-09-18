@@ -1,6 +1,6 @@
 /**
  * SATRIA Authentication Module
- * IC sahaja → tawaran biometrik → log masuk biometrik seterusnya
+ * IC sahaja → tawaran pengesahan peranti → log masuk peranti seterusnya
  */const SatriaAuth = {
   SESSION_KEY: 'satria_session',
   USER_KEY: 'satria_user',
@@ -38,15 +38,16 @@
     }));
   },
 
-  setSession(user, token) {
+  setSession(user, token, deviceId) {
     localStorage.setItem(this.USER_KEY, JSON.stringify(user));
     localStorage.setItem(this.SESSION_KEY, JSON.stringify({
       token,
       userId: user.id,
-      deviceId: SatriaUtils.generateDeviceId(),
+      deviceId,
       loginAt: new Date().toISOString()
     }));
     this.saveLastUser(user);
+    satriaDB.refreshSessionClient();
   },
 
   clearSession() {
@@ -82,15 +83,9 @@
       throw new Error('Nombor kad pengenalan tidak sah. Mesti 12 digit.');
     }
 
+    this.clearSession();
     SatriaUtils.updateLoading('Menyemak akaun...');
-    const user = await satriaDB.getUserByIC(cleanIC);
-    if (!user) {
-      const any = await satriaDB.getUserByICAny(cleanIC);
-      if (any?.status === 'tidak_aktif') {
-        throw new Error('Akaun ini telah diarkib. Hubungi pentadbir sekolah.');
-      }
-      throw new Error('Nombor kad pengenalan tidak dijumpai dalam sistem.');
-    }
+    const user = await satriaDB.ensureTeacherByIC(cleanIC);
 
     await this.completeSession(user);
     return user;
@@ -100,7 +95,7 @@
     const lastUser = this.getLastUser();
     if (!lastUser) throw new Error('Tiada pengguna tersimpan. Sila log masuk dengan nombor IC.');
 
-    SatriaUtils.updateLoading('Menyemak biometrik...');
+    SatriaUtils.updateLoading('Menyemak biometrik / PIN peranti...');
     const user = await satriaDB.getUserById(lastUser.id);
     if (!user || user.status !== 'aktif') {
       throw new Error('Akaun tidak aktif, diarkibkan, atau tidak dijumpai.');
@@ -108,7 +103,7 @@
 
     const credentials = await SatriaWebAuthn.prefetchCredentials(user.id);
     if (!credentials.length) {
-      throw new Error('Biometrik belum didaftarkan. Sila log masuk dengan nombor IC.');
+      throw new Error('Pengesahan peranti belum didaftarkan. Sila log masuk dengan nombor IC.');
     }
 
     SatriaUtils.updateLoading('Imbas Face ID / Fingerprint...');
@@ -119,22 +114,30 @@
   },
 
   async completeSession(user) {
+    const currentUser = user;
+    if (!currentUser?.id || currentUser.status !== 'aktif') {
+      console.error('Sesi dibatalkan: users.id tidak wujud atau tidak aktif.', {
+        userId: user?.id,
+      });
+      throw new Error('Akaun pengguna tidak sah atau tidak aktif. Sila log masuk semula.');
+    }
+
     const deviceId = SatriaUtils.generateDeviceId();
     SatriaUtils.updateLoading('Menyemak peranti...');
 
-    const isRegistered = await satriaDB.isDeviceRegistered(user.id, deviceId);
+    const isRegistered = await satriaDB.isDeviceRegistered(currentUser.id, deviceId);
     if (!isRegistered) {
       const [settings, devices] = await Promise.all([
         satriaDB.getSettings(),
-        satriaDB.getDevicesByUser(user.id)
+        satriaDB.getDevicesByUser(currentUser.id)
       ]);
       const activeDevices = devices.filter((d) => d.status === 'aktif');
       // Admin account should not be locked out by device quota.
-      if (user.role !== 'admin' && activeDevices.length >= (settings?.max_devices_per_user || 1)) {
+      if (currentUser.role !== 'admin' && activeDevices.length >= (settings?.max_devices_per_user || 1)) {
         throw new Error('Had peranti maksimum dicapai. Sila hubungi pentadbir.');
       }
       await satriaDB.registerDevice(
-        user.id,
+        currentUser.id,
         deviceId,
         SatriaUtils.getDeviceName(),
         SatriaUtils.getBrowserInfo()
@@ -142,12 +145,12 @@
     }
 
     SatriaUtils.updateLoading('Menyimpan sesi...');
-    const token = await satriaDB.createSession(user.id, deviceId);
-    this.setSession(user, token);
+    const token = await satriaDB.createSession(currentUser.id, deviceId);
+    this.setSession(currentUser, token, deviceId);
 
-    satriaDB.logAudit(user.id, 'Login');
-    satriaDB.createNotification(user.id, 'Login Berjaya', `Selamat datang, ${user.nama}!`, 'login');
-    return user;
+    satriaDB.logAudit(currentUser.id, 'Login');
+    satriaDB.createNotification(currentUser.id, 'Login Berjaya', `Selamat datang, ${currentUser.nama}!`, 'login');
+    return currentUser;
   },
 
   async registerBiometric(user) {
@@ -163,7 +166,7 @@
     if (await this.hasBiometricRegistered(user.id)) return false;
 
     const choice = await SatriaUtils.showModal(
-      'Daftar Biometrik',
+      'Daftar Biometrik / PIN Peranti',
       `<p>Log masuk berjaya!</p>
        <p>Adakah anda ingin daftar <strong>Face ID</strong> atau <strong>Fingerprint</strong> untuk log masuk pantas pada masa akan datang?</p>`,
       [
@@ -173,11 +176,11 @@
     );
     if (choice !== 1) return false;
 
-    SatriaUtils.showLoading('Mendaftar biometrik...');
+    SatriaUtils.showLoading('Mendaftar biometrik / PIN peranti...');
     try {
       await this.registerBiometric(user);
       SatriaUtils.hideLoading();
-      SatriaUtils.showToast('Biometrik berjaya didaftarkan!', 'success');
+      SatriaUtils.showToast('Biometrik / PIN peranti berjaya didaftarkan!', 'success');
       return true;
     } catch (err) {
       SatriaUtils.hideLoading();
@@ -194,7 +197,7 @@
   },
 
   getAdminPanelUrl() {
-    const base = SATRIA_CONFIG.app.adminPanelUrl || 'https://satria-v2-ko88.vercel.app';
+    const base = SATRIA_CONFIG.app.adminPanelUrl || 'https://satria-admin-panel-beryl.vercel.app';
     return base.replace(/\/$/, '');
   },
 

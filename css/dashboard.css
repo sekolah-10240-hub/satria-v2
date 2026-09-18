@@ -146,6 +146,20 @@
 
 .sidebar-link .icon { font-size: 1.25rem; width: 24px; text-align: center; }
 
+.teacher-sidebar-badge {
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
 .sidebar-section {
   font-size: var(--font-size-xs);
   font-weight: 700;

@@ -1,0 +1,41 @@
+name: Hantar Push Reminder SATRIA
+
+on:
+  schedule:
+    # Endpoint menentukan waktu Malaysia dan tetapan admin. Pemeriksaan setiap
+    # lima minit membolehkan masa reminder ditukar tanpa mengubah workflow.
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Semak penerima tanpa menghantar push notification'
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Panggil enjin reminder production
+        env:
+          REMINDER_CRON_SECRET: ${{ secrets.REMINDER_CRON_SECRET }}
+          REMINDER_ENDPOINT: https://satria-v2-one.vercel.app/api/reminders
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -z "$REMINDER_CRON_SECRET" ]; then
+            echo "::error::GitHub secret REMINDER_CRON_SECRET belum ditetapkan."
+            exit 1
+          fi
+
+          endpoint="$REMINDER_ENDPOINT"
+          if [ "$DRY_RUN" = "true" ]; then
+            endpoint="$endpoint?dry_run=1"
+          fi
+
+          curl --fail --silent --show-error --retry 2 --retry-delay 5 \
+            -H "Authorization: Bearer $REMINDER_CRON_SECRET" \
+            "$endpoint"

@@ -33,11 +33,11 @@
     </div>
 
     <div class="card">
-      <div class="card-title" style="display:flex;align-items:center;gap:0.4rem"><span id="bio-icon"></span> Biometrik</div>
+      <div class="card-title" style="display:flex;align-items:center;gap:0.4rem"><span id="bio-icon"></span> Biometrik / PIN Peranti</div>
       <p id="bio-status" style="font-size:0.9rem;color:var(--color-text-muted);margin-bottom:1rem">Memuatkan...</p>
-      <button class="btn btn-primary btn-block" id="btn-register-bio">Daftar Semula Biometrik</button>
+      <button class="btn btn-primary btn-block" id="btn-register-bio">Daftar Biometrik / PIN Peranti</button>
       <p class="form-hint" style="margin-top:0.75rem">
-        Sokong Face ID (iPhone) dan Fingerprint (Android). Gunakan jika tukar peranti atau biometrik gagal.
+        Sokong Face ID, Fingerprint, PIN atau passcode peranti. Gunakan jika tukar peranti atau pengesahan gagal.
       </p>
     <div class="card" style="margin-top:1rem">
       <button type="button" class="btn btn-danger btn-block btn-logout-block" data-action="logout">
@@ -104,14 +104,14 @@
           const registered = await SatriaAuth.hasBiometricRegistered(user.id);
 
           if (!supported) {
-            el.textContent = 'Peranti ini tidak menyokong Face ID atau Fingerprint.';
+            el.textContent = 'Peranti ini tidak menyokong biometrik atau PIN/passcode peranti.';
             btn.disabled = true;
           } else if (registered) {
-            el.textContent = 'Biometrik didaftarkan pada peranti ini.';
-            btn.textContent = 'Daftar Semula Biometrik';
+            el.textContent = 'Biometrik / PIN peranti didaftarkan pada peranti ini.';
+            btn.textContent = 'Daftar Semula Biometrik / PIN Peranti';
           } else {
-            el.textContent = 'Biometrik belum didaftarkan pada peranti ini.';
-            btn.textContent = 'Daftar Biometrik';
+            el.textContent = 'Biometrik / PIN peranti belum didaftarkan pada peranti ini.';
+            btn.textContent = 'Daftar Biometrik / PIN Peranti';
           }
         } catch (err) {
           console.error('refreshBioStatus error:', err);
@@ -142,13 +142,13 @@
         );
         if (confirm !== 1) return;
 
-        SatriaUtils.showLoading('Mendaftar biometrik...');
+        SatriaUtils.showLoading('Mendaftar biometrik / PIN peranti...');
         try {
           await satriaDB.deleteBiometricCredentials(user.id);
           const freshUser = await satriaDB.getUserById(user.id);
           await SatriaAuth.registerBiometric(freshUser);
           SatriaUtils.hideLoading();
-          SatriaUtils.showToast('Biometrik berjaya didaftarkan semula!', 'success');
+          SatriaUtils.showToast('Biometrik / PIN peranti berjaya didaftarkan semula!', 'success');
           await refreshBioStatus();
         } catch (err) {
           SatriaUtils.hideLoading();

@@ -1,0 +1,85 @@
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://yjlhnmdgdincxtlhkwvw.supabase.co';
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+function requireServiceKey() {
+  if (!SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi.');
+}
+
+async function supabaseRequest(path, options = {}) {
+  requireServiceKey();
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  const text = await response.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!response.ok) {
+    const message = body?.message || body?.hint || body?.details || text || `Supabase HTTP ${response.status}`;
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+
+async function requireAdmin(req) {
+  const token = req.headers['x-satria-admin-session'];
+  if (!token) {
+    const error = new Error('Sesi admin diperlukan.');
+    error.status = 401;
+    throw error;
+  }
+  const sessions = await supabaseRequest(`sessions?select=user_id,expires_at&token=eq.${encodeURIComponent(token)}&limit=1`);
+  const session = sessions?.[0];
+  if (!session || new Date(session.expires_at) <= new Date()) {
+    const error = new Error('Sesi admin telah luput.');
+    error.status = 401;
+    throw error;
+  }
+  const users = await supabaseRequest(`users?select=id,nama,role,status&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
+  const user = users?.[0];
+  if (!user || user.role !== 'admin' || user.status !== 'aktif') {
+    const error = new Error('Akses admin diperlukan.');
+    error.status = 403;
+    throw error;
+  }
+  return user;
+}
+
+function json(res, status, body) {
+  res.setHeader('Content-Type', 'application/json');
+  res.status(status).json(body);
+}
+
+function cors(req, res) {
+  const origin = req.headers.origin;
+  const allowedOrigin = process.env.ADMIN_PANEL_ORIGIN;
+  if (origin) {
+    if (
+      (allowedOrigin && origin === allowedOrigin)
+      || origin === 'https://satria-admin-panel.vercel.app'
+      || origin === 'https://satria-v2-one.vercel.app'
+      || origin === 'https://satria-admin-panel-beryl.vercel.app'
+      || origin.endsWith('.vercel.app')
+      || origin.startsWith('http://localhost:')
+      || origin.startsWith('http://127.0.0.1:')
+    ) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+    }
+  }
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-user-id, x-satria-session, x-satria-admin-session, Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS');
+}
+
+function handleError(res, error) {
+  console.error(error);
+  json(res, error.status || 500, { error: error.message || 'Ralat server.' });
+}
+
+module.exports = { supabaseRequest, requireAdmin, json, cors, handleError };

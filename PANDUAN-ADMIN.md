@@ -35,7 +35,7 @@ SATRIA Admin Panel adalah sistem pengurusan kehadiran yang membolehkan admin:
 ### 2.1 URL Admin Panel
 
 1. Buka browser di komputer
-2. Taip URL Admin Panel: `https://satria-v2-ko88.vercel.app`
+2. Taip URL Admin Panel: `https://satria-admin-panel-beryl.vercel.app`
 3. Tunggu halaman dimuatkan sepenuhnya
 4. Sistem akan paparkan halaman login admin
 
@@ -747,7 +747,7 @@ Jika menghadapi masalah teknikal:
 
 Jika perlu report masalah kepada developer:
 
-- **URL Admin Panel**: `https://satria-v2-ko88.vercel.app`
+- **URL Admin Panel**: `https://satria-admin-panel-beryl.vercel.app`
 - **URL Guru App**: `https://satria-v2.vercel.app`
 - **Database**: Supabase
 - **Framework**: Next.js (Admin Panel), Vanilla JS (Guru App)

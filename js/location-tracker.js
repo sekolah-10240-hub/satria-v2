@@ -67,6 +67,21 @@ const SatriaLocationTracker = {
         status,
         distance: distance.toFixed(2) + 'm'
       });
+
+      if (window.SatriaUtils && window.SatriaAuth) {
+        const user = SatriaAuth.getUser && SatriaAuth.getUser();
+        SatriaUtils.gpsDebugLog('locationTracker_updateLocation', user, {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          positionTimestamp: position.timestamp,
+          schoolLatitude: schoolLocation.latitude,
+          schoolLongitude: schoolLocation.longitude,
+          distance: Math.round(distance),
+          radius,
+          status
+        });
+      }
     } catch (error) {
       console.error('Failed to update location:', error);
     }

@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS leave_records (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   jenis VARCHAR(50) NOT NULL CHECK (jenis IN (
     'cuti_rehat_khas', 'cuti_sakit', 'cuti_tanpa_rekod',
-    'kursus', 'mesyuarat', 'tugas_rasmi', 'aktiviti_luar'
+    'kursus', 'mesyuarat', 'tugas_rasmi', 'aktiviti_luar', 'lain_lain_urusan'
   )),
   tarikh_mula DATE NOT NULL,
   tarikh_tamat DATE NOT NULL,
@@ -51,6 +51,11 @@ CREATE TABLE IF NOT EXISTS announcements (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   expires_at TIMESTAMPTZ
 );
+
+ALTER TABLE announcements DROP CONSTRAINT IF EXISTS announcements_sasaran_check;
+ALTER TABLE announcements ADD CONSTRAINT announcements_sasaran_check
+  CHECK (sasaran IN ('semua', 'guru', 'akp', 'individu'));
+ALTER TABLE announcements ADD COLUMN IF NOT EXISTS target_user_id UUID REFERENCES users(id) ON DELETE CASCADE;
 
 -- Backup Log
 CREATE TABLE IF NOT EXISTS backup_logs (

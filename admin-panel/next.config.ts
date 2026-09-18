@@ -1,6 +1,12 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  distDir: process.env.SATRIA_LOCAL_DISABLE_CACHE === '1' ? '.next-local' : '.next',
+  webpack(config, { dev }) {
+    // Avoid reading stale filesystem cache when running from the local launcher.
+    if (dev && process.env.SATRIA_LOCAL_DISABLE_CACHE === '1') config.cache = false;
+    return config;
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },
@@ -9,10 +15,10 @@ const nextConfig: NextConfig = {
   },
   env: {
     NEXT_PUBLIC_SUPABASE_URL:
-      process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://yjlhnmdgdincxtlhkwvw.supabase.co',
+      process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co',
     NEXT_PUBLIC_SUPABASE_ANON_KEY:
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlqbGhubWRnZGluY3h0bGhrd3Z3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MDYyNjcsImV4cCI6MjA5NzI4MjI2N30.ONMOrQx2Un_Vz0OH0wgWufbXOzm1iCYatTbnv28-BjY',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im53dGVhc21xcGNsYWVxdXV6ZGJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyNjMxNDQsImV4cCI6MjEwNDgzOTE0NH0.Kn87CpLXSjCkq5S5eSY7_WrLkmR0tAm7uLeUOW1wjHs',
   },
   images: {
     remotePatterns: [

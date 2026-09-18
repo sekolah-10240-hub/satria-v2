@@ -5,15 +5,26 @@ import { Header } from '@/components/layout/sidebar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Settings, Save, CheckCircle } from 'lucide-react';
+import { Settings, Save, CheckCircle, BellRing } from 'lucide-react';
 import { getSettings, updateSettings } from '@/lib/api';
 import type { Settings as SettingsType } from '@/types';
+
+function calculateReminderTime(timeStr: string) {
+  if (!timeStr) return '--:--';
+  const [h, m] = timeStr.split(':').map(Number);
+  if (isNaN(h)) return '--:--';
+  const totalMins = (h * 60 + (m || 0) - 10 + 1440) % 1440;
+  const remH = Math.floor(totalMins / 60);
+  const remM = totalMins % 60;
+  return `${String(remH).padStart(2, '0')}:${String(remM).padStart(2, '0')}`;
+}
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<SettingsType | null>(null);
   const [form, setForm] = useState({
     school_name: '', school_logo: '', primary_color: '#184D47',
     gps_required: true, selfie_required: true, biometric_required: true,
+    guru_start_time: '07:00', akp_start_time: '08:00',
     max_devices_per_user: 2, late_threshold_minutes: 15,
     radius_sekolah: 100, radius_kelas: 20, radius_makmal: 20,
     radius_dewan: 50,     radius_pejabat: 30, gps_min_accuracy: 50,
@@ -32,6 +43,8 @@ export default function SettingsPage() {
           gps_required: data.gps_required ?? true,
           selfie_required: data.selfie_required ?? true,
           biometric_required: data.biometric_required ?? true,
+          guru_start_time: data.guru_start_time?.slice(0, 5) || '07:00',
+          akp_start_time: data.akp_start_time?.slice(0, 5) || '08:00',
           max_devices_per_user: data.max_devices_per_user ?? 2,
           late_threshold_minutes: data.late_threshold_minutes ?? 15,
           radius_sekolah: data.radius_sekolah ?? 100,
@@ -101,12 +114,34 @@ export default function SettingsPage() {
           </Card>
 
           <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2"><BellRing className="h-5 w-5 text-amber-600" /> Waktu Mula & Peringatan Automatik Punch In</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Waktu Mula Guru</label>
+                  <Input type="time" value={form.guru_start_time} onChange={e => setForm({ ...form, guru_start_time: e.target.value })} />
+                  <p className="text-xs text-amber-800 font-medium mt-1">🔔 Peringatan automatik: <strong>{calculateReminderTime(form.guru_start_time)} pagi</strong> (10 minit sebelum)</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Waktu Mula AKP</label>
+                  <Input type="time" value={form.akp_start_time} onChange={e => setForm({ ...form, akp_start_time: e.target.value })} />
+                  <p className="text-xs text-amber-800 font-medium mt-1">🔔 Peringatan automatik: <strong>{calculateReminderTime(form.akp_start_time)} pagi</strong> (10 minit sebelum)</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Ambang Lewat (minit)</label>
+                  <Input type="number" value={form.late_threshold_minutes} onChange={e => setForm({ ...form, late_threshold_minutes: Number(e.target.value) })} min={0} />
+                  <p className="text-xs text-gray-500 mt-1">Tempoh kelonggaran sebelum status menjadi 'lewat'</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
             <CardHeader><CardTitle>Keperluan Kehadiran</CardTitle></CardHeader>
             <CardContent className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <Toggle label="GPS Diperlukan" field="gps_required" />
               <Toggle label="Selfie Diperlukan" field="selfie_required" />
               <Toggle label="Biometrik Diperlukan" field="biometric_required" />
-              <div><label className="text-sm font-medium">Ambang Lewat (minit)</label><Input type="number" value={form.late_threshold_minutes} onChange={e => setForm({ ...form, late_threshold_minutes: Number(e.target.value) })} min={0} /></div>
               <div><label className="text-sm font-medium">Maks Peranti/Pengguna</label><Input type="number" value={form.max_devices_per_user} onChange={e => setForm({ ...form, max_devices_per_user: Number(e.target.value) })} min={1} /></div>
               <div><label className="text-sm font-medium">Ketepatan GPS Min (meter)</label><Input type="number" value={form.gps_min_accuracy} onChange={e => setForm({ ...form, gps_min_accuracy: Number(e.target.value) })} min={1} /></div>
             </CardContent>

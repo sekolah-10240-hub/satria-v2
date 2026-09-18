@@ -108,17 +108,18 @@ const SatriaBranding = {
     const settings = await this.loadSettings();
     if (!settings) return null;
 
-    if (settings.school_name) {
-      this.applySchoolName(settings.school_name, opts.schoolNameId || 'school-name');
-    }
+    const schoolName =
+      !settings.school_name || settings.school_name === 'Sekolah Menengah SATRIA'
+        ? 'SMK SEMOP DARO'
+        : settings.school_name;
+    this.applySchoolName(schoolName, opts.schoolNameId || 'school-name');
 
-    if (settings.school_logo) {
-      const containers = opts.logoContainers || [];
-      containers.forEach((sel) => {
-        const el = typeof sel === 'string' ? document.querySelector(sel) : sel;
-        this.applyLogo(settings.school_logo, el, opts.fallbackSelector || '.logo-fallback');
-      });
-    }
+    const schoolLogo = settings.school_logo?.trim() || '/assets/satria-logo.jpg';
+    const containers = opts.logoContainers || [];
+    containers.forEach((sel) => {
+      const el = typeof sel === 'string' ? document.querySelector(sel) : sel;
+      this.applyLogo(schoolLogo, el, opts.fallbackSelector || '.logo-fallback');
+    });
 
     this.applyPwaIcons(settings);
 

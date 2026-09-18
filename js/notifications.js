@@ -54,8 +54,34 @@ const SatriaNotifications = {
   },
 
   async requestPermission() {
-    if ('Notification' in window && Notification.permission === 'default') {
-      await Notification.requestPermission();
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+    if (Notification.permission === 'default') await Notification.requestPermission();
+    if (Notification.permission !== 'granted') return false;
+
+    try {
+      const configResponse = await fetch('/api/push-config');
+      if (!configResponse.ok) return false;
+      const { publicKey } = await configResponse.json();
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      const ready = await navigator.serviceWorker.ready;
+      let subscription = await ready.pushManager.getSubscription();
+      if (!subscription) {
+        const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
+        const raw = atob((publicKey + padding).replace(/-/g, '+').replace(/_/g, '/'));
+        const applicationServerKey = Uint8Array.from(raw, (char) => char.charCodeAt(0));
+        subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+      }
+      const session = SatriaAuth.getSession();
+      if (!session?.token) return false;
+      const response = await fetch('/api/push-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-satria-session': session.token },
+        body: JSON.stringify(subscription.toJSON()),
+      });
+      return response.ok;
+    } catch (error) {
+      console.warn('Pendaftaran push gagal:', error);
+      return false;
     }
   },
 

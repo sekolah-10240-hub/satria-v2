@@ -1,5 +1,5 @@
 /**
- * SATRIA WebAuthn Biometric Authentication
+ * SATRIA WebAuthn device authentication (biometric or device PIN/passcode)
  */
 const SatriaWebAuthn = {
   CRED_CACHE_PREFIX: 'satria_bio_creds_',
@@ -63,7 +63,7 @@ const SatriaWebAuthn = {
 
   async register(user) {
     if (!await this.isPlatformAuthenticatorAvailable()) {
-      throw new Error('Peranti anda tidak menyokong Face ID atau Fingerprint.');
+      throw new Error('Peranti anda tidak menyokong biometrik atau PIN/passcode peranti.');
     }
 
     const challenge = crypto.getRandomValues(new Uint8Array(32));
@@ -94,7 +94,7 @@ const SatriaWebAuthn = {
     };
 
     const credential = await navigator.credentials.create({ publicKey: options });
-    if (!credential) throw new Error('Pendaftaran biometrik dibatalkan.');
+    if (!credential) throw new Error('Pendaftaran biometrik/PIN peranti dibatalkan.');
 
     const credentialId = this.bufferToBase64(credential.rawId);
     const publicKey = this.bufferToBase64(credential.response.getPublicKey());
@@ -108,12 +108,12 @@ const SatriaWebAuthn = {
 
   async authenticate(user, prefetchedCredentials) {
     if (!await this.isPlatformAuthenticatorAvailable()) {
-      throw new Error('Peranti anda tidak menyokong Face ID atau Fingerprint.');
+      throw new Error('Peranti anda tidak menyokong biometrik atau PIN/passcode peranti.');
     }
 
     const credentials = prefetchedCredentials ?? await this.prefetchCredentials(user.id);
     if (!credentials.length) {
-      throw new Error('Biometrik belum didaftarkan pada peranti ini.');
+      throw new Error('Pengesahan biometrik/PIN peranti belum didaftarkan pada peranti ini.');
     }
 
     const challenge = crypto.getRandomValues(new Uint8Array(32));
@@ -131,7 +131,7 @@ const SatriaWebAuthn = {
     };
 
     const assertion = await navigator.credentials.get({ publicKey: options });
-    if (!assertion) throw new Error('Pengesahan biometrik dibatalkan.');
+    if (!assertion) throw new Error('Pengesahan biometrik/PIN peranti dibatalkan.');
 
     return { success: true, credentialId: this.bufferToBase64(assertion.rawId) };
   },
@@ -142,7 +142,7 @@ const SatriaWebAuthn = {
       return result;
     } catch (err) {
       if (err.name === 'NotAllowedError') {
-        throw new Error('Pengesahan biometrik ditolak. Sila cuba lagi.');
+        throw new Error('Pengesahan biometrik/PIN peranti ditolak. Sila cuba lagi.');
       }
       throw err;
     }

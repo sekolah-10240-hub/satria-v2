@@ -27,9 +27,27 @@ class SatriaDB {
       return null;
     }
     
+    const session = localStorage.getItem('satria_session');
+    let sessionToken = null;
+    try {
+      sessionToken = session ? JSON.parse(session).token : null;
+    } catch {
+      sessionToken = null;
+    }
+
     this.client = supabase.createClient(
       SATRIA_CONFIG.supabase.url,
-      SATRIA_CONFIG.supabase.anonKey
+      SATRIA_CONFIG.supabase.anonKey,
+      {
+        global: {
+          headers: sessionToken ? { 'x-satria-session': sessionToken } : {},
+        },
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      }
     );
     this.initialized = true;
     return this.client;
@@ -41,6 +59,12 @@ class SatriaDB {
       throw new Error('Supabase client not initialized');
     }
     return this.client;
+  }
+
+  refreshSessionClient() {
+    this.client = null;
+    this.initialized = false;
+    return this.init();
   }
 
   // Users
@@ -62,6 +86,42 @@ class SatriaDB {
       .eq('no_kp', noKp.replace(/[-\s]/g, ''))
       .maybeSingle();
     if (error) return null;
+    return data;
+  }
+
+  async ensureTeacherByIC(noKp) {
+    const cleanIC = noKp.replace(/[-\s]/g, '');
+    const existing = await this.getUserByICAny(cleanIC);
+    if (existing?.status === 'aktif') return existing;
+
+    if (existing) {
+      const { data, error } = await this.db
+        .from('users')
+        .update({ status: 'aktif', role: 'guru' })
+        .eq('id', existing.id)
+        .select()
+        .single();
+      if (error || !data) {
+        throw new Error(`Gagal memulihkan rekod guru: ${error?.message || 'rekod tidak ditemui'}`);
+      }
+      return data;
+    }
+
+    const { data, error } = await this.db
+      .from('users')
+      .insert({
+        nama: `Guru ${cleanIC}`,
+        no_kp: cleanIC,
+        role: 'guru',
+        status: 'aktif',
+      })
+      .select()
+      .single();
+    if (error || !data) {
+      const racedUser = await this.getUserByICAny(cleanIC);
+      if (racedUser?.status === 'aktif') return racedUser;
+      throw new Error(`Gagal mencipta rekod guru: ${error?.message || 'rekod tidak dikembalikan'}`);
+    }
     return data;
   }
 
@@ -387,12 +447,25 @@ class SatriaDB {
 
   // Leave / Cuti & Tugas Rasmi
   async createLeaveRecord(record) {
-    const { data, error } = await this.db
-      .from('leave_records')
-      .insert(record)
-      .select()
-      .single();
-    return { data, error };
+    const session = SatriaAuth.getSession();
+    if (!session?.token) {
+      return { data: null, error: { message: 'Sesi anda telah tamat. Sila log masuk semula.' } };
+    }
+    const response = await fetch('/api/leave-record', {
+      method: 'POST',
+      headers: {
+        'x-satria-session': session.token,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(record),
+      cache: 'no-store',
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      const msg = body?.error || body?.message || `HTTP ${response.status}`;
+      return { data: null, error: { message: msg } };
+    }
+    return { data: body?.data ?? null, error: null };
   }
 
   async getLeaveRecordsByUser(userId, limit) {
@@ -458,6 +531,20 @@ class SatriaDB {
     return data || [];
   }
 
+  async getAnnouncements(userId) {
+    const user = await this.getUserById(userId);
+    if (!user) return [];
+    const today = new Date().toISOString().slice(0, 10);
+    const { data } = await this.db
+      .from('announcements')
+      .select('*')
+      .eq('status', 'aktif')
+      .or(`sasaran.eq.semua,sasaran.eq.${user.kategori},and(sasaran.eq.individu,target_user_id.eq.${userId})`)
+      .or(`expires_at.is.null,expires_at.gte.${today}`)
+      .order('created_at', { ascending: false });
+    return data || [];
+  }
+
   async markNotificationRead(id) {
     await this.db.from('notifications').update({ read: true }).eq('id', id);
   }
@@ -505,13 +592,27 @@ class SatriaDB {
       ? crypto.randomUUID() 
       : 'sess_' + Date.now().toString(36) + Math.random().toString(36).substring(2);
     const token = randomUUID;
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    await this.db.from('sessions').insert({
-      user_id: userId,
-      device_id: deviceId,
-      token,
-      expires_at: expiresAt
+    // Keep a normal login usable across school days without reviving expired tokens.
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const response = await fetch(`${SATRIA_CONFIG.supabase.url}/rest/v1/sessions`, {
+      method: 'POST',
+      headers: {
+        apikey: SATRIA_CONFIG.supabase.anonKey,
+        Authorization: `Bearer ${SATRIA_CONFIG.supabase.anonKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify({ user_id: userId, device_id: deviceId, token, expires_at: expiresAt }),
+      cache: 'no-store',
     });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(`Gagal mencipta sesi: ${body?.message || body?.details || `HTTP ${response.status}`}`);
+    }
+    const created = Array.isArray(body) ? body[0] : body;
+    if (!created || created.user_id !== userId || created.token !== token) {
+      throw new Error('Gagal mencipta sesi: Supabase tidak mengembalikan row session yang sah.');
+    }
     return token;
   }
 

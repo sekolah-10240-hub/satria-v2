@@ -8,7 +8,7 @@ import { getAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
   FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText,
-  Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Menu, X, LogOut,
+  Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, BellRing,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -41,6 +41,7 @@ const menuItems = [
     icon: Bell,
     items: [
       { label: 'Notifikasi', href: '/notifications', icon: Bell },
+      { label: 'Pengurusan Reminder', href: '/reminder-settings', icon: BellRing },
       { label: 'Pengumuman', href: '/announcements', icon: Megaphone },
     ],
   },
@@ -53,6 +54,7 @@ const menuItems = [
       { label: 'Pengurusan Data', href: '/data-management', icon: Database },
       { label: 'Log Aktiviti', href: '/audit-log', icon: ScrollText },
       { label: 'Tetapan', href: '/settings', icon: Settings },
+      { label: 'Pengurusan Takwim', href: '/calendar', icon: CalendarDays },
     ],
   },
 ];

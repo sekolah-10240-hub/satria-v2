@@ -2,6 +2,45 @@
  * SATRIA — shared teacher PWA chrome
  */
 const SatriaTeacherShell = {
+  renderDesktopNav(active, unread = 0) {
+    const items = [
+      { id: 'home', href: 'dashboard.html', label: 'Utama', icon: 'home' },
+      { id: 'history', href: 'history.html', label: 'Rekod', icon: 'clipboard' },
+      { id: 'notif', href: 'notifications.html', label: 'Notifikasi', icon: 'bell', badge: unread },
+      { id: 'profile', href: 'profile.html', label: 'Profil', icon: 'user' },
+    ];
+
+    return `<aside class="sidebar teacher-desktop-sidebar">
+      <nav class="sidebar-nav" aria-label="Menu Guru">
+        <div class="sidebar-section">Menu Guru</div>
+        ${items.map((item) => `
+          <a href="${item.href}" class="sidebar-link${active === item.id ? ' active' : ''}"${active === item.id ? ' aria-current="page"' : ''}>
+            <span class="icon">${SatriaIcons[item.icon](20)}</span>
+            <span>${item.label}</span>
+            ${item.badge > 0 ? `<span class="teacher-sidebar-badge">${item.badge > 9 ? '9+' : item.badge}</span>` : ''}
+          </a>
+        `).join('')}
+      </nav>
+    </aside>`;
+  },
+
+  mountDesktopNav(active, unread = 0) {
+    document.querySelector('.teacher-desktop-sidebar')?.remove();
+
+    const main = document.querySelector('main.main-content');
+    if (!main) return;
+
+    let layout = document.querySelector('.app-layout');
+    if (!layout) {
+      layout = document.createElement('div');
+      layout.className = 'app-layout';
+      main.parentNode.insertBefore(layout, main);
+      layout.appendChild(main);
+    }
+
+    layout.insertAdjacentHTML('afterbegin', this.renderDesktopNav(active, unread));
+  },
+
   renderBottomNav(active, unread = 0) {
     const items = [
       { id: 'home', href: 'dashboard.html', label: 'Utama', icon: 'home' },
@@ -57,9 +96,14 @@ const SatriaTeacherShell = {
   },
 
   initChrome(active, unread = 0) {
+    this.mountDesktopNav(active, unread);
     this.mountBottomNav(active, unread);
     this.mountLogoutInHeader();
     this.bindLogout();
+    // Re-register an existing browser permission with the server on each teacher page.
+    if (window.SatriaNotifications && Notification.permission === 'granted') {
+      SatriaNotifications.requestPermission().catch((error) => console.warn('Push sync gagal:', error));
+    }
     this.startPunchOutReminder();
   },
 
@@ -102,16 +146,21 @@ const SatriaTeacherShell = {
     }
 
     const check = SatriaGeofencing.isWithinRadius(pos, school);
-    const radius = school.radius_meter || 100;
-    const buffer = Math.min(30, Math.round(radius * 0.2));
+    const radius = school.radius_meter || SATRIA_CONFIG.geofencing.defaultRadius || 100;
     const dist = check.distance;
+    const accuracy = Number.isFinite(pos.accuracy) ? pos.accuracy : null;
+    const maxAccuracy = SATRIA_CONFIG.geofencing.maxAccuracy || 50;
+    // GPS boleh tersasar terutama dalam bangunan; longgarkan jarak mengikut ketepatan (accuracy)
+    // supaya guru yang sebenarnya dalam kawasan tidak disalah anggap "luar kawasan".
+    const adjustedDist = accuracy ? Math.max(0, dist - accuracy) : dist;
+    const isUnreliable = accuracy !== null && accuracy > maxAccuracy && adjustedDist > radius;
 
-    if (check.within) {
+    if (adjustedDist <= radius) {
       statusEl.className = 'location-status dalam';
       statusEl.innerHTML = `${SatriaIcons.checkCircle(18)} Dalam kawasan sekolah`;
-    } else if (dist <= radius + buffer) {
+    } else if (isUnreliable) {
       statusEl.className = 'location-status hampir';
-      statusEl.innerHTML = `${SatriaIcons.alertTriangle(18)} Hampir kawasan sekolah`;
+      statusEl.innerHTML = `${SatriaIcons.alertTriangle(18)} Lokasi GPS tidak cukup tepat — cuba lagi`;
     } else {
       statusEl.className = 'location-status luar';
       statusEl.innerHTML = `${SatriaIcons.xCircle(18)} Luar kawasan sekolah`;
@@ -127,6 +176,36 @@ const SatriaTeacherShell = {
         <div class="location-item"><span class="label">Ketepatan</span><span class="value">±${Math.round(pos.accuracy)}m</span></div>
         <div class="location-item"><span class="label">Radius</span><span class="value">${radius}m</span></div>`;
     }
+
+    this.updateGpsDiagnostics(pos, school, dist, adjustedDist);
+  },
+
+  /** Sementara (siasatan GPS): panel diagnostik hanya untuk guru dalam SATRIA_CONFIG.debug.gpsUserIds */
+  updateGpsDiagnostics(pos, school, dist, adjustedDist) {
+    const panel = document.getElementById('gps-diag-panel');
+    const infoEl = document.getElementById('gps-diag-info');
+    if (!panel || !infoEl) return;
+
+    const user = window.SatriaAuth && SatriaAuth.getUser && SatriaAuth.getUser();
+    const enabled = window.SatriaUtils && SatriaUtils.isGpsDebugEnabled(user);
+    if (!enabled) {
+      panel.style.display = 'none';
+      return;
+    }
+
+    panel.style.display = 'block';
+    const radius = school.radius_meter || (window.SATRIA_CONFIG && SATRIA_CONFIG.geofencing.defaultRadius) || 100;
+    const within = adjustedDist <= radius;
+    const readingTime = pos.timestamp ? new Date(pos.timestamp) : new Date();
+
+    infoEl.innerHTML = `
+      <div class="location-item"><span class="label">Latitude</span><span class="value">${pos.latitude.toFixed(6)}</span></div>
+      <div class="location-item"><span class="label">Longitude</span><span class="value">${pos.longitude.toFixed(6)}</span></div>
+      <div class="location-item"><span class="label">GPS Accuracy</span><span class="value">±${Math.round(pos.accuracy || 0)}m</span></div>
+      <div class="location-item"><span class="label">Jarak dari sekolah</span><span class="value">${Math.round(dist)}m</span></div>
+      <div class="location-item"><span class="label">Koordinat sekolah</span><span class="value">${school.latitude.toFixed(6)}, ${school.longitude.toFixed(6)}</span></div>
+      <div class="location-item"><span class="label">Status</span><span class="value">${within ? 'Dalam kawasan sekolah' : 'Luar kawasan sekolah'}</span></div>
+      <div class="location-item"><span class="label">Masa bacaan GPS</span><span class="value">${readingTime.toLocaleTimeString('ms-MY')}</span></div>`;
   },
 
   setupPullRefresh(onRefresh) {
