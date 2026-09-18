@@ -587,32 +587,26 @@ class SatriaDB {
 
   // Sessions
   async createSession(userId, deviceId) {
-    // Fallback untuk older browsers yang tidak support crypto.randomUUID()
-    const randomUUID = typeof crypto !== 'undefined' && crypto.randomUUID 
-      ? crypto.randomUUID() 
-      : 'sess_' + Date.now().toString(36) + Math.random().toString(36).substring(2);
-    const token = randomUUID;
-    const expiresAt = new Date(Date.now() + 23 * 60 * 60 * 1000).toISOString();
-    const response = await fetch(`${SATRIA_CONFIG.supabase.url}/rest/v1/sessions`, {
+    const response = await fetch('/api/session', {
       method: 'POST',
       headers: {
-        apikey: SATRIA_CONFIG.supabase.anonKey,
-        Authorization: `Bearer ${SATRIA_CONFIG.supabase.anonKey}`,
         'Content-Type': 'application/json',
-        Prefer: 'return=representation',
       },
-      body: JSON.stringify({ user_id: userId, device_id: deviceId, token, expires_at: expiresAt }),
+      body: JSON.stringify({ userId, deviceId }),
       cache: 'no-store',
     });
+
     const body = await response.json().catch(() => null);
+
     if (!response.ok) {
-      throw new Error(`Gagal mencipta sesi: ${body?.message || body?.details || `HTTP ${response.status}`}`);
+      throw new Error(`Gagal mencipta sesi: ${body?.error || body?.message || `HTTP ${response.status}`}`);
     }
-    const created = Array.isArray(body) ? body[0] : body;
-    if (!created || created.user_id !== userId || created.token !== token) {
-      throw new Error('Gagal mencipta sesi: Supabase tidak mengembalikan row session yang sah.');
+
+    if (!body?.token) {
+      throw new Error('Gagal mencipta sesi: server tidak mengembalikan token sesi yang sah.');
     }
-    return token;
+
+    return body.token;
   }
 
   async validateSession(token) {
