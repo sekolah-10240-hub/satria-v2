@@ -2,7 +2,18 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "builds": [
-    { "src": "api/**/*.js", "use": "@vercel/node" },
+    { "src": "api/admin/calendar.js", "use": "@vercel/node" },
+    { "src": "api/admin/leave.js", "use": "@vercel/node" },
+    { "src": "api/admin/push-notification.js", "use": "@vercel/node" },
+    { "src": "api/admin/reminders.js", "use": "@vercel/node" },
+    { "src": "api/admin/session.js", "use": "@vercel/node" },
+    { "src": "api/admin/test-reminder.js", "use": "@vercel/node" },
+    { "src": "api/leave-record.js", "use": "@vercel/node" },
+    { "src": "api/manifest.js", "use": "@vercel/node" },
+    { "src": "api/push-config.js", "use": "@vercel/node" },
+    { "src": "api/push-subscription.js", "use": "@vercel/node" },
+    { "src": "api/reminders.js", "use": "@vercel/node" },
+    { "src": "api/session.js", "use": "@vercel/node" },
     { "src": "package.json", "use": "@vercel/static-build", "config": { "distDir": "public" } }
   ],
   "routes": [
