@@ -75,7 +75,7 @@ Di **GitHub Desktop**:
 
 | Name | Value |
 |------|-------|
-| `NEXT_PUBLIC_SUPABASE_URL` | `https://yjlhnmdgdincxtlhkwvw.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://nwteasmqpclaequuzdbl.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key anda |
 
 5. Klik **Deploy**

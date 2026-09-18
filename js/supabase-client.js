@@ -592,8 +592,7 @@ class SatriaDB {
       ? crypto.randomUUID() 
       : 'sess_' + Date.now().toString(36) + Math.random().toString(36).substring(2);
     const token = randomUUID;
-    // Keep a normal login usable across school days without reviving expired tokens.
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + 23 * 60 * 60 * 1000).toISOString();
     const response = await fetch(`${SATRIA_CONFIG.supabase.url}/rest/v1/sessions`, {
       method: 'POST',
       headers: {

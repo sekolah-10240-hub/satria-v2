@@ -44,7 +44,7 @@ module.exports = async (req, res) => {
 
     const now = malaysiaNow();
     const [settings, weekly, calendar] = await Promise.all([
-      supabaseRequest('notification_settings?select=*&notification_type=eq.scheduled_reminder&enabled=eq.true'),
+      supabaseRequest('notification_settings?select=*&enabled=eq.true'),
       supabaseRequest(`notification_weekly_schedule?select=*&day_of_week=eq.${now.day}&limit=1`),
       supabaseRequest(`school_calendar?select=*&calendar_date=eq.${now.date}&limit=1`),
     ]);
@@ -54,33 +54,62 @@ module.exports = async (req, res) => {
 
     const currentMinutes = Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3, 5));
     const activeSettings = settings.filter((item) => {
+      if (!['punch_in_reminder', 'scheduled_reminder'].includes(item.notification_type)) return false;
       const reminderTime = String(item.reminder_time).slice(0, 5);
       const reminderMinutes = Number(reminderTime.slice(0, 2)) * 60 + Number(reminderTime.slice(3, 5));
       return reminderMinutes <= currentMinutes;
     });
-    if (!activeSettings.length) return json(res, 200, { ok: true, sent: 0, skipped: 'no_schedule', date: now.date });
 
-    const users = await supabaseRequest('users?select=id,nama,role,kategori,status&status=eq.aktif');
+    if (!activeSettings.length) {
+      return json(res, 200, { ok: true, sent: 0, skipped: 'no_schedule', date: now.date });
+    }
+
+    const users = await supabaseRequest(
+      'users?select=id,nama,role,kategori,status&status=eq.aktif&role=neq.admin'
+    );
+
     const targetMap = new Map();
+
     for (const setting of activeSettings) {
       for (const user of users) {
-        const matches = setting.recipient_mode === 'semua'
-          || (setting.recipient_mode === 'individu' && user.id === setting.recipient_user_id)
-          || (setting.recipient_mode === 'guru' && (user.kategori || user.role) === 'guru')
-          || (setting.recipient_mode === 'akp' && (user.kategori || user.role) === 'akp');
-        if (matches) targetMap.set(`${setting.id}:${user.id}`, { setting, user });
+        const userRole = user.kategori || user.role;
+        let matches = false;
+
+        if (setting.notification_type === 'punch_in_reminder') {
+          matches = userRole === setting.role;
+        } else {
+          const mode = setting.recipient_mode || 'semua';
+          matches =
+            mode === 'semua' ||
+            (mode === 'individu' && user.id === setting.recipient_user_id) ||
+            (mode === 'guru' && userRole === 'guru') ||
+            (mode === 'akp' && userRole === 'akp');
+        }
+
+        if (!matches) continue;
+
+        const deliveryType = setting.notification_type === 'scheduled_reminder'
+          ? `scheduled_reminder:${setting.id}`
+          : 'punch_in_reminder';
+
+        targetMap.set(`${deliveryType}:${user.id}`, { setting, user, deliveryType });
       }
     }
+
     const targets = [...targetMap.values()];
-    if (!targets.length) return json(res, 200, { ok: true, sent: 0, skipped: 'no_users', date: now.date });
+    if (!targets.length) {
+      return json(res, 200, { ok: true, sent: 0, skipped: 'no_users', date: now.date });
+    }
 
     const userIds = [...new Set(targets.map(({ user }) => user.id))];
     const [attendance, subscriptions] = await Promise.all([
       supabaseRequest(`attendance?select=user_id&tarikh=eq.${now.date}&punch_type=eq.masuk_sekolah&user_id=in.(${userIds.join(',')})`),
       supabaseRequest(`push_subscriptions?select=*&enabled=eq.true&user_id=in.(${userIds.join(',')})`),
     ]);
+
     const punched = new Set((attendance || []).map((item) => item.user_id));
     const subscriptionsByUser = new Map();
+
     for (const subscription of subscriptions || []) {
       const list = subscriptionsByUser.get(subscription.user_id) || [];
       list.push(subscription);
@@ -93,43 +122,78 @@ module.exports = async (req, res) => {
         dry_run: true,
         date: now.date,
         time: now.time,
-        recipient_modes: activeSettings.map((item) => item.recipient_mode),
-        eligible_users: targets.filter(({ user }) => !punched.has(user.id) && (subscriptionsByUser.get(user.id) || []).length).length,
+        due_types: [...new Set(activeSettings.map((item) => item.notification_type))],
+        due_roles: [...new Set(activeSettings.filter((item) => item.notification_type === 'punch_in_reminder').map((item) => item.role))],
+        recipient_modes: activeSettings.filter((item) => item.notification_type === 'scheduled_reminder').map((item) => item.recipient_mode || 'semua'),
+        eligible_users: targets.filter(({ user }) =>
+          !punched.has(user.id) && (subscriptionsByUser.get(user.id) || []).length
+        ).length,
       });
     }
 
     let sent = 0;
-    for (const { setting, user } of targets) {
+
+    for (const { setting, user, deliveryType } of targets) {
       if (punched.has(user.id)) continue;
+
       const userSubscriptions = subscriptionsByUser.get(user.id) || [];
       if (!userSubscriptions.length) continue;
+
       const claimed = await supabaseRequest('reminder_deliveries', {
         method: 'POST',
         headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
-        body: JSON.stringify({ user_id: user.id, reminder_date: now.date, notification_type: `scheduled_reminder:${setting.id}` }),
+        body: JSON.stringify({
+          user_id: user.id,
+          reminder_date: now.date,
+          notification_type: deliveryType,
+        }),
       });
+
       if (!claimed?.length) continue;
 
-      const message = renderMessage(setting.message, user, String(setting.reminder_time).slice(0, 5), now.date);
+      const message = renderMessage(
+        setting.message,
+        user,
+        String(setting.reminder_time).slice(0, 5),
+        now.date
+      );
+
       await supabaseRequest('notifications', {
         method: 'POST',
         headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ user_id: user.id, title: 'Peringatan Punch In', message, type: 'punch_in_reminder' }),
+        body: JSON.stringify({
+          user_id: user.id,
+          title: 'Peringatan Punch In',
+          message,
+          type: 'punch_in_reminder',
+        }),
       });
 
       for (const subscription of userSubscriptions) {
         try {
-          await webpush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify({ title: 'Peringatan Punch In', body: message }));
+          await webpush.sendNotification(
+            {
+              endpoint: subscription.endpoint,
+              keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+            },
+            JSON.stringify({ title: 'Peringatan Punch In', body: message })
+          );
         } catch (error) {
           if (error.statusCode === 404 || error.statusCode === 410) {
-            await supabaseRequest(`push_subscriptions?id=eq.${subscription.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ enabled: false }) });
+            await supabaseRequest(`push_subscriptions?id=eq.${subscription.id}`, {
+              method: 'PATCH',
+              headers: { Prefer: 'return=minimal' },
+              body: JSON.stringify({ enabled: false }),
+            });
           } else {
             console.error('Push gagal:', error.message);
           }
         }
       }
+
       sent += 1;
     }
+
     return json(res, 200, { ok: true, sent, date: now.date, time: now.time });
   } catch (error) {
     return handleError(res, error);

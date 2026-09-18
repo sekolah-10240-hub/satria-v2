@@ -19,7 +19,7 @@ Migration ini mencipta konfigurasi reminder, jadual mingguan, takwim sekolah, pu
 Tetapkan environment variables pada projek Vercel yang menggunakan root repository:
 
 ```text
-SUPABASE_URL=https://yjlhnmdgdincxtlhkwvw.supabase.co
+SUPABASE_URL=https://nwteasmqpclaequuzdbl.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<Supabase service role key>
 VAPID_SUBJECT=mailto:admin@example.com
 VAPID_PUBLIC_KEY=<VAPID public key>
@@ -73,7 +73,7 @@ curl --fail -H "Authorization: Bearer $REMINDER_CRON_SECRET" \
 Pastikan projek admin panel menggunakan:
 
 ```text
-NEXT_PUBLIC_SUPABASE_URL=https://yjlhnmdgdincxtlhkwvw.supabase.co
+NEXT_PUBLIC_SUPABASE_URL=https://nwteasmqpclaequuzdbl.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<Supabase anon key>
 NEXT_PUBLIC_SATRIA_API_URL=https://satria-v2.vercel.app
 ```

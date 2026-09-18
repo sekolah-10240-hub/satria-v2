@@ -32,7 +32,7 @@ cp .env.local.example .env.local
 Edit `.env.local`:
 
 ```
-NEXT_PUBLIC_SUPABASE_URL=https://yjlhnmdgdincxtlhkwvw.supabase.co
+NEXT_PUBLIC_SUPABASE_URL=https://nwteasmqpclaequuzdbl.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
 ```
 
