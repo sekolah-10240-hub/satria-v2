@@ -175,28 +175,7 @@ const SatriaPunch = {
       throw new Error('Punch ditolak. Anda berada di luar radius lokasi.');
     }
 
-    // 5. Selfie
-    SatriaUtils.hideLoading();
-    let selfieUrl = null;
-    let offlineSelfieBlob = null;
-    if (settings?.selfie_required !== false) {
-      try {
-        const blob = await SatriaCamera.takeSelfieModal();
-        if (offlineMode) {
-          offlineSelfieBlob = blob;
-          SatriaUtils.showLoading('Menyimpan punch offline...');
-        } else {
-          SatriaUtils.showLoading('Memuat naik selfie...');
-          selfieUrl = await satriaDB.uploadSelfie(user.id, blob);
-          if (!selfieUrl) throw new Error('Gagal memuat naik selfie.');
-        }
-      } catch (err) {
-        SatriaUtils.hideLoading();
-        if (err.message !== 'Selfie dibatalkan.') throw err;
-        throw new Error('Selfie diperlukan untuk punch kehadiran.');
-      }
-    }
-    // 6. Check late
+    // 5. Check late
     const now = new Date();
     const schoolStart = new Date();
 
@@ -228,7 +207,7 @@ const SatriaPunch = {
       location_id: matchedLocation.id,
       punch_type: punchType,
       status,
-      selfie_url: selfieUrl,
+      selfie_url: null,
       device_id: deviceId
     };
     SatriaUtils.gpsDebugLog('punch_record', user, {
@@ -245,8 +224,7 @@ const SatriaPunch = {
 
     if (offlineMode) {
       await SatriaOfflinePunch.savePending({
-        record,
-        selfieBlob: offlineSelfieBlob
+        record
       });
 
       SatriaUtils.hideLoading();
