@@ -20,6 +20,7 @@ const menuItems = [
     icon: Users,
     items: [
       { label: 'Pengguna', href: '/users', icon: Users },
+    { label: 'Permohonan Akaun', href: '/account-requests', icon: Users },
       { label: 'Kehadiran', href: '/attendance', icon: Clock },
       { label: 'Waktu Bekerja', href: '/work-hours', icon: Clock },
       { label: 'GPS & Geofencing', href: '/locations', icon: MapPin },
