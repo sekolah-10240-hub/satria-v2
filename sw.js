@@ -2,7 +2,7 @@
  * SATRIA Service Worker
  * Progressive Web App - Offline Support
  */
-const CACHE_NAME = 'satria-v2.2.7';
+const CACHE_NAME = 'satria-v2.2.8';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -22,7 +22,9 @@ const STATIC_ASSETS = [
   '/js/geofencing.js',
   '/js/map.js',
   '/js/camera.js',
+  '/js/offline-punch.js',
   '/js/punch.js',
+  '/js/teacher-dashboard.js',
   '/js/notifications.js',
   '/js/device.js',
   '/js/reports.js',
