@@ -138,7 +138,7 @@ const SatriaPunch = {
     }
 
     // 4. Geofencing
-    const locations = offlineMode ? cachedLocations : await satriaDB.getActiveLocations();
+    const locations = cachedLocations;
     const relevantLocations = SatriaGeofencing.getLocationForPunchType(punchType, locations);
 
     let matchedLocation = null;
