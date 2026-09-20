@@ -200,6 +200,79 @@ try {
     return items.length;
   }
 
+  async function syncPending(userId = null) {
+    if (!navigator.onLine) {
+      return { synced: 0, failed: 0, remaining: await countPending(userId) };
+    }
+
+    const items = await getPending(userId);
+    let synced = 0;
+    let failed = 0;
+
+    for (const item of items) {
+      try {
+        const check = await satriaDB.getAttendanceForOfflineSync(
+          item.user_id,
+          item.record.tarikh
+        );
+
+        if (check.error) {
+          throw new Error('Gagal menyemak rekod kehadiran sedia ada.');
+        }
+
+        const duplicate = check.data.some(
+          (record) => record.punch_type === item.punch_type
+        );
+
+        if (duplicate) {
+          await removePending(item.offline_id);
+          synced++;
+          continue;
+        }
+
+        let selfieUrl = item.record.selfie_url || null;
+
+        if (!selfieUrl && item.selfie_blob) {
+          selfieUrl = await satriaDB.uploadSelfie(
+            item.user_id,
+            item.selfie_blob
+          );
+
+          if (!selfieUrl) {
+            throw new Error('Gagal memuat naik selfie offline.');
+          }
+
+          item.record.selfie_url = selfieUrl;
+
+          await updatePending(item.offline_id, {
+            record: item.record
+          });
+        }
+
+        const { error } = await satriaDB.createAttendance({
+          ...item.record,
+          selfie_url: selfieUrl
+        });
+
+        if (error) {
+          throw new Error('Gagal menyelaraskan rekod kehadiran offline.');
+        }
+
+        await removePending(item.offline_id);
+        synced++;
+      } catch (error) {
+        failed++;
+        await markError(item.offline_id, error);
+      }
+    }
+
+    return {
+      synced,
+      failed,
+      remaining: await countPending(userId)
+    };
+  }
+
   async function cachePunchContext(userId, context) {
     if (!userId || !context) {
       throw new Error('Konteks punch tidak lengkap.');
@@ -225,6 +298,7 @@ updatePending,
     setCache,
     getCache,
     countPending,
+      syncPending,
     cachePunchContext,
     getPunchContext
   };
