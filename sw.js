@@ -2,7 +2,7 @@
  * SATRIA Service Worker
  * Progressive Web App - Offline Support
  */
-const CACHE_NAME = 'satria-v2.2.8';
+const CACHE_NAME = 'satria-v2.2.9';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
   '/css/auth.css',
   '/css/dashboard.css',
   '/js/config.js',
+'/js/icons.js',
   '/js/utils.js',
   '/js/supabase-client.js',
   '/js/branding.js',
@@ -24,22 +25,37 @@ const STATIC_ASSETS = [
   '/js/camera.js',
   '/js/offline-punch.js',
   '/js/punch.js',
+'/js/leave.js',
   '/js/teacher-dashboard.js',
   '/js/notifications.js',
   '/js/device.js',
+'/js/location-tracker.js',
+'/js/teacher-shell.js',
   '/js/reports.js',
   '/js/admin.js',
-  '/assets/icons/icon-192.png',
+  '/vendor/supabase.js',
+'/vendor/leaflet.js',
+'/vendor/leaflet.css',
+'/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',
   '/pages/teacher/dashboard.html',
   '/pages/teacher/profile.html',
+'/pages/teacher/notifications.html',
+'/pages/teacher/history.html',
   '/pages/admin/dashboard.html'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(STATIC_ASSETS))
+      .then((cache) => Promise.all(
+      STATIC_ASSETS.map((asset) =>
+        cache.add(asset).catch((err) => {
+          console.warn('Cache asset failed:', asset, err);
+          return null;
+        })
+      )
+    ))
       .then(() => self.skipWaiting())
       .catch((err) => console.warn('Cache install partial fail:', err))
   );
