@@ -1,0 +1,194 @@
+/**
+ * SATRIA Offline Punch
+ * Local queue for attendance captured during network downtime.
+ * Does not replace the existing online punch flow.
+ */
+const SatriaOfflinePunch = (() => {
+  const DB_NAME = 'satria-offline';
+  const DB_VERSION = 1;
+  const STORE_PENDING = 'pending-punches';
+  const STORE_CACHE = 'offline-cache';
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) {
+        reject(new Error('IndexedDB tidak disokong pada peranti ini.'));
+        return;
+      }
+
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+      request.onupgradeneeded = () => {
+        const db = request.result;
+
+        if (!db.objectStoreNames.contains(STORE_PENDING)) {
+          const store = db.createObjectStore(STORE_PENDING, {
+            keyPath: 'offline_id'
+          });
+          store.createIndex('user_id', 'user_id', { unique: false });
+          store.createIndex('created_at', 'created_at', { unique: false });
+          store.createIndex('sync_status', 'sync_status', { unique: false });
+        }
+
+        if (!db.objectStoreNames.contains(STORE_CACHE)) {
+          db.createObjectStore(STORE_CACHE, {
+            keyPath: 'key'
+          });
+        }
+      };
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function requestToPromise(request) {
+    return new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function makeId() {
+    if (window.crypto?.randomUUID) {
+      return window.crypto.randomUUID();
+    }
+
+    return `offline-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+
+  async function savePending({ record, selfieBlob = null }) {
+    if (!record?.user_id || !record?.punch_type) {
+      throw new Error('Rekod offline tidak lengkap.');
+    }
+
+    const db = await openDB();
+
+    try {
+      const transaction = db.transaction(STORE_PENDING, 'readwrite');
+      const store = transaction.objectStore(STORE_PENDING);
+
+      const item = {
+        offline_id: makeId(),
+        user_id: record.user_id,
+        punch_type: record.punch_type,
+        record: {
+          ...record,
+          selfie_url: null
+        },
+        selfie_blob: selfieBlob,
+        created_at: new Date().toISOString(),
+        sync_status: 'pending',
+        sync_attempts: 0,
+        last_error: null
+      };
+
+      await requestToPromise(store.add(item));
+      return item;
+    } finally {
+      db.close();
+    }
+  }
+
+  async function getPending(userId = null) {
+    const db = await openDB();
+
+    try {
+      const transaction = db.transaction(STORE_PENDING, 'readonly');
+      const store = transaction.objectStore(STORE_PENDING);
+      const items = await requestToPromise(store.getAll());
+
+      return items
+        .filter((item) =>
+          item.sync_status === 'pending' &&
+          (!userId || item.user_id === userId)
+        )
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    } finally {
+      db.close();
+    }
+  }
+
+  async function removePending(offlineId) {
+    const db = await openDB();
+
+    try {
+      const transaction = db.transaction(STORE_PENDING, 'readwrite');
+      await requestToPromise(
+        transaction.objectStore(STORE_PENDING).delete(offlineId)
+      );
+    } finally {
+      db.close();
+    }
+  }
+
+  async function markError(offlineId, error) {
+    const db = await openDB();
+
+    try {
+      const transaction = db.transaction(STORE_PENDING, 'readwrite');
+      const store = transaction.objectStore(STORE_PENDING);
+      const item = await requestToPromise(store.get(offlineId));
+
+      if (!item) return;
+
+      item.sync_status = 'pending';
+      item.sync_attempts = (item.sync_attempts || 0) + 1;
+      item.last_error = error?.message || String(error);
+      item.last_attempt_at = new Date().toISOString();
+
+      await requestToPromise(store.put(item));
+    } finally {
+      db.close();
+    }
+  }
+
+  async function setCache(key, value) {
+    const db = await openDB();
+
+    try {
+      const transaction = db.transaction(STORE_CACHE, 'readwrite');
+      await requestToPromise(
+        transaction.objectStore(STORE_CACHE).put({
+          key,
+          value,
+          cached_at: new Date().toISOString()
+        })
+      );
+    } finally {
+      db.close();
+    }
+  }
+
+  async function getCache(key) {
+    const db = await openDB();
+
+    try {
+      const transaction = db.transaction(STORE_CACHE, 'readonly');
+      const item = await requestToPromise(
+        transaction.objectStore(STORE_CACHE).get(key)
+      );
+
+      return item || null;
+    } finally {
+      db.close();
+    }
+  }
+
+  async function countPending(userId = null) {
+    const items = await getPending(userId);
+    return items.length;
+  }
+
+  return {
+    savePending,
+    getPending,
+    removePending,
+    markError,
+    setCache,
+    getCache,
+    countPending
+  };
+})();
+
+window.SatriaOfflinePunch = SatriaOfflinePunch;
