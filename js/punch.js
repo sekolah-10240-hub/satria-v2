@@ -1,6 +1,23 @@
 /**
  * SATRIA Punch Attendance Module
  */
+function isPunchNetworkError(error) {
+  if (!error) return !navigator.onLine;
+
+  const message = String(
+    error.message || error.details || error.hint || error
+  ).toLowerCase();
+
+  return [
+    'failed to fetch',
+    'networkerror',
+    'network error',
+    'err_network',
+    'load failed',
+    'fetch failed'
+  ].some((text) => message.includes(text));
+}
+
 const SatriaPunch = {
   async execute(punchType) {
     const user = SatriaAuth.getUser();
@@ -237,7 +254,29 @@ const SatriaPunch = {
       return { offline: true, pending: true };
     }
 
-    const { data, error } = await satriaDB.createAttendance(record);
+    let data;
+    let error;
+
+    try {
+      ({ data, error } = await satriaDB.createAttendance(record));
+    } catch (err) {
+      if (!isPunchNetworkError(err)) throw err;
+      error = err;
+    }
+
+    if (error && isPunchNetworkError(error)) {
+      await SatriaOfflinePunch.savePending({ record });
+
+      SatriaUtils.hideLoading();
+      SatriaUtils.haptic(50);
+      SatriaUtils.showToast(
+        `${SatriaUtils.punchTypeLabel(punchType)} disimpan offline. Akan diselaraskan apabila internet kembali.`,
+        'success'
+      );
+
+      return { offline: true, pending: true };
+    }
+
     SatriaUtils.hideLoading();
 
     if (error) throw new Error('Gagal menyimpan rekod kehadiran.');
