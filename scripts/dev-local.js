@@ -5,7 +5,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const port = Number(process.env.PORT || 3001);
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff2': 'font/woff2' };
-const staticDirs = new Set(['js', 'css', 'pages', 'assets']);
+const staticDirs = new Set(['js', 'css', 'pages', 'assets', 'vendor']);
 const staticFiles = new Set(['index.html', 'offline.html', 'manifest.json', 'sw.js', 'service-worker.js']);
 const publicSupabase = {
   url: process.env.SUPABASE_URL,
