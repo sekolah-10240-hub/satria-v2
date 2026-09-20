@@ -113,6 +113,12 @@ const SatriaTeacherDashboard = {
     }
 
     const user = SatriaAuth.getUser();
+
+    // Sediakan konteks Offline Punch di belakang tabir semasa internet tersedia.
+    SatriaPunch.primeOfflineContext().catch((err) => {
+      console.warn('Offline punch cache prime failed:', err);
+    });
+
     // Leave forms must remain usable while dashboard data and GPS are loading.
     document.getElementById('btn-maklum-status')?.addEventListener('click', async () => {
       const btn = document.getElementById('btn-maklum-status');

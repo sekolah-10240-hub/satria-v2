@@ -19,6 +19,50 @@ function isPunchNetworkError(error) {
 }
 
 const SatriaPunch = {
+  async primeOfflineContext() {
+    if (!navigator.onLine || !window.SatriaOfflinePunch) return false;
+
+    const user = SatriaAuth.getUser();
+    if (!user) return false;
+
+    const deviceId = SatriaUtils.generateDeviceId();
+
+    try {
+      const [settingsCheck, deviceCheck, credentials, userCheck, locationCheck] =
+        await Promise.all([
+          satriaDB.getSettingsForOfflinePunch(),
+          satriaDB.checkDeviceForOfflinePunch(user.id, deviceId),
+          SatriaWebAuthn.prefetchCredentials(user.id),
+          satriaDB.getUserByIdForOfflinePunch(user.id),
+          satriaDB.getActiveLocationsForOfflinePunch()
+        ]);
+
+      if (
+        settingsCheck.error ||
+        deviceCheck.error ||
+        userCheck.error ||
+        locationCheck.error ||
+        !deviceCheck.registered ||
+        !settingsCheck.data ||
+        !userCheck.data ||
+        !locationCheck.data?.length
+      ) return false;
+
+      await SatriaOfflinePunch.cachePunchContext(user.id, {
+        settings: settingsCheck.data,
+        deviceOk: true,
+        deviceId,
+        userDetails: userCheck.data,
+        locations: locationCheck.data
+      });
+
+      return true;
+    } catch (err) {
+      console.warn('Offline punch cache prime failed:', err);
+      return false;
+    }
+  },
+
   async execute(punchType) {
     const user = SatriaAuth.getUser();
     if (!user) throw new Error('Sila log masuk terlebih dahulu.');
