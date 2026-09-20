@@ -180,6 +180,22 @@ const SatriaOfflinePunch = (() => {
     return items.length;
   }
 
+  async function cachePunchContext(userId, context) {
+    if (!userId || !context) {
+      throw new Error('Konteks punch tidak lengkap.');
+    }
+
+    return setCache(`punch-context:${userId}`, {
+      ...context,
+      user_id: userId
+    });
+  }
+
+  async function getPunchContext(userId) {
+    const cached = await getCache(`punch-context:${userId}`);
+    return cached?.value || null;
+  }
+
   return {
     savePending,
     getPending,
@@ -187,7 +203,9 @@ const SatriaOfflinePunch = (() => {
     markError,
     setCache,
     getCache,
-    countPending
+    countPending,
+    cachePunchContext,
+    getPunchContext
   };
 })();
 
