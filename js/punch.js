@@ -311,7 +311,27 @@ const SatriaPunch = {
 
   async getTodayStatus(userId) {
     const today = SatriaUtils.getToday();
-    const records = await satriaDB.getAttendanceByUser(userId, today);
+    const onlineRecords = await satriaDB.getAttendanceByUser(userId, today);
+    const pendingItems = await SatriaOfflinePunch.getPending(userId);
+
+    const pendingRecords = pendingItems
+      .map((item) => item.record)
+      .filter((record) => record?.tarikh === today);
+
+    const records = [...onlineRecords];
+
+    for (const record of pendingRecords) {
+      const duplicate = records.some(
+        (existing) => existing.punch_type === record.punch_type
+      );
+
+      if (!duplicate) {
+        records.push({
+          ...record,
+          offline_pending: true
+        });
+      }
+    }
 
     const hasMasuk = records.some((r) => r.punch_type === 'masuk_sekolah');
     const hasKeluar = records.some((r) => r.punch_type === 'keluar_sekolah');

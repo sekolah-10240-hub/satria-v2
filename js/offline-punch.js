@@ -8,6 +8,7 @@ const SatriaOfflinePunch = (() => {
   const DB_VERSION = 1;
   const STORE_PENDING = 'pending-punches';
   const STORE_CACHE = 'offline-cache';
+  let syncPromise = null;
 
   function openDB() {
     return new Promise((resolve, reject) => {
@@ -58,8 +59,18 @@ const SatriaOfflinePunch = (() => {
   }
 
   async function savePending({ record, selfieBlob = null }) {
-    if (!record?.user_id || !record?.punch_type) {
+    if (!record?.user_id || !record?.punch_type || !record?.tarikh) {
       throw new Error('Rekod offline tidak lengkap.');
+    }
+
+    const existing = await getPending(record.user_id);
+    const duplicate = existing.some((item) =>
+      item.record?.tarikh === record.tarikh &&
+      item.punch_type === record.punch_type
+    );
+
+    if (duplicate) {
+      throw new Error('Punch ini sudah disimpan offline dan sedang menunggu sync.');
     }
 
     const db = await openDB();
@@ -201,76 +212,88 @@ try {
   }
 
   async function syncPending(userId = null) {
-    if (!navigator.onLine) {
-      return { synced: 0, failed: 0, remaining: await countPending(userId) };
+    if (syncPromise) {
+      return syncPromise;
     }
 
-    const items = await getPending(userId);
-    let synced = 0;
-    let failed = 0;
+    syncPromise = (async () => {
+      if (!navigator.onLine) {
+        return { synced: 0, failed: 0, remaining: await countPending(userId) };
+      }
 
-    for (const item of items) {
-      try {
-        const check = await satriaDB.getAttendanceForOfflineSync(
-          item.user_id,
-          item.record.tarikh
-        );
+      const items = await getPending(userId);
+      let synced = 0;
+      let failed = 0;
 
-        if (check.error) {
-          throw new Error('Gagal menyemak rekod kehadiran sedia ada.');
-        }
-
-        const duplicate = check.data.some(
-          (record) => record.punch_type === item.punch_type
-        );
-
-        if (duplicate) {
-          await removePending(item.offline_id);
-          synced++;
-          continue;
-        }
-
-        let selfieUrl = item.record.selfie_url || null;
-
-        if (!selfieUrl && item.selfie_blob) {
-          selfieUrl = await satriaDB.uploadSelfie(
+      for (const item of items) {
+        try {
+          const check = await satriaDB.getAttendanceForOfflineSync(
             item.user_id,
-            item.selfie_blob
+            item.record.tarikh
           );
 
-          if (!selfieUrl) {
-            throw new Error('Gagal memuat naik selfie offline.');
+          if (check.error) {
+            throw new Error('Gagal menyemak rekod kehadiran sedia ada.');
           }
 
-          item.record.selfie_url = selfieUrl;
+          const duplicate = check.data.some(
+            (record) => record.punch_type === item.punch_type
+          );
 
-          await updatePending(item.offline_id, {
-            record: item.record
+          if (duplicate) {
+            await removePending(item.offline_id);
+            synced++;
+            continue;
+          }
+
+          let selfieUrl = item.record.selfie_url || null;
+
+          if (!selfieUrl && item.selfie_blob) {
+            selfieUrl = await satriaDB.uploadSelfie(
+              item.user_id,
+              item.selfie_blob
+            );
+
+            if (!selfieUrl) {
+              throw new Error('Gagal memuat naik selfie offline.');
+            }
+
+            item.record.selfie_url = selfieUrl;
+
+            await updatePending(item.offline_id, {
+              record: item.record
+            });
+          }
+
+          const { error } = await satriaDB.createAttendance({
+            ...item.record,
+            selfie_url: selfieUrl
           });
+
+          if (error) {
+            throw new Error('Gagal menyelaraskan rekod kehadiran offline.');
+          }
+
+          await removePending(item.offline_id);
+          synced++;
+        } catch (error) {
+          failed++;
+          await markError(item.offline_id, error);
         }
-
-        const { error } = await satriaDB.createAttendance({
-          ...item.record,
-          selfie_url: selfieUrl
-        });
-
-        if (error) {
-          throw new Error('Gagal menyelaraskan rekod kehadiran offline.');
-        }
-
-        await removePending(item.offline_id);
-        synced++;
-      } catch (error) {
-        failed++;
-        await markError(item.offline_id, error);
       }
-    }
 
-    return {
-      synced,
-      failed,
-      remaining: await countPending(userId)
-    };
+      return {
+        synced,
+        failed,
+        remaining: await countPending(userId)
+      };
+    })();
+
+    try {
+      return await syncPromise;
+    } finally {
+      syncPromise = null;
+    }
   }
 
   async function cachePunchContext(userId, context) {
