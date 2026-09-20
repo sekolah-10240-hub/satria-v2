@@ -88,7 +88,7 @@ const SatriaTeacherDashboard = {
 
   async init() {
     if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
-    
+
     const db = satriaDB.init();
     if (!db) {
       console.error('Supabase client initialization failed');
@@ -216,6 +216,28 @@ const SatriaTeacherDashboard = {
       await SatriaPunch.submitEmergency('masuk_sekolah', reason);
       await this.refresh(user);
     });
+
+    // Sync pending offline punches when connection is available
+    const syncOfflinePunches = async () => {
+      if (!navigator.onLine) return;
+
+      try {
+        const result = await SatriaOfflinePunch.syncPending(user.id);
+
+        if (result.synced > 0) {
+          SatriaUtils.showToast(
+            `${result.synced} rekod punch offline berjaya diselaraskan.`,
+            'success'
+          );
+          await this.refresh(user);
+        }
+      } catch (err) {
+        console.warn('Offline punch sync gagal:', err);
+      }
+    };
+
+    window.addEventListener('online', syncOfflinePunches);
+    syncOfflinePunches();
 
     SatriaNotifications.requestPermission();
     SatriaTeacherShell.setupPullRefresh(() => this.refresh(user));
