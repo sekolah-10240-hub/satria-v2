@@ -3,7 +3,7 @@
  */
 const SatriaWebAuthn = {
   CRED_CACHE_PREFIX: 'satria_bio_creds_',
-  CRED_CACHE_TTL: 24 * 60 * 60 * 1000,
+  CRED_CACHE_TTL: 96 * 60 * 60 * 1000,
 
   cacheCredentials(userId, credentials) {
     if (!credentials?.length) return;
