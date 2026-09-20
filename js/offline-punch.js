@@ -286,7 +286,16 @@ try {
 
   async function getPunchContext(userId) {
     const cached = await getCache(`punch-context:${userId}`);
-    return cached?.value || null;
+    if (!cached?.value || !cached.cached_at) return null;
+
+    const age = Date.now() - new Date(cached.cached_at).getTime();
+    const maxAge = 96 * 60 * 60 * 1000;
+
+    if (!Number.isFinite(age) || age < 0 || age > maxAge) {
+      return null;
+    }
+
+    return cached.value;
   }
 
   return {

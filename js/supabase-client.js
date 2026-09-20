@@ -135,6 +135,19 @@ class SatriaDB {
     return data;
   }
 
+  async getUserByIdForOfflinePunch(id) {
+    const { data, error } = await this.db
+      .from('users')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    return {
+      data,
+      error
+    };
+  }
+
   async getAllUsers() {
     const { data, error } = await this.db
       .from('users')
@@ -316,6 +329,19 @@ class SatriaDB {
     this._cache.locations = data || [];
     this._cache.locationsAt = Date.now();
     return this._cache.locations;
+  }
+
+  async getActiveLocationsForOfflinePunch() {
+    const { data, error } = await this.db
+      .from('locations')
+      .select('*')
+      .eq('status', 'aktif')
+      .order('nama_lokasi');
+
+    return {
+      data: data || [],
+      error
+    };
   }
 
   async getSchoolLocation() {
@@ -584,6 +610,19 @@ class SatriaDB {
     this._cache.settings = data;
     this._cache.settingsAt = Date.now();
     return data;
+  }
+
+  async getSettingsForOfflinePunch() {
+    const { data, error } = await this.db
+      .from('settings')
+      .select('*')
+      .limit(1)
+      .single();
+
+    return {
+      data,
+      error
+    };
   }
 
   async updateSettings(updates) {

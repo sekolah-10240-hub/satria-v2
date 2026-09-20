@@ -18,18 +18,41 @@ const SatriaPunch = {
 
       try {
         const onlineContext = await Promise.all([
-          satriaDB.getSettings(),
+          satriaDB.getSettingsForOfflinePunch(),
           satriaDB.checkDeviceForOfflinePunch(user.id, deviceId),
           SatriaWebAuthn.prefetchCredentials(user.id),
-          satriaDB.getUserById(user.id),
-          satriaDB.getActiveLocations()
+          satriaDB.getUserByIdForOfflinePunch(user.id),
+          satriaDB.getActiveLocationsForOfflinePunch()
         ]);
 
+        const settingsCheck = onlineContext[0];
         const deviceCheck = onlineContext[1];
-        [settings, , credentials, userDetails, cachedLocations] = onlineContext;
+        credentials = onlineContext[2];
+        const userCheck = onlineContext[3];
+        const locationCheck = onlineContext[4];
+
+        if (settingsCheck.error) {
+          throw new Error('OFFLINE_SETTINGS_CHECK_FAILED');
+        }
 
         if (deviceCheck.error) {
           throw new Error('OFFLINE_DEVICE_CHECK_FAILED');
+        }
+
+        if (userCheck.error) {
+          throw new Error('OFFLINE_USER_CHECK_FAILED');
+        }
+
+        if (locationCheck.error) {
+          throw new Error('OFFLINE_LOCATION_CHECK_FAILED');
+        }
+
+        settings = settingsCheck.data;
+        userDetails = userCheck.data;
+        cachedLocations = locationCheck.data;
+
+        if (!settings || !userDetails || !cachedLocations.length) {
+          throw new Error('OFFLINE_CONTEXT_INCOMPLETE');
         }
 
         deviceOk = deviceCheck.registered;
