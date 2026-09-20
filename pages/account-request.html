@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Permohonan Akaun Guru — SATRIA</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+  <main class="auth-page">
+    <div class="auth-container">
+      <div class="auth-logo"><h1>SATRIA</h1><p>Permohonan akaun guru baharu</p></div>
+      <div class="auth-card">
+        <p>Akaun hanya boleh digunakan selepas admin menyemak dan meluluskan permohonan anda. Akaun sedia ada tidak perlu memohon semula.</p>
+        <p id="request-message" role="status" aria-live="polite" style="margin:1rem 0">Menyemak ketersediaan…</p>
+        <form id="account-request-form" hidden>
+          <div class="form-group"><label class="form-label" for="nama">Nama penuh</label><input class="form-input" id="nama" name="nama" autocomplete="name" maxlength="255" required></div>
+          <div class="form-group"><label class="form-label" for="no_kp">No. kad pengenalan</label><input class="form-input" id="no_kp" name="no_kp" inputmode="numeric" maxlength="14" placeholder="000000-00-0000" required></div>
+          <div class="form-group"><label class="form-label" for="jawatan">Jawatan</label><input class="form-input" id="jawatan" name="jawatan" maxlength="255"></div>
+          <p class="form-hint">Isi sekurang-kurangnya telefon atau emel untuk dihubungi admin.</p>
+          <div class="form-group"><label class="form-label" for="telefon">Telefon</label><input class="form-input" type="tel" id="telefon" name="telefon" autocomplete="tel" maxlength="20"></div>
+          <div class="form-group"><label class="form-label" for="emel">Emel</label><input class="form-input" type="email" id="emel" name="emel" autocomplete="email" maxlength="255"></div>
+          <p class="form-hint">Maklumat ini digunakan oleh admin untuk mengesahkan identiti dan mengurus akaun anda.</p>
+          <button class="btn btn-primary btn-block" id="request-submit" type="submit">Hantar permohonan</button>
+        </form>
+        <a class="btn btn-ghost btn-block" href="/">Kembali ke log masuk</a>
+      </div>
+    </div>
+  </main>
+  <script src="/js/account-requests.js"></script>
+</body>
+</html>
