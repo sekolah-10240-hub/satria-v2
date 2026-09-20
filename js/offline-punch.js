@@ -122,6 +122,26 @@ const SatriaOfflinePunch = (() => {
     }
   }
 
+async function updatePending(offlineId, changes = {}) {
+const db = await openDB();
+
+try {
+  const transaction = db.transaction(STORE_PENDING, 'readwrite');
+  const store = transaction.objectStore(STORE_PENDING);
+  const item = await requestToPromise(store.get(offlineId));
+
+  if (!item) {
+    throw new Error('Rekod pending offline tidak dijumpai.');
+  }
+
+  Object.assign(item, changes);
+  await requestToPromise(store.put(item));
+  return item;
+} finally {
+  db.close();
+}
+}
+
   async function markError(offlineId, error) {
     const db = await openDB();
 
@@ -200,6 +220,7 @@ const SatriaOfflinePunch = (() => {
     savePending,
     getPending,
     removePending,
+updatePending,
     markError,
     setCache,
     getCache,

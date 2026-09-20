@@ -365,6 +365,17 @@ class SatriaDB {
     return data || [];
   }
 
+  async getAttendanceForOfflineSync(userId, date) {
+    const { data, error } = await this.db
+      .from('attendance')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('tarikh', date)
+      .order('masa');
+
+    return { data: data || [], error };
+  }
+
   async getAttendanceByDate(date) {
     const { data } = await this.db
       .from('attendance')
