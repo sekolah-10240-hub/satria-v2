@@ -217,6 +217,20 @@ const SatriaTeacherDashboard = {
       await this.refresh(user);
     });
 
+    const updateOfflineStatus = async () => {
+      const el = document.getElementById('offline-punch-status');
+      if (!el) return;
+
+      const count = await SatriaOfflinePunch.countPending(user.id);
+      if (count > 0) {
+        el.textContent = `⏳ ${count} rekod punch menunggu sync`;
+        el.style.display = 'block';
+      } else {
+        el.textContent = '';
+        el.style.display = 'none';
+      }
+    };
+
     // Sync pending offline punches when connection is available
     const syncOfflinePunches = async () => {
       if (!navigator.onLine) return;
@@ -230,6 +244,7 @@ const SatriaTeacherDashboard = {
             'success'
           );
           await this.refresh(user);
+        await updateOfflineStatus();
         }
       } catch (err) {
         console.warn('Offline punch sync gagal:', err);
@@ -238,6 +253,7 @@ const SatriaTeacherDashboard = {
 
     window.addEventListener('online', syncOfflinePunches);
     syncOfflinePunches();
+    updateOfflineStatus();
 
     SatriaNotifications.requestPermission();
     SatriaTeacherShell.setupPullRefresh(() => this.refresh(user));
