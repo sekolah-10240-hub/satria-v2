@@ -19,16 +19,25 @@ const SatriaPunch = {
       try {
         const onlineContext = await Promise.all([
           satriaDB.getSettings(),
-          satriaDB.isDeviceRegistered(user.id, deviceId),
+          satriaDB.checkDeviceForOfflinePunch(user.id, deviceId),
           SatriaWebAuthn.prefetchCredentials(user.id),
           satriaDB.getUserById(user.id),
           satriaDB.getActiveLocations()
         ]);
 
-        [settings, deviceOk, credentials, userDetails, cachedLocations] = onlineContext;
+        const deviceCheck = onlineContext[1];
+        [settings, , credentials, userDetails, cachedLocations] = onlineContext;
+
+        if (deviceCheck.error) {
+          throw new Error('OFFLINE_DEVICE_CHECK_FAILED');
+        }
+
+        deviceOk = deviceCheck.registered;
 
         if (!deviceOk) {
-          throw new Error('Peranti tidak berdaftar. Sila log masuk semula.');
+          const err = new Error('Peranti tidak berdaftar. Sila log masuk semula.');
+          err.code = 'DEVICE_NOT_REGISTERED';
+          throw err;
         }
 
         await SatriaOfflinePunch.cachePunchContext(user.id, {
@@ -39,8 +48,7 @@ const SatriaPunch = {
           locations: cachedLocations
         });
       } catch (err) {
-        if (navigator.onLine &&
-            err?.message === 'Peranti tidak berdaftar. Sila log masuk semula.') {
+        if (err?.code === 'DEVICE_NOT_REGISTERED') {
           throw err;
         }
 

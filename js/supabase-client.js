@@ -204,6 +204,21 @@ class SatriaDB {
     return !!data;
   }
 
+  async checkDeviceForOfflinePunch(userId, deviceId) {
+    const { data, error } = await this.db
+      .from('devices')
+      .select('id, status')
+      .eq('user_id', userId)
+      .eq('device_id', deviceId)
+      .eq('status', 'aktif')
+      .maybeSingle();
+
+    return {
+      registered: !!data,
+      error
+    };
+  }
+
   async deactivateDevice(id) {
     return this.db.from('devices').update({ status: 'tidak_aktif' }).eq('id', id);
   }
