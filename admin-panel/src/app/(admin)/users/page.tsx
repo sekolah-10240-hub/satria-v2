@@ -60,6 +60,10 @@ export default function UsersPage() {
       return;
     }
 
+      if (editing) {
+        alert(`DEBUG Supabase: dihantar=${form.biometric_exemption}, disimpan=${result.data?.biometric_exemption}`);
+      }
+
     setShowForm(false);
     setEditing(null);
     setForm({ nama: '', no_kp: '', jawatan: '', kategori: 'guru', bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false });
