@@ -373,7 +373,15 @@ const SatriaPunch = {
   async getTodayStatus(userId) {
     const today = SatriaUtils.getToday();
     const onlineRecords = await satriaDB.getAttendanceByUser(userId, today);
-    const pendingItems = await SatriaOfflinePunch.getPending(userId);
+
+    // Offline storage tidak boleh menghalang fungsi Punch online.
+    // Jika IndexedDB gagal, gunakan rekod server seperti tingkah laku asal.
+    let pendingItems = [];
+    try {
+      pendingItems = await SatriaOfflinePunch.getPending(userId);
+    } catch (err) {
+      console.warn('Gagal membaca rekod punch offline; guna rekod server sahaja:', err);
+    }
 
     const pendingRecords = pendingItems
       .map((item) => item.record)

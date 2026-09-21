@@ -72,18 +72,33 @@ const SatriaTeacherDashboard = {
     const el = document.getElementById('offline-punch-status');
     if (!el || !window.SatriaOfflinePunch) return;
 
-    const count = await SatriaOfflinePunch.countPending(userId);
+    try {
+      const count = await SatriaOfflinePunch.countPending(userId);
 
-    if (count > 0) {
-      el.textContent = `⏳ ${count} rekod punch menunggu sync`;
-      el.style.display = 'block';
-    } else {
+      if (count > 0) {
+        el.textContent = `⏳ ${count} rekod punch menunggu sync`;
+        el.style.display = 'block';
+      } else {
+        el.textContent = '';
+        el.style.display = 'none';
+      }
+    } catch (err) {
+      console.warn('Gagal membaca status punch offline:', err);
       el.textContent = '';
       el.style.display = 'none';
     }
   },
 
   async refresh(user) {
+    // Jika online, selaraskan rekod offline dahulu sebelum menentukan status butang.
+    if (navigator.onLine && window.SatriaOfflinePunch) {
+      try {
+        await SatriaOfflinePunch.syncPending(user.id);
+      } catch (err) {
+        console.warn('Offline punch sync sebelum refresh gagal:', err);
+      }
+    }
+
     const status = await SatriaPunch.getTodayStatus(user.id);
     const pill = document.getElementById('status-pill');
     const icon = document.getElementById('status-icon');
