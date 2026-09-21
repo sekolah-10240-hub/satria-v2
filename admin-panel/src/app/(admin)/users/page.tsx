@@ -50,11 +50,16 @@ export default function UsersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editing) {
-      await updateUser(editing.id, form);
-    } else {
-      await createUser({ ...form, no_kp: form.no_kp.replace(/\D/g, '') });
+
+    const result = editing
+      ? await updateUser(editing.id, form)
+      : await createUser({ ...form, no_kp: form.no_kp.replace(/\D/g, '') });
+
+    if (result.error) {
+      alert(`Kemaskini pengguna gagal: ${result.error.message}`);
+      return;
     }
+
     setShowForm(false);
     setEditing(null);
     setForm({ nama: '', no_kp: '', jawatan: '', kategori: 'guru', bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false });
