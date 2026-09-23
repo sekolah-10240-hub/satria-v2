@@ -155,7 +155,7 @@ async function handlePushSubscription(req, res) {
     if (!session || new Date(session.expires_at) <= new Date()) return json(res, 401, { error: 'Sesi SATRIA telah luput.' });
     const body = req.body && typeof req.body === 'object' ? req.body : JSON.parse(req.body || '{}');
     if (!body.endpoint || !body.keys?.p256dh || !body.keys?.auth) return json(res, 400, { error: 'Subscription tidak lengkap.' });
-    await supabaseRequest('push_subscriptions', {
+    await supabaseRequest('push_subscriptions?on_conflict=user_id,endpoint', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify({
