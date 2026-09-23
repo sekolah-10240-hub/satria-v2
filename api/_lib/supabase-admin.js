@@ -7,25 +7,36 @@ function requireServiceKey() {
 
 async function supabaseRequest(path, options = {}) {
   requireServiceKey();
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    ...options,
-    headers: {
-      apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-  });
-  const text = await response.text();
-  let body = null;
-  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) {
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      ...options,
+      headers: {
+        apikey: SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    });
+
+    const text = await response.text();
+    let body = null;
+    try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+
+    if (response.ok) return body;
+
     const message = body?.message || body?.hint || body?.details || text || `Supabase HTTP ${response.status}`;
+    const jwtIssuedAtFuture = response.status === 401 && /JWT issued at future/i.test(message);
+
+    if (jwtIssuedAtFuture && attempt < 3) {
+      await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+      continue;
+    }
+
     const error = new Error(message);
     error.status = response.status;
     throw error;
   }
-  return body;
 }
 
 async function requireAdmin(req) {
