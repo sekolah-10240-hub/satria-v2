@@ -50,6 +50,23 @@ export default function DevicesPage() {
     load();
   };
 
+  const resetUserDevices = async (userId: string, userName: string) => {
+    if (!confirm(`Reset semua peranti aktif untuk ${userName}? Pengguna perlu mendaftarkan semula peranti selepas ini.`)) return;
+
+    const { error } = await supabase
+      .from('devices')
+      .update({ status: 'tidak_aktif' })
+      .eq('user_id', userId)
+      .eq('status', 'aktif');
+
+    if (error) {
+      alert(`Reset peranti gagal: ${error.message}`);
+      return;
+    }
+
+    await load();
+  };
+
   const inactiveFiltered = filtered.filter((device) => device.status === 'tidak_aktif');
   const allInactiveSelected = inactiveFiltered.length > 0 && inactiveFiltered.every((device) => selectedInactive.includes(device.id));
 
@@ -123,9 +140,19 @@ export default function DevicesPage() {
                         <td className="py-3"><Badge variant={d.status === 'aktif' ? 'success' : 'muted'}>{d.status === 'aktif' ? 'Aktif' : 'Tidak Aktif'}</Badge></td>
                         <td className="py-3">
                           {d.status === 'aktif' ? (
-                            <Button variant="ghost" size="sm" onClick={() => deactivate(d.id)} title="Nyahaktifkan">
-                              <Ban className="h-4 w-4 text-red-500" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button variant="ghost" size="sm" onClick={() => deactivate(d.id)} title="Nyahaktifkan peranti ini">
+                                <Ban className="h-4 w-4 text-red-500" />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => resetUserDevices(d.user_id, d.users?.nama || 'pengguna ini')}
+                                title="Reset semua peranti aktif pengguna"
+                              >
+                                Reset Peranti
+                              </Button>
+                            </div>
                           ) : (
                             <Button variant="ghost" size="sm" onClick={() => activate(d.id)}>Aktifkan</Button>
                           )}

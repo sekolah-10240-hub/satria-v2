@@ -236,6 +236,14 @@ class SatriaDB {
     return this.db.from('devices').update({ status: 'tidak_aktif' }).eq('id', id);
   }
 
+  async resetDevicesForUser(userId) {
+    return this.db
+      .from('devices')
+      .update({ status: 'tidak_aktif' })
+      .eq('user_id', userId)
+      .eq('status', 'aktif');
+  }
+
   async getAllDevices() {
     const { data } = await this.db
       .from('devices')

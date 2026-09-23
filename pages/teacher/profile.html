@@ -39,6 +39,18 @@
       <p class="form-hint" style="margin-top:0.75rem">
         Sokong Face ID, Fingerprint, PIN atau passcode peranti. Gunakan jika tukar peranti atau pengesahan gagal.
       </p>
+    </div>
+
+    <div class="card" style="margin-top:1rem">
+      <div class="card-title">Peranti Saya</div>
+      <p class="form-hint" style="margin-bottom:0.75rem">
+        Gunakan jika had peranti telah dicapai atau anda mahu mendaftarkan semula peranti.
+      </p>
+      <button type="button" class="btn btn-secondary btn-block" id="btn-reset-devices">
+        Reset Peranti Saya
+      </button>
+    </div>
+
     <div class="card" style="margin-top:1rem">
       <button type="button" class="btn btn-danger btn-block btn-logout-block" data-action="logout">
         <span class="icon-svg-wrap" id="logout-block-icon" aria-hidden="true"></span>
@@ -134,6 +146,28 @@
       
       await refreshBioStatus();
       clearTimeout(bioTimeout);
+
+      document.getElementById('btn-reset-devices').addEventListener('click', async () => {
+        const confirmed = await SatriaUtils.showModal(
+          'Reset Peranti Saya',
+          '<p>Semua peranti aktif untuk akaun anda akan dinyahaktifkan.</p><p>Anda perlu mendaftarkan semula peranti selepas ini. Teruskan?</p>',
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Reset Peranti', class: 'btn-danger' }]
+        );
+        if (confirmed !== 1) return;
+
+        SatriaUtils.showLoading('Reset peranti...');
+        try {
+          const { error } = await satriaDB.resetDevicesForUser(user.id);
+          if (error) throw error;
+
+          SatriaUtils.hideLoading();
+          SatriaUtils.showToast('Reset peranti berjaya. Sila log masuk semula untuk mendaftarkan peranti.', 'success');
+        } catch (err) {
+          SatriaUtils.hideLoading();
+          console.error('resetDevicesForUser error:', err);
+          SatriaUtils.showToast('Reset peranti gagal. Tiada perubahan dibuat.', 'error');
+        }
+      });
 
       document.getElementById('btn-register-bio').addEventListener('click', async () => {
         const confirm = await SatriaUtils.showModal(
