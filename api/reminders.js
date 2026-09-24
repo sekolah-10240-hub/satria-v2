@@ -139,7 +139,7 @@ module.exports = async (req, res) => {
       const userSubscriptions = subscriptionsByUser.get(user.id) || [];
       if (!userSubscriptions.length) continue;
 
-      const claimed = await supabaseRequest('reminder_deliveries', {
+      const claimed = await supabaseRequest('reminder_deliveries?on_conflict=user_id,reminder_date,notification_type', {
         method: 'POST',
         headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
         body: JSON.stringify({
