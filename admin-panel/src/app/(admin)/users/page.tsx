@@ -12,11 +12,14 @@ import { formatIC, formatDateTime, getInitials, KATEGORI_LABELS, STATUS_LABELS }
 import type { User, UserKategori } from '@/types';
 import * as XLSX from 'xlsx';
 import { useRouter } from 'next/navigation';
+import { getAdminUser } from '@/lib/auth';
 
 type Tab = 'aktif' | 'arkib';
 
 export default function UsersPage() {
   const router = useRouter();
+  const currentAdmin = getAdminUser();
+  const isSchoolAdmin = currentAdmin?.role !== 'admin' && currentAdmin?.school_admin_access === true;
   const [users, setUsers] = useState<User[]>([]);
   const [tab, setTab] = useState<Tab>('aktif');
   const [search, setSearch] = useState('');
@@ -30,9 +33,10 @@ export default function UsersPage() {
     nama: string; no_kp: string; jawatan: string; kategori: UserKategori;
     bahagian: string; telefon: string; emel: string; role: User['role']; status: User['status'];
     biometric_exemption: boolean;
+    school_admin_access: boolean;
   }>({
     nama: '', no_kp: '', jawatan: '', kategori: 'guru',
-    bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false,
+    bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false, school_admin_access: false,
   });
 
   const load = async () => {
@@ -49,6 +53,7 @@ export default function UsersPage() {
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (isSchoolAdmin) return;
     e.preventDefault();
 
     const result = editing
@@ -66,7 +71,7 @@ export default function UsersPage() {
 
     setShowForm(false);
     setEditing(null);
-    setForm({ nama: '', no_kp: '', jawatan: '', kategori: 'guru', bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false });
+    setForm({ nama: '', no_kp: '', jawatan: '', kategori: 'guru', bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false, school_admin_access: false });
     load();
   };
 
@@ -76,11 +81,13 @@ export default function UsersPage() {
       nama: u.nama, no_kp: u.no_kp, jawatan: u.jawatan || '', kategori: u.kategori,
       bahagian: u.bahagian || '', telefon: u.telefon || '', emel: u.emel || '',
       role: u.role, status: u.status, biometric_exemption: u.biometric_exemption || false,
+      school_admin_access: u.school_admin_access || false,
     });
     setShowForm(true);
   };
 
   const handleArchive = async () => {
+    if (isSchoolAdmin) return;
     if (!archiveTarget || !sebabArkib.trim()) return;
     const { error } = await archiveUser(archiveTarget.id, sebabArkib.trim());
     if (error) {
@@ -93,6 +100,7 @@ export default function UsersPage() {
   };
 
   const handleRestore = async (u: User) => {
+    if (isSchoolAdmin) return;
     if (!confirm(`Pulihkan ${u.nama} ke senarai aktif?`)) return;
     const { error } = await restoreUser(u.id);
     if (error) alert(`Pulih gagal: ${error.message}`);
@@ -100,6 +108,7 @@ export default function UsersPage() {
   };
 
   const handleDelete = async (u: User) => {
+    if (isSchoolAdmin) return;
     if (!confirm(`Padam ${u.nama} secara kekal? Tindakan ini tidak boleh diundur.`)) return;
     if (!confirm(`Anda pasti mahu memadam ${u.nama} secara kekal? Semua data akan hilang.`)) return;
     const { error } = await deleteUser(u.id);
@@ -138,6 +147,7 @@ export default function UsersPage() {
   };
 
   const handleImport = () => {
+    if (isSchoolAdmin) return;
     router.push('/import');
   };
 
@@ -177,14 +187,14 @@ export default function UsersPage() {
           </div>
           {tab === 'aktif' && (
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={handleImport} disabled={importing}><Upload className="h-4 w-4" /> Import</Button>
+              {!isSchoolAdmin && <Button variant="outline" size="sm" onClick={handleImport} disabled={importing}><Upload className="h-4 w-4" /> Import</Button>}
               <Button variant="outline" size="sm" onClick={handleExport}><Download className="h-4 w-4" /> Eksport</Button>
-              <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah</Button>
+              {!isSchoolAdmin && <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah</Button>}
             </div>
           )}
         </div>
 
-        {showForm && tab === 'aktif' && (
+        {!isSchoolAdmin && showForm && tab === 'aktif' && (
           <Card>
             <CardContent className="pt-6">
               <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -203,6 +213,10 @@ export default function UsersPage() {
                     <input type="checkbox" id="biometric_exemption" checked={form.biometric_exemption} onChange={e => setForm({ ...form, biometric_exemption: e.target.checked })} />
                     <label htmlFor="biometric_exemption" className="text-sm font-medium">Exempt Biometrik</label>
                   </div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" id="school_admin_access" checked={form.school_admin_access} onChange={e => setForm({ ...form, school_admin_access: e.target.checked })} />
+                    <label htmlFor="school_admin_access" className="text-sm font-medium">Pentadbir Sekolah</label>
+                  </div>
                   <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
                     <Button type="submit">{editing ? 'Kemaskini' : 'Simpan'}</Button>
                     <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Batal</Button>
@@ -212,7 +226,7 @@ export default function UsersPage() {
             </Card>
         )}
 
-        {archiveTarget && (
+        {!isSchoolAdmin && archiveTarget && (
           <Card className="border-amber-200 bg-amber-50">
             <CardContent className="pt-6 space-y-4">
               <p className="text-sm font-medium">
@@ -251,7 +265,7 @@ export default function UsersPage() {
                     <th className="pb-3 font-medium">Status</th>
                     {tab === 'arkib' && <th className="pb-3 font-medium">Arkib Pada</th>}
                     {tab === 'arkib' && <th className="pb-3 font-medium">Sebab</th>}
-                    <th className="pb-3 font-medium">Tindakan</th>
+                    {!isSchoolAdmin && <th className="pb-3 font-medium">Tindakan</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -274,7 +288,7 @@ export default function UsersPage() {
                       <td className="py-3">{statusBadge(u)}</td>
                       {tab === 'arkib' && <td className="py-3 text-gray-500">{u.arkib_pada ? formatDateTime(u.arkib_pada) : '-'}</td>}
                       {tab === 'arkib' && <td className="py-3 text-gray-600 max-w-[200px] truncate" title={u.sebab_arkib || ''}>{u.sebab_arkib || '-'}</td>}
-                      <td className="py-3">
+                      {!isSchoolAdmin && <td className="py-3">
                         <div className="flex gap-1">
                           {tab === 'aktif' && (
                             <>
@@ -302,7 +316,7 @@ export default function UsersPage() {
                             </>
                           )}
                         </div>
-                      </td>
+                      </td>}
                     </tr>
                   ))}
                 </tbody>

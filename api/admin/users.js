@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
       if (user.role !== undefined && !['guru','admin'].includes(user.role)) fail('Peranan tidak sah.');
       if (user.status !== undefined && !['aktif','tidak_aktif'].includes(user.status)) fail('Status tidak sah.');
       // Reject unexpected keys instead of silently dropping backup fields.
-      const fields = ['id','nama','no_kp','jawatan','role','status','kategori','bahagian','telefon','emel','avatar_url','jabatan','biometric_exemption','arkib_pada','sebab_arkib','arkib_oleh','created_at','updated_at'];
+      const fields = ['id','nama','no_kp','jawatan','role','status','kategori','bahagian','telefon','emel','avatar_url','jabatan','biometric_exemption','school_admin_access','arkib_pada','sebab_arkib','arkib_oleh','created_at','updated_at'];
       if (Object.keys(user).some(key => !fields.includes(key))) fail('Medan pengguna tidak dikenali.');
     }
     const data = await supabaseRequest('users', {

@@ -16,6 +16,7 @@ export interface User {
   avatar_url: string | null;
   jabatan: string | null;
   biometric_exemption: boolean;
+  school_admin_access: boolean;
   arkib_pada?: string | null;
   sebab_arkib?: string | null;
   arkib_oleh?: string | null;

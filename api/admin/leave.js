@@ -1,4 +1,4 @@
-const { supabaseRequest, requireAdmin, json, cors, handleError } = require('../_lib/supabase-admin');
+const { supabaseRequest, requireSchoolAdmin, json, cors, handleError } = require('../_lib/supabase-admin');
 
 const FIELDS = ['user_id', 'jenis', 'tarikh_mula', 'tarikh_tamat', 'sebab', 'status'];
 
@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
   try {
     cors(req, res);
     if (req.method === 'OPTIONS') return res.status(204).end();
-    await requireAdmin(req);
+    await requireSchoolAdmin(req);
     const body = parseBody(req);
 
     if (req.method === 'GET') {

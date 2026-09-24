@@ -66,6 +66,7 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
+  const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     'Pengurusan': true,
     'Laporan & Analisis': false,
@@ -79,10 +80,29 @@ export function Sidebar() {
   };
 
   useEffect(() => {
+    setAdmin(getAdminUser());
     getSettings().then((s) => {
       if (s?.school_logo) setSchoolLogo(s.school_logo as string);
     });
   }, []);
+
+  const isSchoolAdmin = admin?.role !== 'admin' && admin?.school_admin_access === true;
+  const schoolAdminRoutes = new Set([
+    '/users',
+    '/account-requests',
+    '/attendance',
+    '/teacher-locations',
+    '/leave',
+  ]);
+
+  const visibleMenuItems = isSchoolAdmin
+    ? menuItems
+        .filter((item) => 'section' in item && item.section === 'Pengurusan')
+        .map((item) => ({
+          ...item,
+          items: item.items?.filter((subItem) => schoolAdminRoutes.has(subItem.href)),
+        }))
+    : menuItems;
 
   const toggleSection = (section: string) => {
     setExpandedSections((prev) => ({
@@ -115,7 +135,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
-        {menuItems.map((item, i) => {
+        {visibleMenuItems.map((item, i) => {
           if ('href' in item) {
             const Icon = item.icon;
             const active = pathname === item.href || pathname.startsWith(item.href + '/');

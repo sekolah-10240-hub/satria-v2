@@ -7,6 +7,7 @@ export interface AdminUser {
   no_kp: string;
   jawatan: string | null;
   role: string;
+  school_admin_access: boolean;
   sessionToken?: string;
 }
 

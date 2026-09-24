@@ -63,6 +63,36 @@ async function requireAdmin(req) {
   return user;
 }
 
+
+async function requireSchoolAdmin(req) {
+  const token = req.headers['x-satria-admin-session'];
+  if (!token) {
+    const error = new Error('Sesi pentadbir diperlukan.');
+    error.status = 401;
+    throw error;
+  }
+
+  const sessions = await supabaseRequest(`sessions?select=user_id,expires_at&token=eq.${encodeURIComponent(token)}&limit=1`);
+  const session = sessions?.[0];
+
+  if (!session || new Date(session.expires_at) <= new Date()) {
+    const error = new Error('Sesi pentadbir telah luput.');
+    error.status = 401;
+    throw error;
+  }
+
+  const users = await supabaseRequest(`users?select=id,nama,role,status,school_admin_access&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
+  const user = users?.[0];
+
+  if (!user || user.status !== 'aktif' || (user.role !== 'admin' && user.school_admin_access !== true)) {
+    const error = new Error('Akses Pentadbir Sekolah diperlukan.');
+    error.status = 403;
+    throw error;
+  }
+
+  return user;
+}
+
 function json(res, status, body) {
   res.setHeader('Content-Type', 'application/json');
   res.status(status).json(body);
@@ -93,4 +123,4 @@ function handleError(res, error) {
   json(res, error.status || 500, { error: error.message || 'Ralat server.' });
 }
 
-module.exports = { supabaseRequest, requireAdmin, json, cors, handleError };
+module.exports = { supabaseRequest, requireAdmin, requireSchoolAdmin, json, cors, handleError };

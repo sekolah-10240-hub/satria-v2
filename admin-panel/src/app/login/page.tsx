@@ -19,7 +19,15 @@ function LoginForm() {
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
 
   useEffect(() => {
-    if (getAdminUser()) router.replace(next);
+    const user = getAdminUser();
+    if (!user) return;
+
+    const destination =
+      user.role !== 'admin' && user.school_admin_access === true
+        ? '/users'
+        : next;
+
+    router.replace(destination);
   }, [router, next]);
 
   useEffect(() => {
@@ -33,8 +41,12 @@ function LoginForm() {
     setError('');
     setLoading(true);
     try {
-      await loginWithIC(noKp);
-      router.replace(next);
+      const user = await loginWithIC(noKp);
+      const destination =
+        user.role !== 'admin' && user.school_admin_access === true
+          ? '/users'
+          : next;
+      router.replace(destination);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Log masuk gagal.');
     } finally {

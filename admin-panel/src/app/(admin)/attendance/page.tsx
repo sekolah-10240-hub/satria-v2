@@ -17,6 +17,7 @@ import {
 } from '@/lib/api';
 import { formatDate, getToday, KATEGORI_LABELS, PUNCH_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { Attendance, User } from '@/types';
+import { getAdminUser } from '@/lib/auth';
 
 const EMPTY_FORM: AttendanceFormPayload = {
   user_id: '',
@@ -28,6 +29,8 @@ const EMPTY_FORM: AttendanceFormPayload = {
 };
 
 export default function AttendancePage() {
+  const currentAdmin = getAdminUser();
+  const isSchoolAdmin = currentAdmin?.role !== 'admin' && currentAdmin?.school_admin_access === true;
   const [records, setRecords] = useState<Attendance[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,6 +104,7 @@ export default function AttendancePage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (isSchoolAdmin) return;
     e.preventDefault();
     setSaving(true);
     setError('');
@@ -118,6 +122,7 @@ export default function AttendancePage() {
   };
 
   const handleDelete = async (id: string) => {
+    if (isSchoolAdmin) return;
     if (!confirm('Padam rekod kehadiran ini?')) return;
     try {
       await deleteAttendanceRecord(id);
@@ -153,14 +158,14 @@ export default function AttendancePage() {
             )}
           </div>
           <div className="flex gap-2">
-            <Button onClick={openCreate} size="sm"><Plus className="h-4 w-4" /> Tambah Rekod</Button>
+            {!isSchoolAdmin && <Button onClick={openCreate} size="sm"><Plus className="h-4 w-4" /> Tambah Rekod</Button>}
             <Button variant={viewMode === 'today' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('today')}>Hari Ini</Button>
             <Button variant={viewMode === 'report' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('report')}>Laporan</Button>
             <Button variant="outline" size="sm" onClick={load}><RefreshCw className="h-4 w-4" /> Muat Semula</Button>
           </div>
         </div>
 
-        {showForm && (
+        {!isSchoolAdmin && showForm && (
           <Card>
             <CardHeader>
               <CardTitle>{editing ? 'Edit Rekod Kehadiran' : 'Tambah Rekod Kehadiran'}</CardTitle>
@@ -258,7 +263,7 @@ export default function AttendancePage() {
                       <th className="pb-3 font-medium">Masa</th>
                       <th className="pb-3 font-medium">Lokasi</th>
                       <th className="pb-3 font-medium">Status</th>
-                      <th className="pb-3 font-medium text-right">Tindakan</th>
+                      {!isSchoolAdmin && <th className="pb-3 font-medium text-right">Tindakan</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -280,12 +285,12 @@ export default function AttendancePage() {
                             <span className="ml-1 text-xs text-gray-400">(manual)</span>
                           )}
                         </td>
-                        <td className="py-3 text-right">
+                        {!isSchoolAdmin && <td className="py-3 text-right">
                           <div className="flex justify-end gap-1">
                             <Button variant="ghost" size="sm" onClick={() => openEdit(a)} title="Edit"><Pencil className="h-4 w-4" /></Button>
                             <Button variant="ghost" size="sm" onClick={() => handleDelete(a.id)} title="Padam"><Trash2 className="h-4 w-4 text-red-500" /></Button>
                           </div>
-                        </td>
+                        </td>}
                       </tr>
                     ))}
                   </tbody>

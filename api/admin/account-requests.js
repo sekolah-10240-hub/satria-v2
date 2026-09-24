@@ -1,4 +1,4 @@
-const { supabaseRequest, requireAdmin, json, cors } = require('../_lib/supabase-admin');
+const { supabaseRequest, requireSchoolAdmin, json, cors } = require('../_lib/supabase-admin');
 const { enabled, body, text, fail, errorResponse } = require('../_lib/account-requests');
 
 module.exports = async (req, res) => {
@@ -6,7 +6,7 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
   try {
-    const admin = await requireAdmin(req);
+    const admin = await requireSchoolAdmin(req);
     if (!enabled()) return json(res, 503, { error: 'Permohonan akaun belum dibuka.' });
     if (req.method === 'GET') {
       const status = req.query?.status || 'pending';

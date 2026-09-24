@@ -15,6 +15,26 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
       return;
     }
+
+    const isSchoolAdmin = user.role !== 'admin' && user.school_admin_access === true;
+    if (isSchoolAdmin) {
+      const allowedRoutes = [
+        '/users',
+        '/account-requests',
+        '/attendance',
+        '/teacher-locations',
+        '/leave',
+      ];
+      const allowed = allowedRoutes.some(
+        (route) => pathname === route || pathname.startsWith(route + '/')
+      );
+
+      if (!allowed) {
+        router.replace('/users');
+        return;
+      }
+    }
+
     setReady(true);
   }, [router, pathname]);
 
