@@ -48,7 +48,7 @@ export default function UsersPage() {
 
   const filtered = users.filter(u => {
     const matchSearch = !search || u.nama.toLowerCase().includes(search.toLowerCase()) || u.no_kp.includes(search);
-    const matchFilter = !filter || u.kategori === filter;
+    const matchFilter = !filter || (filter === 'pentadbir' ? (u.kategori === 'pentadbir' || u.school_admin_access === true) : u.kategori === filter);
     return matchSearch && matchFilter;
   });
 
