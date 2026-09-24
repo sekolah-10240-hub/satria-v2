@@ -66,7 +66,6 @@ export default function UsersPage() {
     }
 
       if (editing) {
-        alert(`DEBUG Supabase: dihantar=${form.biometric_exemption}, disimpan=${result.data?.biometric_exemption}`);
       }
 
     setShowForm(false);
