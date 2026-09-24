@@ -47,6 +47,7 @@ export default function UsersPage() {
   useEffect(() => { load(); }, [tab]);
 
   const filtered = users.filter(u => {
+    if (isSchoolAdmin && u.role === 'admin') return false;
     const matchSearch = !search || u.nama.toLowerCase().includes(search.toLowerCase()) || u.no_kp.includes(search);
     const matchFilter = !filter || (filter === 'pentadbir' ? (u.kategori === 'pentadbir' || u.school_admin_access === true) : u.kategori === filter);
     return matchSearch && matchFilter;
