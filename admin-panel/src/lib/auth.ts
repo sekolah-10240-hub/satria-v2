@@ -50,3 +50,12 @@ export async function loginWithIC(noKp: string): Promise<AdminUser> {
 export function logoutAdmin() {
   clearAdminSession();
 }
+
+export function isSchoolAdminUser(user = getAdminUser()): boolean {
+  return user?.role !== 'admin' && user?.school_admin_access === true;
+}
+
+export const SCHOOL_ADMIN_ROUTES = [
+  '/users', '/account-requests', '/attendance', '/work-hours',
+  '/locations', '/teacher-locations', '/leave', '/devices',
+];

@@ -1,4 +1,4 @@
-const { supabaseRequest, requireAdmin, json, cors } = require('../_lib/supabase-admin');
+const { supabaseRequest, requireAdmin, requireSchoolAdmin, json, cors } = require('../_lib/supabase-admin');
 const { body, fail, errorResponse } = require('../_lib/account-requests');
 
 module.exports = async (req, res) => {
@@ -6,6 +6,10 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
   try {
+    if (req.method === 'GET' && req.query?.mode === 'access') {
+      const user = await requireSchoolAdmin(req);
+      return json(res, 200, { user });
+    }
     await requireAdmin(req);
     if (req.method !== 'POST') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
     const input = body(req);

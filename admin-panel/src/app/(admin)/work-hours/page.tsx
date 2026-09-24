@@ -1,5 +1,7 @@
 'use client';
 
+import { isSchoolAdminUser } from '@/lib/auth';
+
 import { useEffect, useState } from 'react';
 import { Header } from '@/components/layout/sidebar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +27,7 @@ function calculateReminderTime(timeStr: string) {
 }
 
 export default function WorkHoursPage() {
+  const isSchoolAdmin = isSchoolAdminUser();
   const [tab, setTab] = useState<Tab>('guru');
   const [settings, setSettings] = useState<Settings | null>(null);
   const [defaultGuru, setDefaultGuru] = useState({
@@ -84,6 +87,7 @@ export default function WorkHoursPage() {
   };
 
   const saveSettings = async () => {
+    if (isSchoolAdmin) return;
     if (!settings?.id) return;
     setSaving(true);
     await updateSettings(settings.id, {
@@ -134,6 +138,7 @@ export default function WorkHoursPage() {
     <div>
       <Header title="Waktu Bekerja" subtitle="Tetapan waktu bekerja lalai Guru dan AKP" />
       <div className="p-4 lg:p-8 space-y-6">
+        {isSchoolAdmin && <p className="text-sm text-gray-500">Akses lihat sahaja untuk pentadbir sekolah.</p>}
         <div className="flex gap-2">
           {(['guru', 'akp'] as Tab[]).map((t) => (
             <button
@@ -164,6 +169,7 @@ export default function WorkHoursPage() {
                 <label className="text-sm font-medium">Masa Masuk</label>
                 <Input
                   type="time"
+                  disabled={isSchoolAdmin}
                   value={currentDefault[masaMasukKey as keyof typeof currentDefault] as string}
                   onChange={(e) => handleMasaMasukChange(e.target.value)}
                 />
@@ -172,15 +178,16 @@ export default function WorkHoursPage() {
                 <label className="text-sm font-medium">Masa Keluar</label>
                 <Input
                   type="time"
+                  disabled={isSchoolAdmin}
                   value={currentDefault[masaKeluarKey as keyof typeof currentDefault] as string}
                   onChange={(e) => handleMasaKeluarChange(e.target.value)}
                 />
               </div>
               <div className="flex items-end">
-                <Button type="button" onClick={saveSettings} disabled={saving || !settings}>
+                {!isSchoolAdmin && <Button type="button" onClick={saveSettings} disabled={saving || !settings}>
                   <Save className="h-4 w-4" />
                   {saving ? 'Menyimpan...' : 'Simpan'}
-                </Button>
+                </Button>}
               </div>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -188,6 +195,7 @@ export default function WorkHoursPage() {
                 <label className="text-sm font-medium">Masa Mula untuk Lewat</label>
                 <Input
                   type="time"
+                  disabled={isSchoolAdmin}
                   value={currentDefault[startTimeKey as keyof typeof currentDefault] as string}
                   onChange={(e) => handleStartTimeChange(e.target.value)}
                 />
@@ -213,6 +221,7 @@ export default function WorkHoursPage() {
                   <button
                     key={h}
                     type="button"
+                    disabled={isSchoolAdmin}
                     onClick={() => toggleHari(h, tab)}
                     className={`px-3 py-1 rounded-full text-xs font-medium border ${
                       (currentDefault[hariBekerjaKey as keyof typeof currentDefault] as string[]).includes(h)

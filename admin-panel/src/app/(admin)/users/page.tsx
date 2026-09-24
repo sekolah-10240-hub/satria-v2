@@ -116,6 +116,7 @@ export default function UsersPage() {
   };
 
   const toggleStatus = async (u: User) => {
+    if (isSchoolAdmin) return;
     if (u.status === 'arkib') return;
     await updateUser(u.id, { status: u.status === 'aktif' ? 'tidak_aktif' : 'aktif' });
     load();

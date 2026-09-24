@@ -1,5 +1,7 @@
 'use client';
 
+import { SCHOOL_ADMIN_ROUTES } from '@/lib/auth';
+
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn, getInitials } from '@/lib/utils';
@@ -87,13 +89,7 @@ export function Sidebar() {
   }, []);
 
   const isSchoolAdmin = admin?.role !== 'admin' && admin?.school_admin_access === true;
-  const schoolAdminRoutes = new Set([
-    '/users',
-    '/account-requests',
-    '/attendance',
-    '/teacher-locations',
-    '/leave',
-  ]);
+  const schoolAdminRoutes = new Set(SCHOOL_ADMIN_ROUTES);
 
   const visibleMenuItems = isSchoolAdmin
     ? menuItems
