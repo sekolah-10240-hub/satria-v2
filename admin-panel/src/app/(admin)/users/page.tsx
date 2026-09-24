@@ -277,7 +277,12 @@ export default function UsersPage() {
                       <td className="py-3">
                         <div className="flex items-center gap-2">
                           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary">{getInitials(u.nama)}</div>
-                          {u.nama}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{u.nama}</span>
+                            {u.school_admin_access && (
+                              <Badge variant="info">Pentadbir Sekolah</Badge>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="py-3">{formatIC(u.no_kp)}</td>
