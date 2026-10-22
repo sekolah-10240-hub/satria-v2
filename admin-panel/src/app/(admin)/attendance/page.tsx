@@ -17,7 +17,7 @@ import {
 } from '@/lib/api';
 import { formatDate, getToday, KATEGORI_LABELS, PUNCH_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { Attendance, User } from '@/types';
-import { getAdminUser, isSchoolAdminUser } from '@/lib/auth';
+import { getAdminUser, isRestrictedSchoolAdminUser } from '@/lib/auth';
 
 const EMPTY_FORM: AttendanceFormPayload = {
   user_id: '',
@@ -30,7 +30,7 @@ const EMPTY_FORM: AttendanceFormPayload = {
 
 export default function AttendancePage() {
   const currentAdmin = getAdminUser();
-  const isSchoolAdmin = isSchoolAdminUser(currentAdmin);
+  const isSchoolAdmin = isRestrictedSchoolAdminUser(currentAdmin);
   const [records, setRecords] = useState<Attendance[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);

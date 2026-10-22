@@ -1,4 +1,4 @@
-const { supabaseRequest, requireAdmin, json, cors, handleError } = require('../_lib/supabase-admin');
+const { supabaseRequest, requireAdmin, isSchoolScopedAdmin, json, cors, handleError } = require('../_lib/supabase-admin');
 
 function parseBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
@@ -10,13 +10,15 @@ module.exports = async (req, res) => {
     cors(req, res);
     if (req.method === 'OPTIONS') return res.status(204).end();
     const admin = await requireAdmin(req);
+    const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+    const schoolId = isSchoolScopedAdmin(admin) ? admin.school_id : null;
 
     if (req.method === 'GET') {
       const [settings, schedule] = await Promise.all([
-        supabaseRequest('notification_settings?select=*&order=created_at.asc'),
-        supabaseRequest('notification_weekly_schedule?select=*&order=day_of_week.asc'),
+        supabaseRequest(`notification_settings?select=*&order=created_at.asc${schoolScope}`),
+        supabaseRequest(`notification_weekly_schedule?select=*&order=day_of_week.asc${schoolScope}`),
       ]);
-      const users = await supabaseRequest('users?select=id,nama,kategori,role&status=eq.aktif&role=neq.admin&order=nama.asc');
+      const users = await supabaseRequest(`users?select=id,nama,kategori,role&status=eq.aktif&role=neq.admin&order=nama.asc${schoolScope}`);
       return json(res, 200, { settings, schedule, users });
     }
 
@@ -25,7 +27,7 @@ module.exports = async (req, res) => {
       if (!body.id) return json(res, 400, { error: 'ID reminder diperlukan.' });
 
       await supabaseRequest(
-        `notification_settings?id=eq.${encodeURIComponent(body.id)}&notification_type=eq.scheduled_reminder`,
+        `notification_settings?id=eq.${encodeURIComponent(body.id)}&notification_type=eq.scheduled_reminder${schoolScope}`,
         { method: 'DELETE', headers: { Prefer: 'return=minimal' } }
       );
       return json(res, 200, { ok: true });
@@ -56,6 +58,12 @@ module.exports = async (req, res) => {
       if (setting.recipient_mode === 'individu' && !setting.recipient_user_id) {
         return json(res, 400, { error: 'Pilih seorang penerima.' });
       }
+      if (schoolId && setting.recipient_user_id) {
+        const recipients = await supabaseRequest(
+          `users?select=id&id=eq.${encodeURIComponent(setting.recipient_user_id)}&school_id=eq.${encodeURIComponent(schoolId)}&limit=1`,
+        );
+        if (!recipients?.length) return json(res, 403, { error: 'Penerima mesti daripada sekolah pentadbir.' });
+      }
 
       const reminderRow = {
         role: 'guru',
@@ -67,11 +75,12 @@ module.exports = async (req, res) => {
         recipient_user_id: setting.recipient_mode === 'individu' ? setting.recipient_user_id : null,
         updated_by: admin.id,
         updated_at: new Date().toISOString(),
+        ...(schoolId ? { school_id: schoolId } : {}),
       };
 
       if (setting.id && !String(setting.id).startsWith('new-')) {
         await supabaseRequest(
-          `notification_settings?id=eq.${encodeURIComponent(setting.id)}&notification_type=eq.scheduled_reminder`,
+          `notification_settings?id=eq.${encodeURIComponent(setting.id)}&notification_type=eq.scheduled_reminder${schoolScope}`,
           {
             method: 'PATCH',
             headers: { Prefer: 'return=minimal' },
@@ -103,6 +112,7 @@ module.exports = async (req, res) => {
             enabled: Boolean(item.enabled),
             updated_by: admin.id,
             updated_at: new Date().toISOString(),
+            ...(schoolId ? { school_id: schoolId } : {}),
           };
 
           let existingId = null;
@@ -111,14 +121,14 @@ module.exports = async (req, res) => {
             existingId = item.id;
           } else {
             const existing = await supabaseRequest(
-              `notification_settings?select=id&role=eq.${encodeURIComponent(item.role)}&notification_type=eq.punch_in_reminder&limit=1`
+              `notification_settings?select=id&role=eq.${encodeURIComponent(item.role)}&notification_type=eq.punch_in_reminder${schoolScope}&limit=1`
             );
             existingId = existing?.[0]?.id || null;
           }
 
           if (existingId) {
             await supabaseRequest(
-              `notification_settings?id=eq.${encodeURIComponent(existingId)}&notification_type=eq.punch_in_reminder`,
+              `notification_settings?id=eq.${encodeURIComponent(existingId)}&notification_type=eq.punch_in_reminder${schoolScope}`,
               {
                 method: 'PATCH',
                 headers: { Prefer: 'return=minimal' },
@@ -143,13 +153,14 @@ module.exports = async (req, res) => {
         return json(res, 400, { error: 'Hari reminder tidak sah.' });
       }
 
-      await supabaseRequest(`notification_weekly_schedule?day_of_week=eq.${day}`, {
+      await supabaseRequest(`notification_weekly_schedule?day_of_week=eq.${day}${schoolScope}`, {
         method: 'PATCH',
         headers: { Prefer: 'return=minimal' },
         body: JSON.stringify({
           enabled: Boolean(item.enabled),
           updated_by: admin.id,
           updated_at: new Date().toISOString(),
+          ...(schoolId ? { school_id: schoolId } : {}),
         }),
       });
     }
@@ -159,6 +170,7 @@ module.exports = async (req, res) => {
       headers: { Prefer: 'return=minimal' },
       body: JSON.stringify({
         user_id: admin.id,
+        ...(schoolId ? { school_id: schoolId } : {}),
         aktiviti: 'Kemaskini reminder push',
         metadata: {
           setting: body.setting || null,

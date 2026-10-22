@@ -1,6 +1,6 @@
 'use client';
 
-import { isSchoolAdminUser } from '@/lib/auth';
+import { isRestrictedSchoolAdminUser } from '@/lib/auth';
 
 import { useEffect, useState } from 'react';
 import { Header } from '@/components/layout/sidebar';
@@ -27,7 +27,7 @@ function calculateReminderTime(timeStr: string) {
 }
 
 export default function WorkHoursPage() {
-  const isSchoolAdmin = isSchoolAdminUser();
+  const isSchoolAdmin = isRestrictedSchoolAdminUser();
   const [tab, setTab] = useState<Tab>('guru');
   const [settings, setSettings] = useState<Settings | null>(null);
   const [defaultGuru, setDefaultGuru] = useState({

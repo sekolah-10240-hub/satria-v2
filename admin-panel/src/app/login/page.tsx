@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { loginWithIC, getAdminUser } from '@/lib/auth';
+import { loginWithIC, getAdminUser, isRestrictedSchoolAdminUser } from '@/lib/auth';
 import { getSettings } from '@/lib/api';
 import { Shield } from 'lucide-react';
 
@@ -24,7 +24,7 @@ function LoginForm() {
 
     const destination = user.role === 'super_admin'
       ? '/super-admin'
-      : user.role !== 'admin' && user.school_admin_access === true
+      : isRestrictedSchoolAdminUser(user)
         ? '/users'
         : next;
 
@@ -45,7 +45,7 @@ function LoginForm() {
       const user = await loginWithIC(noKp);
       const destination = user.role === 'super_admin'
         ? '/super-admin'
-        : user.role !== 'admin' && user.school_admin_access === true
+        : isRestrictedSchoolAdminUser(user)
           ? '/users'
           : next;
       router.replace(destination);

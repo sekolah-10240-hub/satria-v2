@@ -15,7 +15,8 @@ function response() {
   };
 }
 
-test('system admin without school_id can deactivate a device', async t => {
+test('school system admin can deactivate a device within its own school', async t => {
+  const schoolId = '12345678-1234-1234-1234-123456789012';
   const requestedUrls = [];
   t.mock.method(global, 'fetch', async (url, options) => {
     const requestUrl = String(url);
@@ -29,11 +30,14 @@ test('system admin without school_id can deactivate a device', async t => {
     if (requestUrl.includes('/users?')) {
       return new Response(JSON.stringify([{
         id: 'admin-1',
-        role: 'admin',
+        role: 'school_admin',
         status: 'aktif',
-        school_id: null,
+        school_id: schoolId,
         school_admin_access: false,
       }]), { status: 200 });
+    }
+    if (requestUrl.includes('/schools?')) {
+      return new Response(JSON.stringify([{ id: schoolId, status: 'active' }]), { status: 200 });
     }
     return new Response(JSON.stringify([{ id: 'device-1', status: 'tidak_aktif' }]), { status: 200 });
   });
@@ -48,5 +52,5 @@ test('system admin without school_id can deactivate a device', async t => {
 
   assert.equal(res.statusCode, 200);
   assert.match(requestedUrls.at(-1), /\/rest\/v1\/devices\?/);
-  assert.doesNotMatch(requestedUrls.at(-1), /school_id=/);
+  assert.match(requestedUrls.at(-1), new RegExp(`school_id=eq\\.${schoolId}`));
 });

@@ -12,14 +12,14 @@ import { formatIC, formatDateTime, getInitials, KATEGORI_LABELS, STATUS_LABELS }
 import type { User, UserKategori } from '@/types';
 import * as XLSX from 'xlsx';
 import { useRouter } from 'next/navigation';
-import { getAdminUser, isSchoolAdminUser } from '@/lib/auth';
+import { getAdminUser, isRestrictedSchoolAdminUser } from '@/lib/auth';
 
 type Tab = 'aktif' | 'arkib';
 
 export default function UsersPage() {
   const router = useRouter();
   const currentAdmin = getAdminUser();
-  const isSchoolAdmin = isSchoolAdminUser(currentAdmin);
+  const isSchoolAdmin = isRestrictedSchoolAdminUser(currentAdmin);
   const [users, setUsers] = useState<User[]>([]);
   const [tab, setTab] = useState<Tab>('aktif');
   const [search, setSearch] = useState('');

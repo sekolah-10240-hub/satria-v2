@@ -72,12 +72,12 @@ export function logoutAdmin() {
   clearAdminSession();
 }
 
-export function isSchoolAdminUser(user = getAdminUser()): boolean {
+export function isRestrictedSchoolAdminUser(user = getAdminUser()): boolean {
   return Boolean(user && !['admin', 'school_admin', 'super_admin'].includes(user.role)
     && (user.role === 'admin_school' || user.school_admin_access === true));
 }
 
-export const SCHOOL_ADMIN_ROUTES = [
+export const RESTRICTED_SCHOOL_ADMIN_ROUTES = [
   '/users', '/account-requests', '/attendance', '/work-hours',
   '/teacher-locations', '/leave',
 ];

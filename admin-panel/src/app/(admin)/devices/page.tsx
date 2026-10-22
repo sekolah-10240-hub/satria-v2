@@ -1,6 +1,6 @@
 'use client';
 
-import { isSchoolAdminUser } from '@/lib/auth';
+import { isRestrictedSchoolAdminUser } from '@/lib/auth';
 
 import { useEffect, useState } from 'react';
 import { Header } from '@/components/layout/sidebar';
@@ -15,7 +15,7 @@ import { formatDateTime, KATEGORI_LABELS } from '@/lib/utils';
 import type { Device } from '@/types';
 
 export default function DevicesPage() {
-  const isSchoolAdmin = isSchoolAdminUser();
+  const isSchoolAdmin = isRestrictedSchoolAdminUser();
   const [devices, setDevices] = useState<Device[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');

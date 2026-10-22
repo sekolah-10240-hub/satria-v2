@@ -25,13 +25,13 @@ test('only appointed Pentadbir Sekolah accounts use the restricted panel routes'
   const source = fs.readFileSync('admin-panel/src/lib/auth.ts', 'utf8');
   const context = { exports: {}, process: { env: { NODE_ENV: 'test' } }, window: {} };
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, context);
-  const { isSchoolAdminUser, SCHOOL_ADMIN_ROUTES } = context.exports;
-  assert.equal(isSchoolAdminUser({ role: 'admin' }), false);
-  assert.equal(isSchoolAdminUser({ role: 'school_admin' }), false);
-  assert.equal(isSchoolAdminUser({ role: 'super_admin' }), false);
-  assert.equal(isSchoolAdminUser({ role: 'admin_school', school_admin_access: false }), true);
-  assert.equal(isSchoolAdminUser({ role: 'guru', school_admin_access: true }), true);
-  assert.deepEqual(Array.from(SCHOOL_ADMIN_ROUTES), [
+  const { isRestrictedSchoolAdminUser, RESTRICTED_SCHOOL_ADMIN_ROUTES } = context.exports;
+  assert.equal(isRestrictedSchoolAdminUser({ role: 'admin' }), false);
+  assert.equal(isRestrictedSchoolAdminUser({ role: 'school_admin' }), false);
+  assert.equal(isRestrictedSchoolAdminUser({ role: 'super_admin' }), false);
+  assert.equal(isRestrictedSchoolAdminUser({ role: 'admin_school', school_admin_access: false }), true);
+  assert.equal(isRestrictedSchoolAdminUser({ role: 'guru', school_admin_access: true }), true);
+  assert.deepEqual(Array.from(RESTRICTED_SCHOOL_ADMIN_ROUTES), [
     '/users', '/account-requests', '/attendance', '/work-hours', '/teacher-locations', '/leave',
   ]);
 });
@@ -81,8 +81,12 @@ test('access endpoint validates the stored role and denies school-admin user mut
   assert.equal((await run('POST')).code, 403);
   appointed = false;
   assert.equal((await run('GET', {mode:'access'})).code, 403);
-  role = 'admin';
+  role = 'school_admin';
+  schoolId = 'school-1';
+  assert.equal((await run('GET', {mode:'access'})).code, 200);
   schoolId = null;
+  assert.equal((await run('GET', {mode:'access'})).code, 403);
+  role = 'super_admin';
   assert.equal((await run('GET', {mode:'access'})).code, 200);
   assert.equal(writes, 0);
 });

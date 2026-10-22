@@ -1,6 +1,6 @@
 'use client';
 
-import { isSchoolAdminUser } from '@/lib/auth';
+import { isRestrictedSchoolAdminUser } from '@/lib/auth';
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -26,7 +26,7 @@ interface Location {
 }
 
 export default function LocationsPage() {
-  const isSchoolAdmin = isSchoolAdminUser();
+  const isSchoolAdmin = isRestrictedSchoolAdminUser();
   const [locations, setLocations] = useState<Location[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Location | null>(null);

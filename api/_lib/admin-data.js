@@ -1,4 +1,4 @@
-const { supabaseRequest, requireSchoolAdmin, isRestrictedSchoolAdmin, cors } = require('./supabase-admin');
+const { supabaseRequest, requireSchoolAdmin, isRestrictedSchoolAdmin, isSchoolScopedAdmin, cors } = require('./supabase-admin');
 const { normalizeSupabaseUrl } = require('./supabase-url');
 
 const SUPABASE_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co');
@@ -59,6 +59,7 @@ module.exports = async (req, res) => {
 
     const params = new URLSearchParams(queryStart < 0 ? '' : rawPath.slice(queryStart + 1));
     const isLimitedSchoolAdmin = isRestrictedSchoolAdmin(admin);
+    const isScopedToSchool = isSchoolScopedAdmin(admin);
     if (isLimitedSchoolAdmin) {
       const readableTables = new Set(['users', 'attendance', 'work_schedules', 'teacher_locations', 'leave_records']);
       const canRead = ['GET', 'HEAD'].includes(req.method) && readableTables.has(tablePath);
@@ -68,11 +69,7 @@ module.exports = async (req, res) => {
         return;
       }
     }
-    if (isLimitedSchoolAdmin && !admin.school_id) {
-      res.status(403).json({ error: 'Akaun Pentadbir Sekolah belum dipautkan kepada sekolah.' });
-      return;
-    }
-    if (isRestrictedSchoolAdmin(admin)) {
+    if (isScopedToSchool) {
       params.delete('school_id');
       params.set('school_id', `eq.${admin.school_id}`);
     }
@@ -83,10 +80,10 @@ module.exports = async (req, res) => {
       catch { res.status(400).json({ error: 'Format data tidak sah.' }); return; }
       const rows = normalizeRows(body);
       if (!rows?.length) { res.status(400).json({ error: 'Data tidak sah.' }); return; }
-      if (isRestrictedSchoolAdmin(admin)) {
+      if (isScopedToSchool) {
         for (const row of rows) {
           if (!row || typeof row !== 'object') { res.status(400).json({ error: 'Data tidak sah.' }); return; }
-          if (tablePath === 'users' && Object.hasOwn(row, 'admin_password_hash')) {
+          if (isLimitedSchoolAdmin && tablePath === 'users' && Object.hasOwn(row, 'admin_password_hash')) {
             res.status(403).json({ error: 'Hash kata laluan hanya boleh diurus melalui fungsi pengesahan khusus.' });
             return;
           }
@@ -94,7 +91,7 @@ module.exports = async (req, res) => {
             res.status(403).json({ error: 'Tidak dibenarkan mengubah sekolah rekod.' });
             return;
           }
-          if (tablePath === 'users' && Object.hasOwn(row, 'role') && !['guru', 'admin'].includes(row.role)) {
+          if (isLimitedSchoolAdmin && tablePath === 'users' && Object.hasOwn(row, 'role') && !['guru', 'admin'].includes(row.role)) {
             res.status(403).json({ error: 'Tidak dibenarkan menetapkan peranan tersebut.' });
             return;
           }

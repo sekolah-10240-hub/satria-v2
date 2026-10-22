@@ -29,7 +29,10 @@ module.exports = async (req, res) => {
     if (portal === 'school_admin' && !isSchoolAdmin) {
       return json(res, 403, { error: 'Akaun ini bukan Admin Sistem Sekolah.' });
     }
-    if (!isSuperAdmin && user.school_id) {
+    if (!isSuperAdmin && !user.school_id) {
+      return json(res, 403, { error: 'Akaun pentadbir belum dipautkan kepada sekolah.' });
+    }
+    if (!isSuperAdmin) {
       const schools = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(user.school_id)}&limit=1`);
       if (!schools?.[0] || schools[0].status !== 'active') return json(res, 403, { error: 'Sekolah belum diluluskan atau aksesnya digantung.' });
     }

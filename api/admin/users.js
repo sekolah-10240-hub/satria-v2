@@ -56,7 +56,9 @@ module.exports = async (req, res) => {
       const allowed = ['nama', 'jawatan', 'kategori', 'bahagian', 'telefon', 'emel', 'role', 'status', 'biometric_exemption', 'school_admin_access'];
       if (Object.keys(updates).some(key => !allowed.includes(key))) fail('Medan kemas kini tidak dibenarkan.');
       if (updates.role !== undefined && !['guru', 'admin', 'admin_school', 'school_admin'].includes(updates.role)) fail('Peranan tidak sah.');
-      if (admin.role !== 'super_admin' && updates.role === 'admin') fail('Hanya Super Admin boleh melantik Admin Sistem.');
+      if (admin.role !== 'super_admin' && ['admin', 'school_admin', 'super_admin'].includes(updates.role)) {
+        fail('Hanya Super Admin boleh melantik pentadbir sistem.');
+      }
       const existing = await supabaseRequest(`users?select=id,role,school_id&id=eq.${encodeURIComponent(input.id)}&limit=1`);
       if (!existing?.length || (admin.role !== 'super_admin' && admin.school_id && existing[0].school_id !== admin.school_id)) {
         fail('Pengguna tidak ditemui di sekolah ini.', 404);

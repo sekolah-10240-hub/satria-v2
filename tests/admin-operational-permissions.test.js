@@ -15,7 +15,7 @@ function response() {
   };
 }
 
-test('system admin can create/edit locations and deactivate/delete devices across schools', async t => {
+test('school system admin can manage locations and devices only within its school', async t => {
   const schoolId = '12345678-1234-1234-1234-123456789012';
   const requests = [];
   let role = 'admin';
@@ -26,7 +26,7 @@ test('system admin can create/edit locations and deactivate/delete devices acros
       return new Response(JSON.stringify([{ user_id: 'admin-1', expires_at: new Date(Date.now() + 60_000).toISOString() }]), { status: 200 });
     }
     if (requestUrl.includes('/users?')) {
-      return new Response(JSON.stringify([{ id: 'admin-1', role, status: 'aktif', school_id: role === 'admin' ? schoolId : null }]), { status: 200 });
+      return new Response(JSON.stringify([{ id: 'admin-1', role, status: 'aktif', school_id: schoolId }]), { status: 200 });
     }
     if (requestUrl.includes('/schools?')) {
       return new Response(JSON.stringify([{ id: schoolId, status: 'active' }]), { status: 200 });
@@ -53,10 +53,22 @@ test('system admin can create/edit locations and deactivate/delete devices acros
       assert.equal(res.statusCode, 200, `${role}: ${operation.method} ${operation.path} should succeed`);
       const upstream = requests.at(-1);
       assert.match(upstream.url, new RegExp(`/rest/v1/${operation.path.split('?')[0]}(?:\\?|$)`));
-      assert.doesNotMatch(upstream.url, /school_id=/);
-      if (operation.method === 'POST') assert.equal(JSON.parse(upstream.options.body).school_id, undefined);
+      assert.match(upstream.url, new RegExp(`school_id=eq\\.${schoolId}`));
+      if (operation.method === 'POST') assert.equal(JSON.parse(upstream.options.body).school_id, schoolId);
     }
   }
+
+  role = 'super_admin';
+  const superAdminResponse = response();
+  await handler({
+    method: 'POST',
+    query: { data_path: 'locations' },
+    headers: { 'x-satria-admin-session': 'valid-session' },
+    body: { nama_lokasi: 'Lokasi semua sekolah' },
+  }, superAdminResponse);
+  assert.equal(superAdminResponse.statusCode, 200);
+  assert.doesNotMatch(requests.at(-1).url, /school_id=/);
+  assert.equal(JSON.parse(requests.at(-1).options.body).school_id, undefined);
 });
 
 test('restricted school admin cannot write locations or devices', async t => {

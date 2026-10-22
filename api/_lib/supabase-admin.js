@@ -61,7 +61,12 @@ async function requireAdmin(req) {
     error.status = 403;
     throw error;
   }
-  if (user.role !== 'super_admin' && user.school_id) {
+  if (user.role !== 'super_admin' && !user.school_id) {
+    const error = new Error('Akaun admin belum dipautkan kepada sekolah.');
+    error.status = 403;
+    throw error;
+  }
+  if (user.role !== 'super_admin') {
     const schools = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(user.school_id)}&limit=1`);
     if (!schools?.[0] || schools[0].status !== 'active') {
       const error = new Error('Akses sekolah tidak aktif.');
@@ -106,7 +111,12 @@ async function requireSchoolAdmin(req) {
     error.status = 403;
     throw error;
   }
-  if (user.role !== 'super_admin' && user.school_id) {
+  if (user.role !== 'super_admin' && !user.school_id) {
+    const error = new Error('Akaun admin belum dipautkan kepada sekolah.');
+    error.status = 403;
+    throw error;
+  }
+  if (user.role !== 'super_admin') {
     const schools = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(user.school_id)}&limit=1`);
     if (!schools?.[0] || schools[0].status !== 'active') {
       const error = new Error('Akses sekolah tidak aktif.');
@@ -153,4 +163,8 @@ function isRestrictedSchoolAdmin(user) {
     && (user.role === 'admin_school' || user.school_admin_access === true));
 }
 
-module.exports = { supabaseRequest, requireAdmin, requireSchoolAdmin, isRestrictedSchoolAdmin, json, cors, handleError };
+function isSchoolScopedAdmin(user) {
+  return Boolean(user && user.role !== 'super_admin');
+}
+
+module.exports = { supabaseRequest, requireAdmin, requireSchoolAdmin, isRestrictedSchoolAdmin, isSchoolScopedAdmin, json, cors, handleError };

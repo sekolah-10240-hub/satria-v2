@@ -1,4 +1,4 @@
-const { supabaseRequest, requireAdmin, requireSchoolAdmin, isRestrictedSchoolAdmin, json, cors } = require('../_lib/supabase-admin');
+const { supabaseRequest, requireAdmin, requireSchoolAdmin, isSchoolScopedAdmin, json, cors } = require('../_lib/supabase-admin');
 const { enabled, body, text, fail, errorResponse } = require('../_lib/account-requests');
 
 module.exports = async (req, res) => {
@@ -35,7 +35,7 @@ module.exports = async (req, res) => {
       if (!['pending', 'approved', 'rejected'].includes(status)) fail('Status tidak sah.');
       const offset = Number(req.query?.offset || 0);
       if (!Number.isSafeInteger(offset) || offset < 0) fail('Halaman tidak sah.');
-      const schoolScope = isRestrictedSchoolAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+      const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
       const data = schoolRequests
         ? await supabaseRequest(`school_admin_requests?select=id,school_id,nama,no_kp,jawatan,telefon,emel,status,created_at,reviewed_at,reviewed_by,review_note,created_user_id,schools(id,name,registration_no,status)&status=eq.${status}&order=created_at.asc,id.asc&limit=50&offset=${offset}`)
         : await supabaseRequest(`account_requests?select=id,nama,no_kp,jawatan,telefon,emel,status,created_at,reviewed_at,reviewed_by,review_note,created_user_id&status=eq.${status}${schoolScope}&order=created_at.asc,id.asc&limit=50&offset=${offset}`);

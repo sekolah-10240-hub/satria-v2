@@ -1,12 +1,12 @@
 'use client';
 
-import { SCHOOL_ADMIN_ROUTES } from '@/lib/auth';
+import { RESTRICTED_SCHOOL_ADMIN_ROUTES } from '@/lib/auth';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn, getInitials } from '@/lib/utils';
 import { getSettings } from '@/lib/api';
-import { getAdminUser, isSchoolAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
+import { getAdminUser, isRestrictedSchoolAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
   FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText,
@@ -88,8 +88,8 @@ export function Sidebar() {
     });
   }, []);
 
-  const isSchoolAdmin = isSchoolAdminUser(admin);
-  const schoolAdminRoutes = new Set(SCHOOL_ADMIN_ROUTES);
+  const isSchoolAdmin = isRestrictedSchoolAdminUser(admin);
+  const schoolAdminRoutes = new Set(RESTRICTED_SCHOOL_ADMIN_ROUTES);
 
   const visibleMenuItems = isSchoolAdmin
     ? menuItems

@@ -1,6 +1,6 @@
 'use client';
 
-import { SCHOOL_ADMIN_ROUTES, isSchoolAdminUser } from '@/lib/auth';
+import { RESTRICTED_SCHOOL_ADMIN_ROUTES, isRestrictedSchoolAdminUser } from '@/lib/auth';
 
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
@@ -41,11 +41,7 @@ export function AuthGuard({ children, role = 'school_admin' }: { children: React
           router.replace('/super-admin/login');
           return;
         }
-        if (role !== 'super_admin' && user.role === 'super_admin') {
-          router.replace('/super-admin');
-          return;
-        }
-        if (role !== 'super_admin' && isSchoolAdminUser(user) && !SCHOOL_ADMIN_ROUTES.some(route => pathname === route || pathname.startsWith(route + '/'))) {
+        if (role !== 'super_admin' && isRestrictedSchoolAdminUser(user) && !RESTRICTED_SCHOOL_ADMIN_ROUTES.some(route => pathname === route || pathname.startsWith(route + '/'))) {
           router.replace('/users');
           return;
         }

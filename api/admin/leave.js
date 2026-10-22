@@ -1,4 +1,4 @@
-const { supabaseRequest, requireSchoolAdmin, isRestrictedSchoolAdmin, json, cors, handleError } = require('../_lib/supabase-admin');
+const { supabaseRequest, requireSchoolAdmin, isSchoolScopedAdmin, json, cors, handleError } = require('../_lib/supabase-admin');
 
 const FIELDS = ['user_id', 'jenis', 'tarikh_mula', 'tarikh_tamat', 'sebab', 'status'];
 
@@ -21,8 +21,8 @@ module.exports = async (req, res) => {
     if (req.method === 'OPTIONS') return res.status(204).end();
     const admin = await requireSchoolAdmin(req);
     const body = parseBody(req);
-    const restrictedSchoolAdmin = isRestrictedSchoolAdmin(admin);
-    const schoolFilter = restrictedSchoolAdmin ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+    const schoolScopedAdmin = isSchoolScopedAdmin(admin);
+    const schoolFilter = schoolScopedAdmin ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
 
     if (req.method === 'GET') {
       const data = await supabaseRequest(`leave_records?select=*,users!leave_records_user_id_fkey(nama,kategori,jawatan,role)&order=created_at.desc${schoolFilter}`);
@@ -35,7 +35,7 @@ module.exports = async (req, res) => {
       if (!payload.user_id || !payload.jenis || !payload.tarikh_mula || !payload.tarikh_tamat) {
         return json(res, 400, { error: 'Maklumat cuti/tugas rasmi tidak lengkap.' });
       }
-      if (restrictedSchoolAdmin) {
+      if (schoolScopedAdmin) {
         const users = await supabaseRequest(
           `users?select=id&id=eq.${encodeURIComponent(payload.user_id)}&school_id=eq.${encodeURIComponent(admin.school_id)}&limit=1`,
         );
