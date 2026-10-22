@@ -30,10 +30,17 @@ export default function LocationsPage() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Location | null>(null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ nama_lokasi: '', latitude: 3.139, longitude: 101.6869, radius_meter: 100, jenis_lokasi: 'sekolah', status: 'aktif' });
 
   const load = async () => {
-    const { data } = await supabase.from('locations').select('*').order('nama_lokasi');
+    const { data, error: loadError } = await supabase.from('locations').select('*').order('nama_lokasi');
+    if (loadError) {
+      setError(`Gagal memuatkan lokasi: ${loadError.message}`);
+      return;
+    }
+    setError('');
     setLocations(data || []);
   };
 
@@ -42,14 +49,23 @@ export default function LocationsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSchoolAdmin) return;
-    if (editing) {
-      await supabase.from('locations').update(form).eq('id', editing.id);
-    } else {
-      await supabase.from('locations').insert(form);
+    setSaving(true);
+    setError('');
+    try {
+      const { error: saveError } = editing
+        ? await supabase.from('locations').update(form).eq('id', editing.id)
+        : await supabase.from('locations').insert(form);
+      if (saveError) {
+        setError(`Gagal menyimpan lokasi: ${saveError.message}`);
+        return;
+      }
+      setShowForm(false);
+      setEditing(null);
+      setForm({ nama_lokasi: '', latitude: 3.139, longitude: 101.6869, radius_meter: 100, jenis_lokasi: 'sekolah', status: 'aktif' });
+      await load();
+    } finally {
+      setSaving(false);
     }
-    setShowForm(false);
-    setEditing(null);
-    load();
   };
 
   const handleMapClick = (lat: number, lng: number) => {
@@ -60,7 +76,13 @@ export default function LocationsPage() {
 
   const handleDelete = async (id: string) => {
     if (isSchoolAdmin) return;
-    if (confirm('Padam lokasi?')) { await supabase.from('locations').delete().eq('id', id); load(); }
+    if (!confirm('Padam lokasi?')) return;
+    const { error: deleteError } = await supabase.from('locations').delete().eq('id', id);
+    if (deleteError) {
+      setError(`Gagal memadam lokasi: ${deleteError.message}`);
+      return;
+    }
+    await load();
   };
 
   return (
@@ -68,9 +90,10 @@ export default function LocationsPage() {
       <Header title="GPS & Geofencing" subtitle="Urus lokasi dan radius geofencing" />
       <div className="p-4 lg:p-8 space-y-6">
         {isSchoolAdmin && <p className="text-sm text-gray-500">Akses lihat sahaja untuk pentadbir sekolah.</p>}
+        {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
         <div className="flex justify-between items-center">
           {!isSchoolAdmin && <p className="text-sm text-gray-500">Klik pada peta untuk tambah lokasi baru</p>}
-          {!isSchoolAdmin && <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah Lokasi</Button>}
+          {!isSchoolAdmin && <Button size="sm" onClick={() => { setEditing(null); setForm({ nama_lokasi: '', latitude: 3.139, longitude: 101.6869, radius_meter: 100, jenis_lokasi: 'sekolah', status: 'aktif' }); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah Lokasi</Button>}
         </div>
 
         <Card>
@@ -95,8 +118,14 @@ export default function LocationsPage() {
                     {Object.entries(LOCATION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </div>
+                <div><label className="text-sm font-medium">Status</label>
+                  <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                    <option value="aktif">Aktif</option>
+                    <option value="tidak_aktif">Tidak Aktif</option>
+                  </select>
+                </div>
                 <div className="flex gap-2 items-end">
-                  <Button type="submit">Simpan</Button>
+                  <Button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</Button>
                   <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Batal</Button>
                 </div>
               </form>

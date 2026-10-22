@@ -37,11 +37,12 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 }
 
 export async function getTodayAttendance() {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('attendance')
     .select('*, users(nama, no_kp, jawatan, kategori, bahagian)')
     .eq('tarikh', getToday())
     .order('masa', { ascending: false });
+  if (error) throw new Error(error.message);
   return (data || []) as Attendance[];
 }
 
@@ -280,7 +281,8 @@ export async function getAttendanceReport(filters: {
   }
   if (filters.status) query = query.eq('status', filters.status);
 
-  const { data } = await query.order('tarikh', { ascending: false }).order('masa', { ascending: false });
+  const { data, error } = await query.order('tarikh', { ascending: false }).order('masa', { ascending: false });
+  if (error) throw new Error(error.message);
   let results = data || [];
   if (filters.kategori) {
     results = results.filter((r: Attendance) => r.users?.kategori === filters.kategori);

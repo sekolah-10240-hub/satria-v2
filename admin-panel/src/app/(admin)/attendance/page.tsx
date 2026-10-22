@@ -47,6 +47,7 @@ export default function AttendancePage() {
 
   const load = async () => {
     setLoading(true);
+    setError('');
     try {
       const allUsers = await getAllUsers();
       setUsers(allUsers.filter((u) => u.kategori === 'guru' || u.kategori === 'akp'));
@@ -59,6 +60,8 @@ export default function AttendancePage() {
           status: statusFilter || undefined,
         }));
       }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuatkan rekod kehadiran.');
     } finally {
       setLoading(false);
     }
@@ -161,9 +164,11 @@ export default function AttendancePage() {
             {!isSchoolAdmin && <Button onClick={openCreate} size="sm"><Plus className="h-4 w-4" /> Tambah Rekod</Button>}
             <Button variant={viewMode === 'today' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('today')}>Hari Ini</Button>
             <Button variant={viewMode === 'report' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('report')}>Laporan</Button>
-            <Button variant="outline" size="sm" onClick={load}><RefreshCw className="h-4 w-4" /> Muat Semula</Button>
+            <Button variant="outline" size="sm" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" /> Muat Semula</Button>
           </div>
         </div>
+
+        {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">Gagal memuatkan kehadiran: {error}</p>}
 
         {!isSchoolAdmin && showForm && (
           <Card>

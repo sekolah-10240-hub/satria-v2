@@ -31,6 +31,10 @@ function applicant(input) {
 }
 function errorResponse(res, error) {
   // Do not expose database errors containing applicants' personal information.
+  if (/column account_requests\.school_id does not exist/i.test(error.message || '')) {
+    json(res, 503, { error: 'Pangkalan data belum dikemas kini. Jalankan supabase/migrate-admin-school-role.sql di Supabase SQL Editor.' });
+    return;
+  }
   const status = [400, 401, 403, 404, 409, 429, 503].includes(error.status) ? error.status : 503;
   json(res, status, { error: status === 503 ? 'Permohonan tidak dapat diproses sekarang. Sila cuba lagi atau hubungi admin.' : error.message });
 }
