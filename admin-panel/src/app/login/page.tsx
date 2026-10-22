@@ -95,8 +95,6 @@ function LoginForm() {
           </form>
           <p className="mt-5 text-center text-sm">
             <a className="font-medium text-primary underline" href="/register-school">Daftar sekolah dan Admin Sistem</a>
-            {' · '}
-            <a className="font-medium text-primary underline" href="/super-admin/login">Log masuk Super Admin</a>
           </p>
         </CardContent>
       </Card>
