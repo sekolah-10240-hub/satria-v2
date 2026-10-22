@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS public.schools (
   name varchar(255) NOT NULL,
   normalized_name text NOT NULL,
   registration_no varchar(100),
-  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','active','suspended','rejected')),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','active','suspended','rejected','archived')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT schools_normalized_name_unique UNIQUE (normalized_name)

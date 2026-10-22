@@ -139,7 +139,7 @@ export default function SuperAdminHome() {
           <Button variant="outline" onClick={() => setShowSchoolPicker(false)}>Kembali</Button>
         </div>
         <div className="divide-y overflow-hidden rounded-lg border bg-white">
-          {schools.map(school => <button
+          {schools.filter(school => school.status === 'active').map(school => <button
             key={school.id}
             type="button"
             onClick={() => openSchoolDashboard(school)}
@@ -152,7 +152,7 @@ export default function SuperAdminHome() {
               <ArrowRight className="h-4 w-4 text-indigo-700" />
             </span>
           </button>)}
-          {schools.length === 0 && <p className="p-4 text-sm text-slate-600">Tiada sekolah berdaftar.</p>}
+          {!schools.some(school => school.status === 'active') && <p className="p-4 text-sm text-slate-600">Tiada sekolah aktif untuk dibuka.</p>}
         </div>
       </section>}
       <section className="rounded-xl border bg-white p-6">

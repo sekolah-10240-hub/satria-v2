@@ -40,6 +40,29 @@ async function supabaseRequest(path, options = {}) {
   }
 }
 
+async function supabaseStorageRequest(path, options = {}) {
+  requireServiceKey();
+  const response = await fetch(`${SUPABASE_URL}/storage/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  const text = await response.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!response.ok) {
+    const message = body?.message || body?.error || text || `Supabase Storage HTTP ${response.status}`;
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+
 async function requireAdmin(req) {
   const token = req.headers['x-satria-admin-session'];
   if (!token) {
@@ -193,4 +216,4 @@ function isSchoolScopedAdmin(user) {
   return Boolean(user && (user.school_context === true || user.role !== 'super_admin'));
 }
 
-module.exports = { supabaseRequest, requireAdmin, requireSchoolAdmin, isRestrictedSchoolAdmin, isSchoolScopedAdmin, json, cors, handleError };
+module.exports = { supabaseRequest, supabaseStorageRequest, requireAdmin, requireSchoolAdmin, isRestrictedSchoolAdmin, isSchoolScopedAdmin, json, cors, handleError };

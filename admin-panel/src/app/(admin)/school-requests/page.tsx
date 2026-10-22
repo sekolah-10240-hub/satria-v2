@@ -6,7 +6,7 @@ import { Header } from '@/components/layout/sidebar';
 import { Button } from '@/components/ui/button';
 import { adminRequest } from '@/lib/account-requests-api';
 import { getAdminUser } from '@/lib/auth';
-import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Archive, ArrowLeft, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 type RequestRow = {
   id: string; nama: string; no_kp: string; jawatan: string | null;
@@ -14,7 +14,7 @@ type RequestRow = {
   created_at: string; review_note: string | null;
   schools?: { id: string; name: string; registration_no: string | null; status: string };
 };
-type SchoolRow = { id: string; name: string; registration_no: string | null; status: 'pending' | 'active' | 'suspended' | 'rejected' };
+type SchoolRow = { id: string; name: string; registration_no: string | null; status: 'pending' | 'active' | 'suspended' | 'rejected' | 'archived' };
 
 export default function SchoolRequestsPage() {
   const router = useRouter();
@@ -66,6 +66,28 @@ export default function SchoolRequestsPage() {
     finally { setBusy(false); }
   }
 
+  async function archiveSchool(school: SchoolRow) {
+    if (busy || !['active', 'suspended'].includes(school.status)) return;
+    if (!window.confirm(`Arkibkan sekolah "${school.name}"? Semua data akan dikekalkan, tetapi akses dashboard sekolah dihentikan. Sekolah boleh dipulihkan kemudian.`)) return;
+    setBusy(true); setError('');
+    try {
+      await adminRequest('/api/admin/account-requests?type=schools', { action: 'archive', id: school.id });
+      setRefresh(value => value + 1);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Sekolah gagal diarkibkan.'); }
+    finally { setBusy(false); }
+  }
+
+  async function restoreSchool(school: SchoolRow) {
+    if (busy || school.status !== 'archived') return;
+    if (!window.confirm(`Pulihkan sekolah "${school.name}"? Akses sekolah akan diaktifkan semula.`)) return;
+    setBusy(true); setError('');
+    try {
+      await adminRequest('/api/admin/account-requests?type=schools', { action: 'restore', id: school.id });
+      setRefresh(value => value + 1);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Sekolah gagal dipulihkan.'); }
+    finally { setBusy(false); }
+  }
+
   function openSchoolForm(school?: SchoolRow) {
     setEditingSchool(school || null);
     setSchoolName(school?.name || '');
@@ -99,6 +121,26 @@ export default function SchoolRequestsPage() {
       await adminRequest('/api/admin/account-requests?type=schools', { id: school.id }, 'DELETE');
       setRefresh(value => value + 1);
     } catch (err) { setError(err instanceof Error ? err.message : 'Sekolah gagal dipadam.'); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteRejectedSchool(school: SchoolRow) {
+    if (busy || school.status !== 'rejected') return;
+    if (!window.confirm(`Tindakan kekal: sekolah "${school.name}", permohonannya, semua pengguna dan semua kandungan sekolah akan dipadam. Tindakan ini tidak boleh dibatalkan.`)) return;
+    const confirmation = window.prompt(`Taip nama sekolah dengan tepat untuk mengesahkan pemadaman:\n${school.name}`);
+    if (confirmation !== school.name) {
+      if (confirmation !== null) setError('Nama sekolah tidak sepadan. Tiada data dipadam.');
+      return;
+    }
+    setBusy(true); setError('');
+    try {
+      await adminRequest('/api/admin/account-requests?type=schools', {
+        action: 'delete-rejected',
+        id: school.id,
+        confirm_name: confirmation,
+      });
+      setRefresh(value => value + 1);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Pemadaman sekolah rejected gagal.'); }
     finally { setBusy(false); }
   }
 
@@ -147,7 +189,7 @@ export default function SchoolRequestsPage() {
             </div>
           </form>}
           <div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full text-left text-sm"><thead><tr>{['Sekolah', 'Status', 'Akses', 'Tindakan'].map(label => <th className="p-4" key={label}>{label}</th>)}</tr></thead><tbody>
-            {schools.map(school => <tr key={school.id} className="border-t"><td className="p-4">{school.name}<br />{school.registration_no || 'Tiada nombor pendaftaran'}</td><td className="p-4">{school.status}</td><td className="p-4">{school.status === 'active' || school.status === 'suspended' ? <Button variant="outline" disabled={busy} onClick={() => setSchoolStatus(school)}>{school.status === 'active' ? 'Gantung akses' : 'Aktifkan akses'}</Button> : '—'}</td><td className="p-4"><div className="flex gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => openSchoolForm(school)}><Pencil className="mr-2 h-4 w-4" />Edit</Button><Button type="button" variant="outline" disabled={busy} onClick={() => deleteSchool(school)}><Trash2 className="mr-2 h-4 w-4" />Padam</Button></div></td></tr>)}
+            {schools.map(school => <tr key={school.id} className="border-t"><td className="p-4">{school.name}<br />{school.registration_no || 'Tiada nombor pendaftaran'}</td><td className="p-4">{school.status}</td><td className="p-4">{school.status === 'active' || school.status === 'suspended' ? <Button variant="outline" disabled={busy} onClick={() => setSchoolStatus(school)}>{school.status === 'active' ? 'Gantung akses' : 'Aktifkan akses'}</Button> : school.status === 'archived' ? <span className="text-sm text-slate-500">Akses diarkibkan</span> : '—'}</td><td className="p-4"><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => openSchoolForm(school)}><Pencil className="mr-2 h-4 w-4" />Edit</Button>{school.status === 'active' || school.status === 'suspended' ? <Button type="button" variant="outline" disabled={busy} onClick={() => archiveSchool(school)}><Archive className="mr-2 h-4 w-4" />Arkib</Button> : school.status === 'archived' ? <Button type="button" variant="outline" disabled={busy} onClick={() => restoreSchool(school)}><RotateCcw className="mr-2 h-4 w-4" />Pulihkan</Button> : null}{school.status === 'rejected' ? <Button type="button" variant="destructive" disabled={busy} onClick={() => deleteRejectedSchool(school)}><Trash2 className="mr-2 h-4 w-4" />Padam sekolah rejected + semua data</Button> : school.status !== 'archived' ? <Button type="button" variant="outline" disabled={busy} onClick={() => deleteSchool(school)}><Trash2 className="mr-2 h-4 w-4" />Padam</Button> : null}</div></td></tr>)}
           </tbody></table>{schools.length === 0 && <p className="p-4">Tiada sekolah.</p>}</div>
         </section>
       </>}

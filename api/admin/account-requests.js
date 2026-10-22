@@ -1,5 +1,34 @@
-const { supabaseRequest, requireAdmin, requireSchoolAdmin, isSchoolScopedAdmin, json, cors } = require('../_lib/supabase-admin');
+const { supabaseRequest, supabaseStorageRequest, requireAdmin, requireSchoolAdmin, isSchoolScopedAdmin, json, cors } = require('../_lib/supabase-admin');
 const { enabled, body, text, fail, errorResponse } = require('../_lib/account-requests');
+
+async function deleteSchoolSelfies(userIds) {
+  for (const userId of userIds) {
+    const prefix = `${userId}/`;
+    const paths = [];
+    let offset = 0;
+    let listed;
+
+    do {
+      listed = await supabaseStorageRequest('object/list/selfies', {
+        method: 'POST',
+        body: JSON.stringify({ prefix, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }),
+      });
+      if (!Array.isArray(listed)) throw new Error('Unexpected Supabase Storage list response.');
+      for (const object of listed) {
+        if (typeof object?.name !== 'string' || !object.name || !object.id) continue;
+        paths.push(object.name.startsWith(prefix) ? object.name : `${prefix}${object.name}`);
+      }
+      offset += listed.length;
+    } while (listed.length === 1000);
+
+    for (let index = 0; index < paths.length; index += 1000) {
+      await supabaseStorageRequest('object/selfies', {
+        method: 'DELETE',
+        body: JSON.stringify({ prefixes: paths.slice(index, index + 1000) }),
+      });
+    }
+  }
+}
 
 module.exports = async (req, res) => {
   cors(req, res);
@@ -41,6 +70,12 @@ module.exports = async (req, res) => {
     if (schoolDirectory && req.method === 'DELETE') {
       const input = body(req);
       if (typeof input.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id)) fail('Sekolah tidak sah.');
+      const existing = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(input.id)}&limit=1`);
+      if (!existing?.length) fail('Sekolah tidak ditemui.', 404);
+      if (existing[0].status === 'rejected') {
+        fail('Gunakan tindakan pemadaman rejected untuk memadam sekolah dan semua datanya.', 409);
+      }
+      if (existing[0].status === 'archived') fail('Pulihkan sekolah daripada arkib sebelum memadamnya.', 409);
       try {
         const data = await supabaseRequest(`schools?id=eq.${encodeURIComponent(input.id)}`, {
           method: 'DELETE',
@@ -57,6 +92,56 @@ module.exports = async (req, res) => {
     }
     if (schoolDirectory && req.method === 'POST') {
       const input = body(req);
+      if (input.action === 'archive' || input.action === 'restore') {
+        if (Object.keys(input).some(key => !['action', 'id'].includes(key))
+          || typeof input.id !== 'string'
+          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id)) {
+          fail('Sekolah tidak sah.');
+        }
+        const current = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(input.id)}&limit=1`);
+        if (!current?.length) fail('Sekolah tidak ditemui.', 404);
+        const allowed = input.action === 'archive'
+          ? ['active', 'suspended'].includes(current[0].status)
+          : current[0].status === 'archived';
+        if (!allowed) fail(input.action === 'archive'
+          ? 'Hanya sekolah aktif atau digantung boleh diarkibkan.'
+          : 'Sekolah ini bukan dalam arkib.', 409);
+        const data = await supabaseRequest(`schools?id=eq.${encodeURIComponent(input.id)}&status=eq.${current[0].status}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({ status: input.action === 'archive' ? 'archived' : 'active', updated_at: new Date().toISOString() }),
+        });
+        if (!data?.length) fail('Status sekolah berubah. Muat semula senarai dan cuba lagi.', 409);
+        return json(res, 200, { data: data[0] });
+      }
+      if (input.action === 'delete-rejected') {
+        if (Object.keys(input).some(key => !['action', 'id', 'confirm_name'].includes(key))
+          || typeof input.id !== 'string'
+          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id)) {
+          fail('Sekolah tidak sah.');
+        }
+        const confirmName = text(input.confirm_name, 255, true);
+        const result = await supabaseRequest('rpc/delete_rejected_school', {
+          method: 'POST',
+          body: JSON.stringify({
+            p_school_id: input.id,
+            p_admin: admin.id,
+            p_session_token: req.headers['x-satria-admin-session'],
+            p_confirm_name: confirmName,
+          }),
+        });
+        if (result?.error) fail(result.error, 409);
+        if (!result || !Array.isArray(result.deleted_user_ids)) fail('Respons pemadaman sekolah tidak sah.', 503);
+        try {
+          await deleteSchoolSelfies(result.deleted_user_ids);
+        } catch (error) {
+          console.error('Rejected-school records were deleted, but selfie storage cleanup failed.', error);
+          return json(res, 503, { error: 'Rekod sekolah telah dipadam, tetapi sebahagian fail selfie belum dapat dibuang. Sila bersihkan fail dalam bucket selfies menggunakan folder ID pengguna sekolah tersebut.' });
+        }
+        const data = { ...result };
+        delete data.deleted_user_ids;
+        return json(res, 200, { data });
+      }
       if (input.action === 'create' || input.action === 'update') {
         const allowedFields = input.action === 'create'
           ? ['action', 'name', 'registration_no']
@@ -95,6 +180,12 @@ module.exports = async (req, res) => {
       }
       if (typeof input.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id)
         || !['active', 'suspended'].includes(input.status)) fail('Sekolah atau status tidak sah.');
+      const current = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(input.id)}&limit=1`);
+      if (!current?.length) fail('Sekolah tidak ditemui.', 404);
+      if (!(
+        (current[0].status === 'active' && input.status === 'suspended')
+        || (current[0].status === 'suspended' && input.status === 'active')
+      )) fail('Perubahan status sekolah tidak dibenarkan.', 409);
       const data = await supabaseRequest(`schools?id=eq.${encodeURIComponent(input.id)}`, {
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
