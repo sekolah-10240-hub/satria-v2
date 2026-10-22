@@ -72,6 +72,7 @@
             </div>
             <button type="submit" class="btn btn-primary btn-block btn-lg">Log Masuk</button>
           </form>
+          <p id="account-request-link" hidden style="margin-top:1rem;text-align:center"><a href="/pages/account-request.html">Belum ada akaun? Mohon akaun guru</a></p>
           <button class="btn btn-ghost btn-block hidden" id="btn-back-bio"
                   style="color:rgba(255,255,255,0.7);margin-top:0.5rem">
             Kembali ke biometrik
@@ -93,6 +94,7 @@
   <script src="/js/branding.js"></script>
   <script src="/js/webauthn.js"></script>
   <script src="/js/auth.js"></script>
+  <script src="/js/account-requests.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       setTimeout(() => document.getElementById('splash').classList.add('hidden'), 1200);

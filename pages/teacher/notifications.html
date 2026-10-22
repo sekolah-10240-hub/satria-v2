@@ -54,19 +54,31 @@
       const user = SatriaAuth.getUser();
       
       try {
-        const notifs = await satriaDB.getNotifications(user.id);
+        const [notifs, announcements] = await Promise.all([
+          satriaDB.getNotifications(user.id),
+          satriaDB.getAnnouncements(user.id)
+        ]);
         const unread = notifs.filter((n) => !n.read).length;
         SatriaTeacherShell.initChrome('notif', unread);
         document.getElementById('title-icon').innerHTML = SatriaIcons.bell(18);
 
         const container = document.getElementById('notif-list');
 
-        if (!notifs.length) {
+        if (!notifs.length && !announcements.length) {
           container.innerHTML = '<div class="empty-state"><p>Tiada notifikasi</p></div>';
           return;
         }
 
-        container.innerHTML = notifs.map((n) => `
+        container.innerHTML = announcements.map((a) => `
+          <div class="card record-card" style="flex-direction:column;align-items:flex-start">
+            <div style="display:flex;justify-content:space-between;width:100%;gap:0.5rem">
+              <strong>${SatriaUtils.escapeHtml(a.tajuk)}</strong>
+              <span class="badge badge-info">Pengumuman</span>
+            </div>
+            <p class="record-meta" style="margin-top:0.35rem">${SatriaUtils.escapeHtml(a.kandungan)}</p>
+            <p class="record-meta">${new Date(a.created_at).toLocaleString('ms-MY')}</p>
+          </div>
+        `).join('') + notifs.map((n) => `
           <div class="card record-card" style="flex-direction:column;align-items:flex-start;${n.read ? 'opacity:0.75' : ''}">
             <div style="display:flex;justify-content:space-between;width:100%;gap:0.5rem">
               <strong>${SatriaUtils.escapeHtml(n.title)}</strong>
@@ -82,6 +94,10 @@
         console.error('loadNotifications error:', err);
         document.getElementById('notif-list').innerHTML = '<div class="empty-state"><p>Gagal memuatkan notifikasi. Sila cuba lagi.</p></div>';
       }
+
+      setInterval(() => {
+        if (!document.hidden) window.location.reload();
+      }, 15000);
     });
   </script>
 </body>

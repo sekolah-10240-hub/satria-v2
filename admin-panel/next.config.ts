@@ -1,6 +1,22 @@
 import type { NextConfig } from 'next';
 
+const requiredVercelEnv = [
+  'NEXT_PUBLIC_SUPABASE_URL',
+  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  'NEXT_PUBLIC_SATRIA_API_URL',
+];
+if (process.env.VERCEL === '1') {
+  const missing = requiredVercelEnv.filter((name) => !process.env[name]);
+  if (missing.length) throw new Error(`Missing Vercel environment variables: ${missing.join(', ')}`);
+}
+
 const nextConfig: NextConfig = {
+  distDir: process.env.SATRIA_LOCAL_DISABLE_CACHE === '1' ? '.next-local' : '.next',
+  webpack(config, { dev }) {
+    // Avoid reading stale filesystem cache when running from the local launcher.
+    if (dev && process.env.SATRIA_LOCAL_DISABLE_CACHE === '1') config.cache = false;
+    return config;
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },
@@ -8,11 +24,8 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   env: {
-    NEXT_PUBLIC_SUPABASE_URL:
-      process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://yjlhnmdgdincxtlhkwvw.supabase.co',
-    NEXT_PUBLIC_SUPABASE_ANON_KEY:
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlqbGhubWRnZGluY3h0bGhrd3Z3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MDYyNjcsImV4cCI6MjA5NzI4MjI2N30.ONMOrQx2Un_Vz0OH0wgWufbXOzm1iCYatTbnv28-BjY',
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
   },
   images: {
     remotePatterns: [

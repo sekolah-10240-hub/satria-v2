@@ -57,7 +57,7 @@ const SatriaBranding = {
 
   applyPwaIcons(settings) {
     const logo = settings?.school_logo?.trim();
-    const iconHref = logo || '/assets/icons/icon-192.png';
+    const iconHref = logo || '/assets/icons/icon-192.png?v=20260918';
 
     this._setHeadLink('icon', iconHref);
     this._setHeadLink('apple-touch-icon', iconHref);
@@ -112,13 +112,12 @@ const SatriaBranding = {
       this.applySchoolName(settings.school_name, opts.schoolNameId || 'school-name');
     }
 
-    if (settings.school_logo) {
-      const containers = opts.logoContainers || [];
-      containers.forEach((sel) => {
-        const el = typeof sel === 'string' ? document.querySelector(sel) : sel;
-        this.applyLogo(settings.school_logo, el, opts.fallbackSelector || '.logo-fallback');
-      });
-    }
+    const schoolLogo = settings.school_logo?.trim() || '/assets/satria-logo.jpg';
+    const containers = opts.logoContainers || [];
+    containers.forEach((sel) => {
+      const el = typeof sel === 'string' ? document.querySelector(sel) : sel;
+      this.applyLogo(schoolLogo, el, opts.fallbackSelector || '.logo-fallback');
+    });
 
     this.applyPwaIcons(settings);
 

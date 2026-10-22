@@ -117,6 +117,27 @@ Jalankan ini jika ada masalah RLS untuk leave records:
 **OPTIONAL (Untuk features tambahan):**
 - Schema extensions untuk features khusus
 - Auto-delete functions untuk maintenance
+
+### Multi-school rollout (staging dahulu)
+
+Selepas semua migration asas dan migration tambahan yang digunakan oleh pemasangan selesai, jalankan fail berikut satu demi satu dalam Supabase Dashboard → SQL Editor:
+
+1. Buat dan sahkan sandaran production yang boleh dipulihkan.
+2. Jalankan `migrate-multi-school.sql`. Ini menyediakan jadual sekolah, medan `school_id` dan RPC; fail ini tidak mengubah baris data sedia ada.
+3. Jalankan `migrate-multi-school-backfill.sql`. Ia mencipta pautan sekolah asal daripada nama sekolah dalam `settings` dan mengisi `school_id` pada rekod lama. UUID dijana oleh database; tidak perlu ditaip sendiri.
+4. Pada projek yang fasa 1-nya dijalankan sebelum kemas kini ini, jalankan `fix-school-admin-settings.sql`. Ia hanya menambah tetapan lalai bagi sekolah aktif yang belum mempunyai baris tetapan; ia tidak menimpa RPC kelulusan terkini.
+5. Jalankan `bootstrap-super-admin.sql` untuk menetapkan akaun Super Admin yang sudah dipilih. Jalankan selepas kedua-dua fasa berjaya.
+6. Selepas `account-requests.sql` dan migration multi-sekolah berjaya, jalankan `migrate-admin-school-role.sql` untuk menambah peranan `admin_school` serta pautan sekolah pada permohonan akaun guru.
+7. Jalankan `admin-password-auth.sql`. Hash kata laluan berada dalam jadual berasingan yang tidak boleh dibaca oleh anon/authenticated; data dan kebenaran baca jadual `users` tidak diubah.
+8. Pemohon Admin Sistem yang masih pending sebelum migrasi ini boleh menghantar semula borang sekolah yang sama untuk menetapkan kata laluan. Jalankan `set-existing-admin-password.sql` berasingan untuk setiap akaun Admin Sistem/Super Admin sedia ada, kemudian deploy kod panel/API sepadan.
+9. Pendaftaran sekolah baharu meminta kata laluan; hash hanya disalin ke akaun apabila Super Admin meluluskan permohonan.
+10. Uji di staging dan semak setiap jadual tambahan sebelum production. Permohonan akaun lama yang tiada `school_id` kekal selamat dan perlu disemak Super Admin sebelum ditugaskan kepada sekolah.
+
+Jika fasa 1 berjaya tetapi fasa 2 gagal, jangan jalankan bootstrap atau buka sekolah baharu. Baca ralat fasa 2 dan baiki dahulu. Kedua-dua migration boleh dijalankan semula; fasa backfill hanya mengisi `school_id` yang masih NULL. Untuk `notification_settings`, fasa backfill sengaja membuat indeks biasa, bukan unik, kerana sistem menyokong beberapa reminder dengan role dan notification type yang sama. Jangan padam rekod berganda untuk mengatasi ralat indeks.
+
+Migration ini menyediakan asas sekolah, backfill `school_id`, dan RPC permohonan/kelulusan. Panel admin menggunakan custom session, jadi query panel kini diproksikan melalui backend yang mengesahkan sesi dan menguatkuasakan `school_id`. Polisi anon lama dalam `policies-anon.sql` masih memberi akses terus kepada beberapa jadual melalui anon key; itu perlu ditangani secara berasingan sebelum mendakwa keseluruhan pangkalan data sudah terasing sepenuhnya.
+
+Bootstrap menggunakan akaun sedia ada yang No. KP-nya telah dipilih dalam `bootstrap-super-admin.sql`. Pastikan sandaran dan migration fasa 1 berjaya sebelum menjalankan. Jangan kongsi No. KP atau token sesi dalam log.
 - RLS fix scripts jika ada masalah
 
 ## Notes

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Permohonan Akaun Guru — SATRIA</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+  <main class="auth-page">
+    <div class="auth-container">
+      <div class="auth-logo"><h1>SATRIA</h1><p>Permohonan akaun SATRIA</p></div>
+      <div class="auth-card">
+        <button class="btn btn-ghost btn-block" id="school-registration-toggle" type="button" hidden>Daftar sekolah baharu</button>
+        <form id="school-registration-form" hidden>
+          <h2>Daftar sekolah dan Admin Sistem</h2>
+          <p>Sekolah dan akaun admin hanya aktif selepas diluluskan Super Admin.</p>
+          <div class="form-group"><label class="form-label" for="school-name">Nama sekolah</label><input class="form-input" id="school-name" name="school_name" maxlength="255" required></div>
+          <div class="form-group"><label class="form-label" for="registration-no">No. pendaftaran sekolah (jika ada)</label><input class="form-input" id="registration-no" name="registration_no" maxlength="100"></div>
+          <div class="form-group"><label class="form-label" for="school-admin-name">Nama pemohon</label><input class="form-input" id="school-admin-name" name="nama" maxlength="255" required></div>
+          <div class="form-group"><label class="form-label" for="school-admin-ic">No. kad pengenalan</label><input class="form-input" id="school-admin-ic" name="no_kp" inputmode="numeric" maxlength="14" required></div>
+          <div class="form-group"><label class="form-label" for="school-admin-role">Jawatan</label><input class="form-input" id="school-admin-role" name="jawatan" maxlength="255"></div>
+          <div class="form-group"><label class="form-label" for="school-admin-phone">Telefon</label><input class="form-input" type="tel" id="school-admin-phone" name="telefon" maxlength="20"></div>
+          <div class="form-group"><label class="form-label" for="school-admin-email">Emel</label><input class="form-input" type="email" id="school-admin-email" name="emel" maxlength="255"></div>
+          <button class="btn btn-primary btn-block" id="school-submit" type="submit">Hantar pendaftaran sekolah</button>
+        </form>
+        <p>Akaun hanya boleh digunakan selepas admin menyemak dan meluluskan permohonan anda. Akaun sedia ada tidak perlu memohon semula.</p>
+        <p id="request-message" role="status" aria-live="polite" style="margin:1rem 0">Menyemak ketersediaan…</p>
+        <form id="account-request-form" hidden>
+          <div class="form-group"><label class="form-label" for="nama">Nama penuh</label><input class="form-input" id="nama" name="nama" autocomplete="name" maxlength="255" required></div>
+          <div class="form-group"><label class="form-label" for="no_kp">No. kad pengenalan</label><input class="form-input" id="no_kp" name="no_kp" inputmode="numeric" maxlength="14" placeholder="000000-00-0000" required></div>
+          <div class="form-group"><label class="form-label" for="school_id">Sekolah</label><select class="form-input" id="school_id" name="school_id" required><option value="">Pilih sekolah</option></select></div>
+          <div class="form-group"><label class="form-label" for="jawatan">Jawatan</label><input class="form-input" id="jawatan" name="jawatan" maxlength="255"></div>
+          <p class="form-hint">Isi sekurang-kurangnya telefon atau emel untuk dihubungi admin.</p>
+          <div class="form-group"><label class="form-label" for="telefon">Telefon</label><input class="form-input" type="tel" id="telefon" name="telefon" autocomplete="tel" maxlength="20"></div>
+          <div class="form-group"><label class="form-label" for="emel">Emel</label><input class="form-input" type="email" id="emel" name="emel" autocomplete="email" maxlength="255"></div>
+          <p class="form-hint">Maklumat ini digunakan oleh admin untuk mengesahkan identiti dan mengurus akaun anda.</p>
+          <button class="btn btn-primary btn-block" id="request-submit" type="submit">Hantar permohonan akaun guru</button>
+        </form>
+        <a class="btn btn-ghost btn-block" href="/">Kembali ke log masuk</a>
+      </div>
+    </div>
+  </main>
+  <script src="/js/account-requests.js"></script>
+</body>
+</html>

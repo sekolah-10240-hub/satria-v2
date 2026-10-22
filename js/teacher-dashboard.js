@@ -81,6 +81,7 @@ const SatriaTeacherDashboard = {
 
     this.renderTodayRecords(status.records);
     SatriaPunch.applyPunchButtons(status);
+    SatriaPunch.maybeRemindPunchIn(user.id, status);
     SatriaPunch.maybeRemindPunchOut(user.id, status);
     await SatriaLeave.loadDashboard(user.id, 'leave-today');
   },
@@ -96,6 +97,20 @@ const SatriaTeacherDashboard = {
     }
 
     const user = SatriaAuth.getUser();
+    // Leave forms must remain usable while dashboard data and GPS are loading.
+    document.getElementById('btn-maklum-status')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-maklum-status');
+      btn.disabled = true;
+      try {
+        const ok = await SatriaLeave.openForm(user.id);
+        if (ok) await this.refresh(user);
+      } catch (err) {
+        SatriaUtils.showToast(err.message || 'Ralat berlaku.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     this.mountIcons();
 
     const hour = new Date().getHours();
@@ -121,6 +136,17 @@ const SatriaTeacherDashboard = {
       headerBadge.style.display = 'flex';
     }
 
+    const refreshNotificationBadge = async () => {
+      if (document.hidden) return;
+      const latest = await satriaDB.getNotifications(user.id);
+      const latestUnread = latest.filter((notification) => !notification.read).length;
+      const badge = document.querySelector('.notification-badge');
+      if (!badge) return;
+      badge.textContent = latestUnread;
+      badge.style.display = latestUnread > 0 ? 'flex' : 'none';
+    };
+    setInterval(refreshNotificationBadge, 15000);
+
     const locations = await satriaDB.getActiveLocations();
     SatriaMap.init('teacher-map');
     SatriaMap.addAllLocations('teacher-map', locations);
@@ -141,6 +167,22 @@ const SatriaTeacherDashboard = {
       }
     }
 
+    const gpsDiagRefreshBtn = document.getElementById('gps-diag-refresh');
+    if (gpsDiagRefreshBtn) {
+      gpsDiagRefreshBtn.addEventListener('click', async () => {
+        gpsDiagRefreshBtn.disabled = true;
+        gpsDiagRefreshBtn.textContent = 'Mengesan...';
+        try {
+          onPosition(await SatriaGeofencing.getCurrentPosition());
+        } catch (err) {
+          SatriaUtils.showToast(err.message, 'error');
+        } finally {
+          gpsDiagRefreshBtn.disabled = false;
+          gpsDiagRefreshBtn.textContent = 'Refresh GPS';
+        }
+      });
+    }
+
     // Start location tracking
     SatriaLocationTracker.start(user.id);
 
@@ -156,18 +198,6 @@ const SatriaTeacherDashboard = {
           await this.refresh(user);
         }
       });
-    });
-
-    document.getElementById('btn-maklum-status')?.addEventListener('click', async () => {
-      const btn = document.getElementById('btn-maklum-status');
-      btn.disabled = true;
-      try {
-        const ok = await SatriaLeave.openForm(user.id);
-        if (ok) await this.refresh(user);
-      } catch (err) {
-        SatriaUtils.showToast(err.message || 'Ralat berlaku.', 'error');
-      }
-      btn.disabled = false;
     });
 
     document.getElementById('btn-emergency')?.addEventListener('click', async () => {

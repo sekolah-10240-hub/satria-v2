@@ -1,0 +1,105 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { adminRequest } from '@/lib/account-requests-api';
+import { getAdminUser, logoutAdmin } from '@/lib/auth';
+import { Building2, ClipboardCheck, LogOut, Pencil, ShieldCheck, Check, X } from 'lucide-react';
+
+type School = { id: string; name: string; status: string };
+type Request = { id: string; status: string };
+type SchoolUser = { id: string; nama: string; role: string; status: string; school_id: string | null };
+
+export default function SuperAdminHome() {
+  const router = useRouter();
+  const [schools, setSchools] = useState<School[]>([]);
+  const [users, setUsers] = useState<SchoolUser[]>([]);
+  const [pending, setPending] = useState(0);
+  const [error, setError] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editedName, setEditedName] = useState('');
+  const [selectedSchool, setSelectedSchool] = useState('');
+  const [schoolFilter, setSchoolFilter] = useState('all');
+  const [saving, setSaving] = useState(false);
+  const user = getAdminUser();
+  useEffect(() => {
+    Promise.all([
+      adminRequest<{ data: School[] }>('/api/admin/account-requests?type=schools'),
+      adminRequest<{ data: Request[] }>('/api/admin/account-requests?type=school&status=pending'),
+      adminRequest<{ data: SchoolUser[] }>('/api/admin/users?type=school-users'),
+    ]).then(([schoolData, requestData, userData]) => {
+      setSchools(schoolData.data);
+      setPending(requestData.data.length);
+      setUsers(userData.data);
+    })
+      .catch(err => setError(err instanceof Error ? err.message : 'Gagal memuatkan ringkasan.'));
+  }, []);
+  function signOut() { logoutAdmin(); router.replace('/super-admin/login'); }
+  function beginEdit(account: SchoolUser) {
+    setEditingId(account.id);
+    setEditedName(account.nama);
+    setSelectedSchool(account.school_id || '');
+  }
+  async function saveSchool(account: SchoolUser) {
+    setSaving(true);
+    setError('');
+    try {
+      const result = await adminRequest<{ data: SchoolUser }>('/api/admin/users?action=edit-school-user', { id: account.id, nama: editedName, school_id: selectedSchool || null });
+      setUsers(current => current.map(item => item.id === account.id ? result.data : item));
+      setEditingId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sekolah pengguna gagal dikemaskini.');
+    } finally {
+      setSaving(false);
+    }
+  }
+  const active = schools.filter(school => school.status === 'active').length;
+  const filteredUsers = schoolFilter === 'all' ? users : users.filter(account => account.school_id === schoolFilter);
+  return <main className="min-h-screen bg-slate-50">
+    <header className="flex items-center justify-between bg-slate-950 px-6 py-4 text-white">
+      <div className="flex items-center gap-3"><ShieldCheck className="h-7 w-7 text-indigo-300" /><div><p className="font-semibold">SATRIA Super Admin</p><p className="text-xs text-slate-300">Portal kawalan semua sekolah</p></div></div>
+      <div className="flex items-center gap-4"><span className="hidden text-sm sm:inline">{user?.nama}</span><Button variant="outline" className="border-slate-600 bg-transparent text-white hover:bg-slate-800" onClick={signOut}><LogOut className="mr-2 h-4 w-4" />Log keluar</Button></div>
+    </header>
+    <div className="mx-auto max-w-6xl space-y-8 p-6">
+      <section><h1 className="text-2xl font-bold text-slate-900">Selamat datang, {user?.nama || 'Super Admin'}</h1><p className="mt-1 text-slate-600">Semak pendaftaran dan status akses sekolah SATRIA.</p></section>
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
+      <section className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border bg-white p-5"><Building2 className="mb-3 h-6 w-6 text-indigo-700" /><p className="text-sm text-slate-500">Jumlah sekolah</p><p className="text-3xl font-bold">{schools.length}</p></div>
+        <div className="rounded-xl border bg-white p-5"><Building2 className="mb-3 h-6 w-6 text-green-700" /><p className="text-sm text-slate-500">Sekolah aktif</p><p className="text-3xl font-bold">{active}</p></div>
+        <div className="rounded-xl border bg-white p-5"><ClipboardCheck className="mb-3 h-6 w-6 text-amber-700" /><p className="text-sm text-slate-500">Permohonan menunggu</p><p className="text-3xl font-bold">{pending}</p></div>
+      </section>
+      <section className="rounded-xl border bg-white p-6"><h2 className="text-lg font-semibold">Tindakan Super Admin</h2><p className="mt-1 text-sm text-slate-600">Lulus atau tolak pendaftaran Admin Sistem, kemudian aktifkan atau gantung akses sekolah.</p><div className="mt-4 flex flex-wrap gap-3"><Button onClick={() => router.push('/dashboard')}>Buka Admin Sistem (Semua Sekolah)</Button><Button variant="outline" onClick={() => router.push('/super-admin/schools')}>Pengurusan sekolah</Button></div></section>
+      <section className="rounded-xl border bg-white p-6">
+        <h2 className="text-lg font-semibold">Pengguna mengikut sekolah</h2>
+        <p className="mt-1 text-sm text-slate-600">Nama sekolah dipaparkan berdasarkan sekolah yang dipautkan. Gunakan butang edit untuk mengemas kini maklumat pengguna atau menukar sekolahnya.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <label htmlFor="school-user-filter" className="text-sm font-medium text-slate-700">Tapis mengikut sekolah</label>
+          <select id="school-user-filter" className="min-w-64 rounded-md border bg-white px-3 py-2 text-sm" value={schoolFilter} onChange={event => setSchoolFilter(event.target.value)}>
+            <option value="all">Semua sekolah</option>
+            <option value="">Tiada sekolah dipautkan</option>
+            {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
+          </select>
+          <span className="text-sm text-slate-500">{filteredUsers.length} pengguna</span>
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead><tr className="border-b text-slate-500"><th className="py-3 pr-4 font-medium">Nama pengguna</th><th className="py-3 pr-4 font-medium">Peranan</th><th className="py-3 pr-4 font-medium">Sekolah</th><th className="py-3 pr-4 font-medium">Status</th><th className="py-3 font-medium">Tindakan</th></tr></thead>
+            <tbody>{filteredUsers.map(account => {
+              const school = schools.find(item => item.id === account.school_id);
+              const isEditing = editingId === account.id;
+              return <tr key={account.id} className="border-b last:border-0">
+                <td className="py-3 pr-4 font-medium">{isEditing ? <input aria-label={`Nama pengguna ${account.nama}`} className="w-full min-w-52 rounded-md border px-3 py-2 font-normal" value={editedName} onChange={event => setEditedName(event.target.value)} /> : account.nama}</td>
+                <td className="py-3 pr-4">{account.role}</td>
+                <td className="py-3 pr-4">{isEditing ? <select aria-label={`Sekolah untuk ${account.nama}`} className="w-full min-w-52 rounded-md border px-3 py-2" value={selectedSchool} onChange={event => setSelectedSchool(event.target.value)}><option value="">Tiada sekolah dipautkan</option>{schools.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select> : school?.name || (account.school_id ? 'Sekolah tidak ditemui' : 'Tiada sekolah dipautkan')}</td>
+                <td className="py-3 pr-4">{account.status}</td>
+                <td className="py-3">{isEditing ? <div className="flex gap-2"><Button size="sm" onClick={() => saveSchool(account)} disabled={saving}><Check className="mr-1 h-4 w-4" />Simpan</Button><Button size="sm" variant="outline" onClick={() => setEditingId(null)} disabled={saving}><X className="mr-1 h-4 w-4" />Batal</Button></div> : <Button size="sm" variant="outline" onClick={() => beginEdit(account)}><Pencil className="mr-1 h-4 w-4" />Edit</Button>}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+          {filteredUsers.length === 0 && !error && <p className="py-6 text-center text-slate-500">{users.length === 0 ? 'Tiada data pengguna.' : 'Tiada pengguna untuk sekolah yang dipilih.'}</p>}
+        </div>
+      </section>
+    </div>
+  </main>;
+}

@@ -51,4 +51,32 @@ for (const dir of dirs) {
   copyItem(src, path.join(out, dir));
 }
 
+// Vercel can build one repo into several isolated SATRIA environments.
+// Inject only public client settings into the static app; service_role keys
+// are consumed by API functions at runtime and must never enter public assets.
+const deploySettings = {
+  supabaseUrl: process.env.SATRIA_SUPABASE_URL,
+  supabaseAnonKey: process.env.SATRIA_SUPABASE_ANON_KEY,
+  adminPanelUrl: process.env.SATRIA_ADMIN_PANEL_URL,
+};
+if (process.env.VERCEL === '1') {
+  const missing = [
+    ...Object.entries(deploySettings).filter(([key, value]) => key !== 'adminPanelUrl' && !value).map(([key]) => key),
+    ...['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'].filter((name) => !process.env[name]),
+  ];
+  if (missing.length) throw new Error(`Missing Vercel build environment variables: ${missing.join(', ')}`);
+}
+if (Object.values(deploySettings).some(Boolean)) {
+  const configPath = path.join(out, 'js/config.js');
+  const source = fs.readFileSync(configPath, 'utf8');
+  const marker = '// Prevent modification';
+  if (!source.includes(marker)) throw new Error('Config injection marker not found in js/config.js.');
+  const overrides = [
+    deploySettings.supabaseUrl && `SATRIA_CONFIG.supabase.url = ${JSON.stringify(deploySettings.supabaseUrl)};`,
+    deploySettings.supabaseAnonKey && `SATRIA_CONFIG.supabase.anonKey = ${JSON.stringify(deploySettings.supabaseAnonKey)};`,
+    deploySettings.adminPanelUrl && `SATRIA_CONFIG.app.adminPanelUrl = ${JSON.stringify(deploySettings.adminPanelUrl)};`,
+  ].filter(Boolean).join('\n');
+  fs.writeFileSync(configPath, source.replace(marker, `${overrides}\n\n${marker}`));
+}
+
 console.log('SATRIA static build complete -> public/');

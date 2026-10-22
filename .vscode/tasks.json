@@ -1,0 +1,16 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build SATRIA school ZIP",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"package:school"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

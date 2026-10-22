@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Search, Smartphone, Ban } from 'lucide-react';
+import { Search, Smartphone, Ban, Trash2 } from 'lucide-react';
 import { getAllDevices } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { formatDateTime, KATEGORI_LABELS } from '@/lib/utils';
@@ -17,11 +17,13 @@ export default function DevicesPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [selectedInactive, setSelectedInactive] = useState<string[]>([]);
 
   const load = async () => {
     setLoading(true);
     const data = await getAllDevices();
     setDevices(data as Device[]);
+    setSelectedInactive([]);
     setLoading(false);
   };
 
@@ -48,6 +50,16 @@ export default function DevicesPage() {
     load();
   };
 
+  const inactiveFiltered = filtered.filter((device) => device.status === 'tidak_aktif');
+  const allInactiveSelected = inactiveFiltered.length > 0 && inactiveFiltered.every((device) => selectedInactive.includes(device.id));
+
+  const deleteSelectedInactive = async () => {
+    const ids = selectedInactive.filter((id) => inactiveFiltered.some((device) => device.id === id));
+    if (!ids.length || !confirm(`Padam ${ids.length} peranti tidak aktif yang dipilih?`)) return;
+    await supabase.from('devices').delete().in('id', ids).eq('status', 'tidak_aktif');
+    load();
+  };
+
   const aktifCount = devices.filter(d => d.status === 'aktif').length;
 
   return (
@@ -70,6 +82,9 @@ export default function DevicesPage() {
             <option value="aktif">Aktif</option>
             <option value="tidak_aktif">Tidak Aktif</option>
           </select>
+          <Button type="button" variant="outline" disabled={!selectedInactive.length} onClick={deleteSelectedInactive}>
+            <Trash2 className="h-4 w-4 text-red-500" /> Padam Tidak Aktif ({selectedInactive.length})
+          </Button>
         </div>
 
         <Card>
@@ -82,6 +97,7 @@ export default function DevicesPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b text-left text-gray-500">
+                      <th className="pb-3 font-medium"><input type="checkbox" checked={allInactiveSelected} onChange={(event) => setSelectedInactive(event.target.checked ? inactiveFiltered.map((device) => device.id) : [])} aria-label="Pilih semua peranti tidak aktif" /></th>
                       <th className="pb-3 font-medium">Pengguna</th>
                       <th className="pb-3 font-medium">Kategori</th>
                       <th className="pb-3 font-medium">Nama Peranti</th>
@@ -94,9 +110,10 @@ export default function DevicesPage() {
                   </thead>
                   <tbody>
                     {filtered.length === 0 ? (
-                      <tr><td colSpan={8} className="py-8 text-center text-gray-400">Tiada peranti berdaftar</td></tr>
+                      <tr><td colSpan={9} className="py-8 text-center text-gray-400">Tiada peranti berdaftar</td></tr>
                     ) : filtered.map(d => (
                       <tr key={d.id} className="border-b last:border-0 hover:bg-gray-50">
+                        <td className="py-3">{d.status === 'tidak_aktif' ? <input type="checkbox" checked={selectedInactive.includes(d.id)} onChange={(event) => setSelectedInactive((ids) => event.target.checked ? [...new Set([...ids, d.id])] : ids.filter((id) => id !== d.id))} aria-label={`Pilih peranti ${d.device_name || d.device_id}`} /> : null}</td>
                         <td className="py-3 font-medium">{d.users?.nama || '-'}</td>
                         <td className="py-3"><Badge variant="info">{KATEGORI_LABELS[(d.users as { kategori?: string })?.kategori || ''] || '-'}</Badge></td>
                         <td className="py-3">{d.device_name || d.device_id?.slice(0, 12) + '...'}</td>

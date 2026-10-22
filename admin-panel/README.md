@@ -32,8 +32,9 @@ cp .env.local.example .env.local
 Edit `.env.local`:
 
 ```
-NEXT_PUBLIC_SUPABASE_URL=https://yjlhnmdgdincxtlhkwvw.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+NEXT_PUBLIC_SUPABASE_URL=https://your-staging-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-staging-anon-or-publishable-key
+NEXT_PUBLIC_SATRIA_API_URL=https://your-satria-v3-project.vercel.app
 ```
 
 ### 4. Jalankan SQL tambahan
@@ -55,7 +56,7 @@ Buka [http://localhost:3000](http://localhost:3000)
 2. Import di Vercel sebagai projek berasingan
 3. Framework: **Next.js**
 4. Root Directory: `admin-panel`
-5. Tambah Environment Variables dari `.env.local`
+5. Tambah tiga Environment Variables staging di atas. Jangan letak service role key di panel admin.
 6. Deploy
 
 ## Menu Modul

@@ -10,6 +10,7 @@ import { Bell, CheckCheck, Send, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getAllUsers } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
+import { sendAdminPush } from '@/lib/admin-push';
 import type { Notification, User } from '@/types';
 
 type RecipientMode = 'individu' | 'semua' | 'guru' | 'akp';
@@ -25,7 +26,7 @@ export default function NotificationsPage() {
     message: '',
     type: 'info',
     mode: 'individu' as RecipientMode,
-    userId: '',
+    userIds: [] as string[],
   });
 
   const load = async () => {
@@ -45,10 +46,10 @@ export default function NotificationsPage() {
   }, []);
 
   const recipients = useMemo(() => {
-    if (form.mode === 'individu') return users.filter((user) => user.id === form.userId);
+    if (form.mode === 'individu') return users.filter((user) => form.userIds.includes(user.id));
     if (form.mode === 'guru' || form.mode === 'akp') return users.filter((user) => user.kategori === form.mode);
     return users;
-  }, [form.mode, form.userId, users]);
+  }, [form.mode, form.userIds, users]);
 
   const sendNotification = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,8 +74,14 @@ export default function NotificationsPage() {
       return;
     }
 
+    try {
+      await sendAdminPush(recipients.map((user) => user.id), form.title.trim(), form.message.trim());
+    } catch (pushError) {
+      console.warn('Push notification tidak dihantar:', pushError);
+    }
+
     alert(`Notifikasi berjaya dihantar kepada ${recipients.length} pengguna.`);
-    setForm({ title: '', message: '', type: 'info', mode: 'individu', userId: '' });
+    setForm({ title: '', message: '', type: 'info', mode: 'individu', userIds: [] });
     load();
   };
 
@@ -137,7 +144,7 @@ export default function NotificationsPage() {
                 </div>
                 <div>
                   <label htmlFor="notification-recipient" className="text-sm font-medium">Penerima</label>
-                  <select id="notification-recipient" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value as RecipientMode, userId: '' })} className="mt-1 flex h-10 w-full rounded-lg border px-3 text-sm">
+                  <select id="notification-recipient" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value as RecipientMode, userIds: [] })} className="mt-1 flex h-10 w-full rounded-lg border px-3 text-sm">
                     <option value="individu">Seorang pengguna</option>
                     <option value="semua">Semua pengguna aktif</option>
                     <option value="guru">Semua guru</option>
@@ -146,11 +153,25 @@ export default function NotificationsPage() {
                 </div>
                 {form.mode === 'individu' && (
                   <div>
-                    <label htmlFor="notification-user" className="text-sm font-medium">Pilih pengguna</label>
-                    <select id="notification-user" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })} className="mt-1 flex h-10 w-full rounded-lg border px-3 text-sm" required>
-                      <option value="">Pilih pengguna...</option>
-                      {users.map((user) => <option key={user.id} value={user.id}>{user.nama} ({user.kategori.toUpperCase()})</option>)}
-                    </select>
+                    <p className="text-sm font-medium">Pilih pengguna</p>
+                    <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border p-3 space-y-2">
+                      {users.map((user) => (
+                        <label key={user.id} className="flex cursor-pointer items-center gap-3 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={form.userIds.includes(user.id)}
+                            onChange={(e) => setForm({
+                              ...form,
+                              userIds: e.target.checked
+                                ? [...form.userIds, user.id]
+                                : form.userIds.filter((id) => id !== user.id),
+                            })}
+                            className="h-4 w-4 rounded border-gray-300"
+                          />
+                          <span>{user.nama} ({user.kategori.toUpperCase()})</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

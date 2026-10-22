@@ -19,7 +19,8 @@ function LoginForm() {
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
 
   useEffect(() => {
-    if (getAdminUser()) router.replace(next);
+    const existing = getAdminUser();
+    if (existing) router.replace(existing.role === 'super_admin' ? '/super-admin' : next);
   }, [router, next]);
 
   useEffect(() => {
@@ -33,8 +34,8 @@ function LoginForm() {
     setError('');
     setLoading(true);
     try {
-      await loginWithIC(noKp);
-      router.replace(next);
+      const user = await loginWithIC(noKp, 'auto');
+      router.replace(user.role === 'super_admin' ? '/super-admin' : user.role === 'admin_school' ? '/users' : next);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Log masuk gagal.');
     } finally {
@@ -79,6 +80,10 @@ function LoginForm() {
               {loading ? 'Menyemak...' : 'Log Masuk'}
             </Button>
           </form>
+          <div className="mt-5 space-y-2 text-center text-sm">
+            <p>Belum ada akaun Admin Sistem?</p>
+            <a className="font-medium text-primary underline" href="/register-school">Daftar sekolah dan Admin Sistem</a>
+          </div>
         </CardContent>
       </Card>
     </div>

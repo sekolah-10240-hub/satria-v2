@@ -1,9 +1,28 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "npm run build",
-  "installCommand": "",
-  "outputDirectory": "public",
+  "builds": [
+    { "src": "api/account-requests.js", "use": "@vercel/node" },
+    { "src": "api/admin/account-requests.js", "use": "@vercel/node" },
+    { "src": "api/admin/calendar.js", "use": "@vercel/node" },
+    { "src": "api/admin/leave.js", "use": "@vercel/node" },
+    { "src": "api/admin/push-notification.js", "use": "@vercel/node" },
+    { "src": "api/admin/reminders.js", "use": "@vercel/node" },
+    { "src": "api/admin/session.js", "use": "@vercel/node" },
+    { "src": "api/admin/test-reminder.js", "use": "@vercel/node" },
+    { "src": "api/admin/users.js", "use": "@vercel/node" },
+    { "src": "api/leave-record.js", "use": "@vercel/node" },
+    { "src": "api/manifest.js", "use": "@vercel/node" },
+    { "src": "api/push.js", "use": "@vercel/node" },
+    { "src": "package.json", "use": "@vercel/static-build", "config": { "distDir": "public" } }
+  ],
+  "routes": [
+    { "src": "/api/push-config", "dest": "/api/push.js?push_route=config" },
+    { "src": "/api/push-subscription", "dest": "/api/push.js?push_route=subscription" },
+    { "src": "/api/reminders", "dest": "/api/push.js?push_route=reminders" },
+    { "src": "/api/(.*)", "dest": "/api/$1.js" },
+    { "handle": "filesystem" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

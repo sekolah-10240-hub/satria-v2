@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Header } from '@/components/layout/sidebar';
 import { StatCard } from '@/components/dashboard/stat-card';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Users, GraduationCap, UserCheck, CheckCircle, XCircle,
@@ -30,14 +31,20 @@ export default function DashboardPage() {
   const [monthlyData, setMonthlyData] = useState<{ day: string; hadir: number; lewat: number }[]>([]);
   const [trendData, setTrendData] = useState<{ bulan: string; guru: number; akp: number }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    let active = true;
     async function load() {
+      setLoading(true);
+      setLoadError('');
       try {
         const [s, a, act, em, mon, trend] = await Promise.all([
           getDashboardStats(), getTodayAttendance(), getRecentActivity(),
           getPendingEmergencies(), getMonthlyAttendance(), getAttendanceTrend(),
         ]);
+        if (!active) return;
         setStats(s);
         setAttendance(a);
         setActivity(act);
@@ -46,12 +53,14 @@ export default function DashboardPage() {
         setTrendData(trend);
       } catch (e) {
         console.error(e);
+        if (active) setLoadError(e instanceof Error ? e.message : 'Data dashboard tidak dapat dimuatkan.');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     load();
-  }, []);
+    return () => { active = false; };
+  }, [reloadKey]);
 
   const pieData = stats ? [
     { name: 'Hadir', value: stats.hadirHariIni },
@@ -64,6 +73,20 @@ export default function DashboardPage() {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div>
+        <Header title="Dashboard" subtitle="Data dashboard tidak dapat dimuatkan." />
+        <div className="p-4 lg:p-8">
+          <Card><CardContent className="space-y-4 py-8 text-center">
+            <p className="text-sm text-red-700">{loadError.includes('Timeout') || loadError.includes('timed out') ? 'Sambungan ke API mengambil masa terlalu lama. Semak deployment API dan cuba lagi.' : 'Sambungan ke API gagal. Sila cuba lagi.'}</p>
+            <Button onClick={() => setReloadKey(key => key + 1)}>Cuba lagi</Button>
+          </CardContent></Card>
+        </div>
       </div>
     );
   }

@@ -127,6 +127,21 @@ git push -u origin main
 4. Root Directory: `.` (default)
 5. Klik **Deploy**
 
+### 2.3 Environment Vercel untuk projek staging v3
+
+Jangan guna nilai Supabase production. Tetapkan di projek aplikasi utama:
+
+| Name | Penggunaan |
+|------|------------|
+| `SUPABASE_URL` | URL projek Supabase staging untuk API server |
+| `SUPABASE_ANON_KEY` | Anon/publishable key staging untuk manifest |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret server-side sahaja; jangan guna awalan `NEXT_PUBLIC_` |
+| `SATRIA_SUPABASE_URL` | URL staging yang dimasukkan ke aplikasi guru semasa build |
+| `SATRIA_SUPABASE_ANON_KEY` | Anon/publishable key staging untuk aplikasi guru |
+| `SATRIA_ADMIN_PANEL_URL` | Domain Admin Panel v3 selepas projek panel tersedia |
+
+Build Vercel menolak deployment jika tetapan utama Supabase tiada. Projek Admin Panel ialah projek berasingan dengan root `admin-panel` dan memerlukan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, serta `NEXT_PUBLIC_SATRIA_API_URL` yang menunjuk ke API aplikasi utama v3.
+
 ### 2.3 Konfigurasi Domain (Penting untuk WebAuthn)
 
 WebAuthn memerlukan **HTTPS** dan domain yang konsisten.

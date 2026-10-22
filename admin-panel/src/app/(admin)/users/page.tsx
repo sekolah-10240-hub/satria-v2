@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Search, Download, Upload, Pencil, Archive, RotateCcw, Trash2 } from 'lucide-react';
 import { getAllUsers, getArchivedUsers, createUser, updateUser, archiveUser, restoreUser, deleteUser } from '@/lib/api';
+import { adminRequest } from '@/lib/account-requests-api';
+import { getAdminUser } from '@/lib/auth';
 import { formatIC, formatDateTime, getInitials, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { User, UserKategori } from '@/types';
 import * as XLSX from 'xlsx';
@@ -17,7 +19,10 @@ type Tab = 'aktif' | 'arkib';
 
 export default function UsersPage() {
   const router = useRouter();
+  const readOnlySchoolAdmin = getAdminUser()?.role === 'admin_school';
   const [users, setUsers] = useState<User[]>([]);
+  const [schoolNames, setSchoolNames] = useState<Record<string, string>>({});
+  const [loadError, setLoadError] = useState('');
   const [tab, setTab] = useState<Tab>('aktif');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
@@ -36,8 +41,21 @@ export default function UsersPage() {
   });
 
   const load = async () => {
-    const data = tab === 'arkib' ? await getArchivedUsers() : await getAllUsers();
-    setUsers(data);
+    setLoadError('');
+    try {
+      const data = tab === 'arkib' ? await getArchivedUsers() : await getAllUsers();
+      setUsers(data);
+      try {
+        const directory = await adminRequest<{ data: { id: string; name: string }[] }>('/api/admin/users?type=school-directory');
+        setSchoolNames(Object.fromEntries(directory.data.map(school => [school.id, school.name])));
+      } catch (error) {
+        console.error('Nama sekolah gagal dimuat:', error);
+        setSchoolNames({});
+      }
+    } catch (error) {
+      setUsers([]);
+      setLoadError(error instanceof Error ? error.message : 'Gagal mendapatkan data pengguna.');
+    }
   };
 
   useEffect(() => { load(); }, [tab]);
@@ -51,9 +69,11 @@ export default function UsersPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (editing) {
-      await updateUser(editing.id, form);
+      const { error } = await updateUser(editing.id, form);
+      if (error) { alert(`Kemaskini gagal: ${error.message}`); return; }
     } else {
-      await createUser({ ...form, no_kp: form.no_kp.replace(/\D/g, '') });
+      const { error } = await createUser({ ...form, no_kp: form.no_kp.replace(/\D/g, '') });
+      if (error) { alert(error.message); return; }
     }
     setShowForm(false);
     setEditing(null);
@@ -117,6 +137,7 @@ export default function UsersPage() {
       Jawatan: u.jawatan || '',
       Kategori: KATEGORI_LABELS[u.kategori],
       Bahagian: u.bahagian || '',
+      Sekolah: schoolNames[u.school_id || ''] || '-',
       Telefon: u.telefon || '',
       Emel: u.emel || '',
       Status: STATUS_LABELS[u.status],
@@ -166,7 +187,7 @@ export default function UsersPage() {
               <option value="pentadbir">Pentadbir</option>
             </select>
           </div>
-          {tab === 'aktif' && (
+          {tab === 'aktif' && !readOnlySchoolAdmin && (
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={handleImport} disabled={importing}><Upload className="h-4 w-4" /> Import</Button>
               <Button variant="outline" size="sm" onClick={handleExport}><Download className="h-4 w-4" /> Eksport</Button>
@@ -194,6 +215,11 @@ export default function UsersPage() {
                     <input type="checkbox" id="biometric_exemption" checked={form.biometric_exemption} onChange={e => setForm({ ...form, biometric_exemption: e.target.checked })} />
                     <label htmlFor="biometric_exemption" className="text-sm font-medium">Exempt Biometrik</label>
                   </div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" id="school_admin_role" checked={form.role === 'admin_school'} onChange={e => setForm({ ...form, role: e.target.checked ? 'admin_school' : (form.role === 'admin_school' ? 'guru' : form.role) })} />
+                    <label htmlFor="school_admin_role" className="text-sm font-medium">Pentadbir Sekolah</label>
+                  </div>
+                  <p className="text-xs text-gray-500 sm:col-span-2 lg:col-span-3">Akses terhad kepada pengguna, permohonan akaun, kehadiran, waktu bekerja, GPS/lokasi, cuti dan tugas rasmi serta peranti sekolah ini.</p>
                   <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
                     <Button type="submit">{editing ? 'Kemaskini' : 'Simpan'}</Button>
                     <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Batal</Button>
@@ -230,6 +256,7 @@ export default function UsersPage() {
 
         <Card>
           <CardContent className="pt-6">
+            {loadError && <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700">Data pengguna gagal dimuat: {loadError}</p>}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -242,20 +269,23 @@ export default function UsersPage() {
                     <th className="pb-3 font-medium">Status</th>
                     {tab === 'arkib' && <th className="pb-3 font-medium">Arkib Pada</th>}
                     {tab === 'arkib' && <th className="pb-3 font-medium">Sebab</th>}
-                    <th className="pb-3 font-medium">Tindakan</th>
+                    {!readOnlySchoolAdmin && <th className="pb-3 font-medium">Tindakan</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.length === 0 ? (
-                    <tr><td colSpan={tab === 'arkib' ? 9 : 7} className="py-8 text-center text-gray-400">
-                      {tab === 'arkib' ? 'Tiada pengguna diarkib' : 'Tiada pengguna'}
+                    <tr><td colSpan={readOnlySchoolAdmin ? (tab === 'arkib' ? 8 : 6) : (tab === 'arkib' ? 9 : 7)} className="py-8 text-center text-gray-400">
+                      {loadError ? 'Data tidak dapat dimuatkan.' : tab === 'arkib' ? 'Tiada pengguna diarkib' : 'Tiada pengguna'}
                     </td></tr>
                   ) : filtered.map(u => (
                     <tr key={u.id} className="border-b last:border-0 hover:bg-gray-50">
                       <td className="py-3">
                         <div className="flex items-center gap-2">
                           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary">{getInitials(u.nama)}</div>
-                          {u.nama}
+                          <div>
+                            <div>{u.nama}</div>
+                            <div className="text-xs text-gray-500">{schoolNames[u.school_id || ''] || (u.school_id ? 'Nama sekolah tidak ditemui' : 'Belum dipautkan kepada sekolah')}</div>
+                          </div>
                         </div>
                       </td>
                       <td className="py-3">{formatIC(u.no_kp)}</td>
@@ -265,11 +295,11 @@ export default function UsersPage() {
                       <td className="py-3">{statusBadge(u)}</td>
                       {tab === 'arkib' && <td className="py-3 text-gray-500">{u.arkib_pada ? formatDateTime(u.arkib_pada) : '-'}</td>}
                       {tab === 'arkib' && <td className="py-3 text-gray-600 max-w-[200px] truncate" title={u.sebab_arkib || ''}>{u.sebab_arkib || '-'}</td>}
-                      <td className="py-3">
+                      {!readOnlySchoolAdmin && <td className="py-3">
                         <div className="flex gap-1">
                           {tab === 'aktif' && (
                             <>
-                              <Button variant="ghost" size="sm" onClick={() => handleEdit(u)}><Pencil className="h-4 w-4" /></Button>
+                              {!['admin', 'school_admin', 'super_admin'].includes(u.role) && <Button variant="ghost" size="sm" onClick={() => handleEdit(u)}><Pencil className="h-4 w-4" /></Button>}
                               {u.role !== 'admin' && (
                                 <Button variant="ghost" size="sm" onClick={() => toggleStatus(u)} title={u.status === 'aktif' ? 'Nyahaktif' : 'Aktifkan'}>
                                   {u.status === 'aktif' ? '🔒' : '🔓'}
@@ -293,7 +323,7 @@ export default function UsersPage() {
                             </>
                           )}
                         </div>
-                      </td>
+                      </td>}
                     </tr>
                   ))}
                 </tbody>

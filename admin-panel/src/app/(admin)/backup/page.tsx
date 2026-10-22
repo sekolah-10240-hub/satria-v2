@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Database, Download, Upload, RefreshCw, AlertTriangle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { resetOperationalData } from '@/lib/api';
+import { adminRequest } from '@/lib/account-requests-api';
 import { formatDateTime } from '@/lib/utils';
 
 interface BackupLog {
@@ -130,7 +131,14 @@ export default function BackupPage() {
 
       for (const [table, rows] of Object.entries(backup)) {
         if (rows.length > 0) {
-          await supabase.from(table).upsert(rows);
+          if (table === 'users') {
+            for (let i = 0; i < rows.length; i += 100) {
+              await adminRequest('/api/admin/users', { mode: 'restore', users: rows.slice(i, i + 100) });
+            }
+          } else {
+            const { error } = await supabase.from(table).upsert(rows);
+            if (error) throw error;
+          }
         }
       }
 

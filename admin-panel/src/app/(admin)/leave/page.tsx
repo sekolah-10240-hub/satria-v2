@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Pencil, Trash2, Search } from 'lucide-react';
-import { getLeaveRecords, getAllUsers } from '@/lib/api';
-import { supabase } from '@/lib/supabase';
+import { getAllUsers } from '@/lib/api';
+import { deleteAdminLeave, getAdminLeaveRecords, saveAdminLeave, updateAdminLeave } from '@/lib/leave-api';
 import { formatDate, KATEGORI_LABELS, LEAVE_LABELS } from '@/lib/utils';
 import type { LeaveRecord, User } from '@/types';
 
@@ -31,8 +31,8 @@ export default function LeavePage() {
   const [form, setForm] = useState(EMPTY_FORM);
 
   const load = async () => {
-    const [data, allUsers] = await Promise.all([getLeaveRecords(), getAllUsers()]);
-    setRecords(data as LeaveRecord[]);
+    const [data, allUsers] = await Promise.all([getAdminLeaveRecords(), getAllUsers()]);
+    setRecords(data.data as LeaveRecord[]);
     setUsers(allUsers);
   };
 
@@ -46,9 +46,9 @@ export default function LeavePage() {
     e.preventDefault();
     const payload = { ...form, status: 'pemakluman' as const };
     if (editing) {
-      await supabase.from('leave_records').update(payload).eq('id', editing.id);
+      await updateAdminLeave(editing.id, payload);
     } else {
-      await supabase.from('leave_records').insert(payload);
+      await saveAdminLeave(payload);
     }
     setShowForm(false);
     setEditing(null);
@@ -70,7 +70,7 @@ export default function LeavePage() {
 
   const handleDelete = async (id: string) => {
     if (confirm('Padam pemakluman ini?')) {
-      await supabase.from('leave_records').delete().eq('id', id);
+      await deleteAdminLeave(id);
       load();
     }
   };

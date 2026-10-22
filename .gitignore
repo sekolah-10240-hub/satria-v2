@@ -4,3 +4,12 @@ admin-panel/.env.local
 admin-panel/tsconfig.tsbuildinfo
 admin-panel/*.tsbuildinfo
 public/
+.env*
+.vercel
+node_modules/
+.next/
+*.tsbuildinfo
+.DS_Store
+.next-local/
+.node_modules-before-repair/
+/backups/

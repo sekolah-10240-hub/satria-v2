@@ -1,0 +1,96 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Header } from '@/components/layout/sidebar';
+import { Button } from '@/components/ui/button';
+import { adminRequest } from '@/lib/account-requests-api';
+import { getAdminUser } from '@/lib/auth';
+import { ArrowLeft } from 'lucide-react';
+
+type RequestRow = {
+  id: string; nama: string; no_kp: string; jawatan: string | null;
+  telefon: string | null; emel: string | null; status: 'pending' | 'approved' | 'rejected';
+  created_at: string; review_note: string | null;
+  schools?: { id: string; name: string; registration_no: string | null; status: string };
+};
+type SchoolRow = { id: string; name: string; registration_no: string | null; status: 'pending' | 'active' | 'suspended' | 'rejected' };
+
+export default function SchoolRequestsPage() {
+  const router = useRouter();
+  const [rows, setRows] = useState<RequestRow[]>([]);
+  const [schools, setSchools] = useState<SchoolRow[]>([]);
+  const [status, setStatus] = useState<RequestRow['status']>('pending');
+  const [selected, setSelected] = useState<RequestRow | null>(null);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const isSuperAdmin = getAdminUser()?.role === 'super_admin';
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    let active = true;
+    setError('');
+    adminRequest<{ data: RequestRow[] }>(`/api/admin/account-requests?type=school&status=${status}`)
+      .then(result => { if (active) setRows(result.data); })
+      .catch(err => { if (active) setError(err instanceof Error ? err.message : 'Gagal memuatkan permohonan.'); });
+    adminRequest<{ data: SchoolRow[] }>('/api/admin/account-requests?type=schools')
+      .then(result => { if (active) setSchools(result.data); })
+      .catch(err => { if (active) setError(err instanceof Error ? err.message : 'Gagal memuatkan sekolah.'); });
+    return () => { active = false; };
+  }, [isSuperAdmin, status, refresh]);
+
+  async function review(decision: 'approved' | 'rejected') {
+    if (!selected || busy) return;
+    if (decision === 'rejected' && !note.trim()) { setError('Nyatakan sebab penolakan.'); return; }
+    setBusy(true); setError('');
+    try {
+      await adminRequest('/api/admin/account-requests?type=school', { id: selected.id, decision, note });
+      setSelected(null); setNote(''); setRefresh(value => value + 1);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Semakan gagal.'); }
+    finally { setBusy(false); }
+  }
+
+  async function setSchoolStatus(school: SchoolRow) {
+    const next = school.status === 'active' ? 'suspended' : 'active';
+    setBusy(true); setError('');
+    try {
+      await adminRequest('/api/admin/account-requests?type=schools', { id: school.id, status: next });
+      setRefresh(value => value + 1);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Status sekolah gagal dikemas kini.'); }
+    finally { setBusy(false); }
+  }
+
+  return <>
+    <Header title="Permohonan Sekolah" subtitle="Semak pendaftaran sekolah dan Admin Sistem Sekolah." />
+    <main className="p-6 space-y-5">
+      {!isSuperAdmin ? <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">Akses Super Admin diperlukan.</p> : <>
+        <div className="flex flex-wrap gap-3 items-center">
+          <Button variant="outline" onClick={() => router.push('/super-admin')}><ArrowLeft className="mr-2 h-4 w-4" />Kembali ke Super Admin</Button>
+          <label htmlFor="status">Status</label>
+          <select id="status" className="border rounded-lg p-2" value={status} onChange={event => { setStatus(event.target.value as RequestRow['status']); setSelected(null); }}>
+            <option value="pending">Menunggu semakan</option><option value="approved">Diluluskan</option><option value="rejected">Ditolak</option>
+          </select>
+          <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>Muat semula</Button>
+        </div>
+        {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
+        {selected && <section className="border rounded-xl bg-white p-5 space-y-3">
+          <h2 className="text-lg font-semibold">{selected.schools?.name}</h2>
+          <p>Pemohon: {selected.nama} · No. KP: {selected.no_kp}</p>
+          <p>No. pendaftaran: {selected.schools?.registration_no || 'Tidak dinyatakan'}</p>
+          <p>Telefon: {selected.telefon || '—'} · Emel: {selected.emel || '—'}</p>
+          <label htmlFor="note">Catatan (wajib jika ditolak)</label>
+          <textarea id="note" className="border rounded-lg p-3 w-full" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} />
+          <div className="flex gap-2"><Button disabled={busy} onClick={() => review('approved')}>Luluskan sekolah</Button><Button variant="outline" disabled={busy} onClick={() => review('rejected')}>Tolak</Button><Button variant="outline" onClick={() => setSelected(null)}>Batal</Button></div>
+        </section>}
+        <div className="overflow-x-auto border rounded-xl bg-white"><table className="w-full text-sm text-left"><thead><tr>{['Sekolah', 'Pemohon', 'Dihantar', 'Tindakan'].map(label => <th className="p-4" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{rows.map(row => <tr className="border-t" key={row.id}><td className="p-4"><strong>{row.schools?.name || '—'}</strong><br />{row.schools?.registration_no || 'Tiada nombor pendaftaran'}</td><td className="p-4">{row.nama}<br />{row.no_kp}</td><td className="p-4">{new Date(row.created_at).toLocaleString('ms-MY')}</td><td className="p-4">{row.status === 'pending' ? <Button variant="outline" onClick={() => { setSelected(row); setNote(''); }}>Semak</Button> : row.status}</td></tr>)}</tbody>
+        </table>{rows.length === 0 && <p className="p-4">Tiada permohonan.</p>}</div>
+        <section className="space-y-3"><h2 className="text-lg font-semibold">Sekolah berdaftar</h2><div className="overflow-x-auto border rounded-xl bg-white"><table className="w-full text-sm text-left"><thead><tr>{['Sekolah', 'Status', 'Akses'].map(label => <th className="p-4" key={label}>{label}</th>)}</tr></thead><tbody>
+          {schools.map(school => <tr key={school.id} className="border-t"><td className="p-4">{school.name}<br />{school.registration_no || 'Tiada nombor pendaftaran'}</td><td className="p-4">{school.status}</td><td className="p-4">{school.status === 'active' || school.status === 'suspended' ? <Button variant="outline" disabled={busy} onClick={() => setSchoolStatus(school)}>{school.status === 'active' ? 'Gantung akses' : 'Aktifkan akses'}</Button> : '—'}</td></tr>)}
+        </tbody></table>{schools.length === 0 && <p className="p-4">Tiada sekolah.</p>}</div></section>
+      </>}
+    </main>
+  </>;
+}

@@ -1,0 +1,82 @@
+const { supabaseRequest, requireAdmin, json, cors } = require('../_lib/supabase-admin');
+const { body, fail, errorResponse } = require('../_lib/account-requests');
+const handleAdminData = require('../_lib/admin-data');
+
+module.exports = async (req, res) => {
+  if (req.query?.data_path !== undefined) return handleAdminData(req, res);
+  cors(req, res);
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  try {
+    const admin = await requireAdmin(req);
+    if (req.method === 'GET' && req.query?.type === 'school-directory') {
+      const path = admin.role === 'super_admin'
+        ? 'schools?select=id,name&order=name.asc&limit=500'
+        : `schools?select=id,name&id=eq.${encodeURIComponent(admin.school_id)}&limit=1`;
+      const data = await supabaseRequest(path);
+      return json(res, 200, { data });
+    }
+    if (req.method === 'GET' && req.query?.type === 'school-users') {
+      if (admin.role !== 'super_admin') return json(res, 403, { error: 'Akses Super Admin diperlukan.' });
+      const data = await supabaseRequest('users?select=id,nama,role,status,school_id&order=nama.asc&limit=1000');
+      return json(res, 200, { data });
+    }
+    if (req.method !== 'POST') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
+    const input = body(req);
+    if (req.query?.action === 'update-user') {
+      if (!['admin', 'school_admin', 'super_admin'].includes(admin.role)) return json(res, 403, { error: 'Hanya Admin Sistem boleh mengubah pengguna.' });
+      if (typeof input.id !== 'string' || !input.id || !input.user || typeof input.user !== 'object') fail('Maklumat pengguna tidak sah.');
+      const updates = input.user;
+      const allowed = ['nama','jawatan','kategori','bahagian','telefon','emel','role','status','biometric_exemption'];
+      if (Object.keys(updates).some(key => !allowed.includes(key))) fail('Medan kemas kini tidak dibenarkan.');
+      if (updates.role !== undefined && !['guru','admin_school','admin'].includes(updates.role)) fail('Peranan tidak sah.');
+      if (admin.role !== 'super_admin' && updates.role === 'admin') fail('Hanya Super Admin boleh melantik Admin Sistem.');
+      const existing = await supabaseRequest(`users?select=id,role,school_id&id=eq.${encodeURIComponent(input.id)}&limit=1`);
+      if (!existing?.length || (admin.role !== 'super_admin' && existing[0].school_id !== admin.school_id)) fail('Pengguna tidak ditemui di sekolah ini.', 404);
+      if (admin.role !== 'super_admin' && ['admin','school_admin','super_admin'].includes(existing[0].role)) fail('Hanya Super Admin boleh mengubah akaun pentadbir sistem.');
+      const schoolFilter = admin.role === 'super_admin' ? '' : `&school_id=eq.${encodeURIComponent(admin.school_id)}`;
+      const data = await supabaseRequest(`users?id=eq.${encodeURIComponent(input.id)}${schoolFilter}`, {
+        method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(updates),
+      });
+      if (!data?.length) fail('Pengguna tidak ditemui di sekolah ini.', 404);
+      return json(res, 200, { data: data[0] });
+    }
+    if (req.query?.action === 'edit-school-user') {
+      if (admin.role !== 'super_admin') return json(res, 403, { error: 'Akses Super Admin diperlukan.' });
+      if (!input || typeof input.id !== 'string' || typeof input.nama !== 'string' || !input.nama.trim() || input.nama.length > 255 || (input.school_id !== null && (typeof input.school_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.school_id)))) fail('Maklumat pengguna atau sekolah tidak sah.');
+      if (input.school_id && !(await supabaseRequest(`schools?select=id&id=eq.${encodeURIComponent(input.school_id)}&limit=1`))?.length) fail('Sekolah yang dipilih tidak ditemui.');
+      const data = await supabaseRequest(`users?id=eq.${encodeURIComponent(input.id)}&select=id,nama,role,status,school_id`, {
+        method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ nama: input.nama.trim(), school_id: input.school_id }),
+      });
+      if (!data?.length) fail('Pengguna tidak ditemui.');
+      return json(res, 200, { data: data[0] });
+    }
+    const restore = input.mode === 'restore';
+    if (!['create', 'restore'].includes(input.mode)) fail('Operasi tidak sah.');
+    const rows = restore ? input.users : [input.user];
+    if (!Array.isArray(rows) || !rows.length || rows.length > 100) fail('Hantar 1 hingga 100 pengguna sahaja.');
+    for (const user of rows) {
+      if (!user || typeof user !== 'object' || Array.isArray(user) || typeof user.nama !== 'string' || !user.nama.trim() || user.nama.length > 255 || !/^\d{12}$/.test(user.no_kp || '')) fail('Nama atau No. KP pengguna tidak sah.');
+      if (user.role !== undefined && !['guru','admin_school','admin'].includes(user.role)) fail('Peranan tidak sah.');
+      if (user.status !== undefined && !['aktif','tidak_aktif','arkib'].includes(user.status)) fail('Status tidak sah.');
+      // Reject unexpected keys instead of silently dropping backup fields.
+      const fields = ['id','nama','no_kp','jawatan','role','status','kategori','bahagian','telefon','emel','avatar_url','jabatan','biometric_exemption','arkib_pada','sebab_arkib','arkib_oleh','created_at','updated_at'];
+      if (Object.keys(user).some(key => !fields.includes(key))) fail('Medan pengguna tidak dikenali.');
+    }
+    if (admin.role !== 'super_admin') {
+      for (const user of rows) {
+        if (admin.role === 'admin_school') fail('Pentadbir Sekolah tidak dibenarkan menambah atau mengubah pengguna.');
+        if (user.role === 'super_admin' || user.role === 'school_admin' || user.role === 'admin' || user.school_id && user.school_id !== admin.school_id) fail('Tidak dibenarkan menetapkan sekolah atau peranan ini.');
+        user.school_id = admin.school_id;
+      }
+    }
+    const data = await supabaseRequest('users', {
+      method: 'POST', headers: { Prefer: restore ? 'resolution=merge-duplicates,return=representation' : 'return=representation' },
+      body: JSON.stringify(restore ? rows : rows[0]),
+    });
+    return json(res, 200, { data: restore ? data : data?.[0] });
+  } catch (error) {
+    if (error.status === 409) error.message = 'Pengguna sudah wujud. Sila semak No. KP.';
+    return errorResponse(res, error);
+  }
+};

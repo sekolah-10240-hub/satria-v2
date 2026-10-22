@@ -8,10 +8,11 @@ import { getAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
   FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText,
-  Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Menu, X, LogOut,
+  Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, BellRing,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+
 
 const menuItems = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -20,6 +21,7 @@ const menuItems = [
     icon: Users,
     items: [
       { label: 'Pengguna', href: '/users', icon: Users },
+      { label: 'Permohonan Akaun', href: '/account-requests', icon: Users },
       { label: 'Kehadiran', href: '/attendance', icon: Clock },
       { label: 'Waktu Bekerja', href: '/work-hours', icon: Clock },
       { label: 'GPS & Geofencing', href: '/locations', icon: MapPin },
@@ -41,6 +43,7 @@ const menuItems = [
     icon: Bell,
     items: [
       { label: 'Notifikasi', href: '/notifications', icon: Bell },
+      { label: 'Pengurusan Reminder', href: '/reminder-settings', icon: BellRing },
       { label: 'Pengumuman', href: '/announcements', icon: Megaphone },
     ],
   },
@@ -53,6 +56,7 @@ const menuItems = [
       { label: 'Pengurusan Data', href: '/data-management', icon: Database },
       { label: 'Log Aktiviti', href: '/audit-log', icon: ScrollText },
       { label: 'Tetapan', href: '/settings', icon: Settings },
+      { label: 'Pengurusan Takwim', href: '/calendar', icon: CalendarDays },
     ],
   },
 ];
@@ -63,6 +67,7 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
+  const adminSchoolMode = getAdminUser()?.role === 'admin_school';
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     'Pengurusan': true,
     'Laporan & Analisis': false,
@@ -112,7 +117,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
-        {menuItems.map((item, i) => {
+        {menuItems.filter(item => !adminSchoolMode || !('section' in item) || item.section === 'Pengurusan').map((item, i) => {
           if ('href' in item) {
             const Icon = item.icon;
             const active = pathname === item.href || pathname.startsWith(item.href + '/');
@@ -166,7 +171,7 @@ export function Sidebar() {
                 </button>
                 {!collapsed && isExpanded && item.items && (
                   <div className="ml-6 mt-1 space-y-0.5">
-                    {item.items.map((subItem) => {
+                    {item.items.filter(subItem => !adminSchoolMode || ['/users', '/account-requests', '/attendance', '/work-hours', '/locations', '/teacher-locations', '/leave', '/devices'].includes(subItem.href)).map((subItem) => {
                       const SubIcon = subItem.icon;
                       const subActive = pathname === subItem.href || pathname.startsWith(subItem.href + '/');
                       return (

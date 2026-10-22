@@ -2,6 +2,12 @@
   "name": "satria-guru",
   "private": true,
   "scripts": {
-    "build": "node scripts/build-static.js"
+    "dev": "node --env-file=.env.local scripts/dev-local.js",
+    "dev:admin": "node --env-file=.env.local scripts/dev-admin.js",
+    "build": "node scripts/build-static.js",
+    "package:school": "node scripts/package-for-schools.js"
+  },
+  "dependencies": {
+    "web-push": "^3.6.7"
   }
 }
