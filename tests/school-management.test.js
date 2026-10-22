@@ -95,17 +95,19 @@ test('School deletion is blocked when related records still reference it', async
   assert.match(res.body.error, /masih mempunyai pengguna atau rekod berkaitan/);
 });
 
-test('Rejected schools cannot use the legacy direct-delete route', async t => {
-  const methods = [];
-  adminFetch(t, 'super_admin', async (_url, options) => {
-    methods.push(options.method || 'GET');
-    return new Response(JSON.stringify([{ id: 'school-1', status: 'rejected' }]), { status: 200 });
-  });
+test('Rejected and suspended schools cannot use the legacy direct-delete route', async t => {
+  for (const status of ['rejected', 'suspended']) {
+    const methods = [];
+    adminFetch(t, 'super_admin', async (_url, options) => {
+      methods.push(options.method || 'GET');
+      return new Response(JSON.stringify([{ id: 'school-1', status }]), { status: 200 });
+    });
 
-  const res = await call('DELETE', { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' });
-  assert.equal(res.statusCode, 409);
-  assert.match(res.body.error, /pemadaman rejected/);
-  assert.deepEqual(methods, ['GET']);
+    const res = await call('DELETE', { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' });
+    assert.equal(res.statusCode, 409);
+    assert.match(res.body.error, /pemadaman sekolah dan semua data/);
+    assert.deepEqual(methods, ['GET']);
+  }
 });
 
 test('Super Admin can archive and restore schools without deleting their data', async t => {

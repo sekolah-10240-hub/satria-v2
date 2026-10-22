@@ -1,4 +1,4 @@
--- Permanently delete a rejected school and its school-scoped data.
+-- Permanently delete a rejected, suspended, or archived school and its school-scoped data.
 -- Apply only after the multi-school and admin-session migrations are installed.
 BEGIN;
 
@@ -51,16 +51,13 @@ BEGIN
   IF NOT FOUND THEN
     RETURN jsonb_build_object('error', 'Sekolah tidak ditemui.');
   END IF;
-  IF v_school.status <> 'rejected' OR p_confirm_name IS DISTINCT FROM v_school.name THEN
-    RETURN jsonb_build_object('error', 'Pengesahan tidak sah atau sekolah bukan berstatus rejected.');
+  IF v_school.status NOT IN ('rejected', 'suspended', 'archived') OR p_confirm_name IS DISTINCT FROM v_school.name THEN
+    RETURN jsonb_build_object('error', 'Pengesahan tidak sah atau sekolah masih aktif. Gantung akses sekolah dahulu.');
   END IF;
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.school_admin_requests r
-    WHERE r.school_id = p_school_id
-      AND r.status = 'rejected'
+  IF EXISTS (
+    SELECT 1 FROM public.users WHERE school_id = p_school_id AND role = 'super_admin'
   ) THEN
-    RETURN jsonb_build_object('error', 'Permohonan rejected untuk sekolah ini tidak ditemui.');
+    RETURN jsonb_build_object('error', 'Sekolah mempunyai akaun Super Admin dan tidak boleh dipadam.');
   END IF;
 
   SELECT array_agg(id), count(*)
@@ -134,7 +131,7 @@ BEGIN
         WHEN 'public.users'::regclass THEN
           format('%I IN (SELECT id FROM public.users WHERE school_id = $1)', local_col.attname)
         ELSE
-          format('%I IN (SELECT id FROM public.school_admin_requests WHERE school_id = $1 AND status = %L)', local_col.attname, 'rejected')
+          format('%I IN (SELECT id FROM public.school_admin_requests WHERE school_id = $1)', local_col.attname)
       END,
       ' OR '
     )

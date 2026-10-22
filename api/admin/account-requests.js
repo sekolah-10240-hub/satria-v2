@@ -72,8 +72,8 @@ module.exports = async (req, res) => {
       if (typeof input.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id)) fail('Sekolah tidak sah.');
       const existing = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(input.id)}&limit=1`);
       if (!existing?.length) fail('Sekolah tidak ditemui.', 404);
-      if (existing[0].status === 'rejected') {
-        fail('Gunakan tindakan pemadaman rejected untuk memadam sekolah dan semua datanya.', 409);
+      if (['rejected', 'suspended'].includes(existing[0].status)) {
+        fail('Gunakan tindakan pemadaman sekolah dan semua data untuk memadam sekolah ini.', 409);
       }
       if (existing[0].status === 'archived') fail('Pulihkan sekolah daripada arkib sebelum memadamnya.', 409);
       try {
