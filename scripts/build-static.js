@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { normalizeSupabaseUrl } = require('../api/_lib/supabase-url');
 
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'public');
@@ -55,7 +56,9 @@ for (const dir of dirs) {
 // Inject only public client settings into the static app; service_role keys
 // are consumed by API functions at runtime and must never enter public assets.
 const deploySettings = {
-  supabaseUrl: process.env.SATRIA_SUPABASE_URL,
+  supabaseUrl: process.env.SATRIA_SUPABASE_URL
+    ? normalizeSupabaseUrl(process.env.SATRIA_SUPABASE_URL)
+    : undefined,
   supabaseAnonKey: process.env.SATRIA_SUPABASE_ANON_KEY,
   adminPanelUrl: process.env.SATRIA_ADMIN_PANEL_URL,
 };

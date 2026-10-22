@@ -1,4 +1,5 @@
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co';
+const { normalizeSupabaseUrl } = require('./supabase-url');
+const SUPABASE_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co');
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function requireServiceKey() {

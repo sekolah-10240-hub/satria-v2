@@ -1,6 +1,7 @@
 const { supabaseRequest, requireSchoolAdmin, cors } = require('./supabase-admin');
+const { normalizeSupabaseUrl } = require('./supabase-url');
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co';
+const SUPABASE_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co');
 const ALLOWED_TABLES = new Set([
   'users', 'attendance', 'audit_logs', 'emergency_requests', 'settings', 'locations',
   'devices', 'biometric_credentials', 'notifications', 'work_schedules', 'leave_records',
