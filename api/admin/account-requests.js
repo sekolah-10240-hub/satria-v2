@@ -8,16 +8,87 @@ module.exports = async (req, res) => {
   try {
     const schoolRequests = req.query?.type === 'school';
     const schoolDirectory = req.query?.type === 'schools';
-    const admin = schoolRequests || schoolDirectory ? await requireAdmin(req) : await requireSchoolAdmin(req);
-    if ((schoolRequests || schoolDirectory) && admin.role !== 'super_admin') {
+    const registrationMode = req.query?.type === 'registration-mode';
+    const admin = schoolRequests || schoolDirectory || registrationMode ? await requireAdmin(req) : await requireSchoolAdmin(req);
+    if ((schoolRequests || schoolDirectory || registrationMode) && admin.role !== 'super_admin') {
       return json(res, 403, { error: 'Akses Super Admin diperlukan.' });
     }
+    if (registrationMode && req.method === 'GET') {
+      const data = await supabaseRequest('school_registration_settings?select=require_approval&id=eq.true&limit=1');
+      if (!data?.length) fail('Tetapan kelulusan pendaftaran belum dikonfigurasi.', 503);
+      return json(res, 200, { data: data[0] });
+    }
+    if (registrationMode && req.method === 'POST') {
+      const input = body(req);
+      if (typeof input.require_approval !== 'boolean') fail('Tetapan kelulusan tidak sah.');
+      const data = await supabaseRequest('school_registration_settings?id=eq.true', {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ require_approval: input.require_approval, updated_at: new Date().toISOString() }),
+      });
+      if (!data?.length) fail('Tetapan kelulusan tidak ditemui.', 503);
+      return json(res, 200, { data: data[0] });
+    }
+    if (registrationMode) return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
     if (schoolDirectory && req.method === 'GET') {
       const data = await supabaseRequest('schools?select=id,name,registration_no,status,created_at,updated_at&order=name.asc&limit=500');
       return json(res, 200, { data });
     }
+    if (schoolDirectory && req.method === 'DELETE') {
+      const input = body(req);
+      if (typeof input.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id)) fail('Sekolah tidak sah.');
+      try {
+        const data = await supabaseRequest(`schools?id=eq.${encodeURIComponent(input.id)}`, {
+          method: 'DELETE',
+          headers: { Prefer: 'return=representation' },
+        });
+        if (!data?.length) fail('Sekolah tidak ditemui.', 404);
+        return json(res, 200, { data: data[0] });
+      } catch (error) {
+        if (/foreign key|still referenced/i.test(error.message || '')) {
+          fail('Sekolah masih mempunyai pengguna atau rekod berkaitan dan tidak boleh dipadam.', 409);
+        }
+        throw error;
+      }
+    }
     if (schoolDirectory && req.method === 'POST') {
       const input = body(req);
+      if (input.action === 'create' || input.action === 'update') {
+        const allowedFields = input.action === 'create'
+          ? ['action', 'name', 'registration_no']
+          : ['action', 'id', 'name', 'registration_no'];
+        if (Object.keys(input).some(key => !allowedFields.includes(key))) fail('Medan sekolah tidak sah.');
+        const name = text(input.name, 255, true);
+        const registrationNo = text(input.registration_no, 100) || null;
+        const school = {
+          name,
+          normalized_name: name.toLowerCase().replace(/\s+/g, ' '),
+          registration_no: registrationNo,
+          updated_at: new Date().toISOString(),
+        };
+        try {
+          let data;
+          if (input.action === 'create') {
+            data = await supabaseRequest('schools', {
+              method: 'POST',
+              headers: { Prefer: 'return=representation' },
+              body: JSON.stringify({ ...school, status: 'active' }),
+            });
+          } else {
+            if (typeof input.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id)) fail('Sekolah tidak sah.');
+            data = await supabaseRequest(`schools?id=eq.${encodeURIComponent(input.id)}`, {
+              method: 'PATCH',
+              headers: { Prefer: 'return=representation' },
+              body: JSON.stringify(school),
+            });
+          }
+          if (!data?.length) fail('Sekolah tidak ditemui.', 404);
+          return json(res, 200, { data: data[0] });
+        } catch (error) {
+          if (/unique|duplicate key/i.test(error.message || '')) fail('Nama atau nombor pendaftaran sekolah telah digunakan.', 409);
+          throw error;
+        }
+      }
       if (typeof input.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id)
         || !['active', 'suspended'].includes(input.status)) fail('Sekolah atau status tidak sah.');
       const data = await supabaseRequest(`schools?id=eq.${encodeURIComponent(input.id)}`, {

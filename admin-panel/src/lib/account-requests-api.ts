@@ -1,8 +1,8 @@
 import { ADMIN_API_BASE, getAdminUser } from './auth';
 
-export async function adminRequest<T>(path: string, payload?: unknown): Promise<T> {
+export async function adminRequest<T>(path: string, payload?: unknown, method?: 'GET' | 'POST' | 'DELETE'): Promise<T> {
   const response = await fetch(`${ADMIN_API_BASE}${path}`, {
-    method: payload === undefined ? 'GET' : 'POST',
+    method: method || (payload === undefined ? 'GET' : 'POST'),
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json', 'x-satria-admin-session': getAdminUser()?.sessionToken || '' },
     ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
