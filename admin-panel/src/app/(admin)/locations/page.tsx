@@ -2,7 +2,7 @@
 
 import { isRestrictedSchoolAdminUser } from '@/lib/auth';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Header } from '@/components/layout/sidebar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,6 +33,8 @@ export default function LocationsPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ nama_lokasi: '', latitude: 3.139, longitude: 101.6869, radius_meter: 100, jenis_lokasi: 'sekolah', status: 'aktif' });
+
+  const mapLocations = useMemo(() => locations.filter(l => l.status === 'aktif' && l.id !== editing?.id), [locations, editing?.id]);
 
   const load = async () => {
     const { data, error: loadError } = await supabase.from('locations').select('*').order('nama_lokasi');
@@ -92,13 +94,18 @@ export default function LocationsPage() {
         {isSchoolAdmin && <p className="text-sm text-gray-500">Akses lihat sahaja untuk pentadbir sekolah.</p>}
         {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
         <div className="flex justify-between items-center">
-          {!isSchoolAdmin && <p className="text-sm text-gray-500">Klik pada peta untuk tambah lokasi baru</p>}
+          {!isSchoolAdmin && <p className="text-sm text-gray-500">Cari sekolah di bar carian, klik peta, atau seret pin merah untuk menetapkan lokasi</p>}
           {!isSchoolAdmin && <Button size="sm" onClick={() => { setEditing(null); setForm({ nama_lokasi: '', latitude: 3.139, longitude: 101.6869, radius_meter: 100, jenis_lokasi: 'sekolah', status: 'aktif' }); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah Lokasi</Button>}
         </div>
 
         <Card>
           <CardContent className="p-0 overflow-hidden rounded-xl">
-            <LocationMap locations={locations.filter(l => l.status === 'aktif')} onMapClick={handleMapClick} height="400px" />
+            <LocationMap
+              locations={mapLocations}
+              pin={!isSchoolAdmin && showForm ? form : null}
+              onMapClick={handleMapClick}
+              height="400px"
+            />
           </CardContent>
         </Card>
 
