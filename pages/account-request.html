@@ -17,6 +17,7 @@
         <p>Akaun hanya boleh digunakan selepas admin menyemak dan meluluskan permohonan anda. Akaun sedia ada tidak perlu memohon semula.</p>
         <p id="request-message" role="status" aria-live="polite" style="margin:1rem 0">Menyemak ketersediaan…</p>
         <form id="account-request-form" hidden>
+          <div class="form-group"><label class="form-label" for="school_id">Pilih sekolah tempat anda berkhidmat</label><select class="form-input" id="school_id" name="school_id" required><option value="">Memuatkan senarai sekolah…</option></select></div>
           <div class="form-group"><label class="form-label" for="nama">Nama penuh</label><input class="form-input" id="nama" name="nama" autocomplete="name" maxlength="255" required></div>
           <div class="form-group"><label class="form-label" for="no_kp">No. kad pengenalan</label><input class="form-input" id="no_kp" name="no_kp" inputmode="numeric" maxlength="14" placeholder="000000-00-0000" required></div>
           <div class="form-group"><label class="form-label" for="jawatan">Jawatan</label><input class="form-input" id="jawatan" name="jawatan" maxlength="255"></div>
