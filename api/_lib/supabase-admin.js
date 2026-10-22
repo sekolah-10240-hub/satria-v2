@@ -139,8 +139,8 @@ function cors(req, res) {
       res.setHeader('Access-Control-Allow-Origin', origin);
     }
   }
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-user-id, x-satria-session, x-satria-admin-session, Authorization');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, apikey, Authorization, x-client-info, accept-profile, content-profile, range, range-unit, prefer, x-admin-user-id, x-satria-session, x-satria-admin-session');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, PUT, POST, PATCH, DELETE, OPTIONS');
 }
 
 function handleError(res, error) {
