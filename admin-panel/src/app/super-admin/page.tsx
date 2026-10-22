@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { adminRequest } from '@/lib/account-requests-api';
@@ -10,6 +10,8 @@ import { ArrowRight, Building2, ClipboardCheck, LogOut, Pencil, ShieldCheck, Che
 type School = { id: string; name: string; status: string };
 type Request = { id: string; status: string };
 type SchoolUser = { id: string; nama: string; role: string; status: string; school_id: string | null };
+type RegistrationMode = { require_approval: boolean };
+
 export default function SuperAdminHome() {
   const router = useRouter();
   const [schools, setSchools] = useState<School[]>([]);
@@ -21,20 +23,26 @@ export default function SuperAdminHome() {
   const [selectedSchool, setSelectedSchool] = useState('');
   const [schoolFilter, setSchoolFilter] = useState('all');
   const [saving, setSaving] = useState(false);
+  const [showSchoolPicker, setShowSchoolPicker] = useState(false);
+  const [requireApproval, setRequireApproval] = useState(true);
+  const [savingApprovalMode, setSavingApprovalMode] = useState(false);
+  const [approvalModeMessage, setApprovalModeMessage] = useState('');
   const user = getAdminUser();
+  const loadSummary = useCallback(() => Promise.all([
+    adminRequest<{ data: School[] }>('/api/admin/account-requests?type=schools'),
+    adminRequest<{ data: Request[] }>('/api/admin/account-requests?type=school&status=pending'),
+    adminRequest<{ data: SchoolUser[] }>('/api/admin/users?type=school-users'),
+    adminRequest<{ data: RegistrationMode }>('/api/admin/account-requests?type=registration-mode'),
+  ]).then(([schoolData, requestData, userData, registrationMode]) => {
+    setSchools(schoolData.data);
+    setPending(requestData.data.length);
+    setUsers(userData.data);
+    setRequireApproval(registrationMode.data.require_approval);
+  }), []);
   useEffect(() => {
     clearAdminSchoolContext();
-    Promise.all([
-      adminRequest<{ data: School[] }>('/api/admin/account-requests?type=schools'),
-      adminRequest<{ data: Request[] }>('/api/admin/account-requests?type=school&status=pending'),
-      adminRequest<{ data: SchoolUser[] }>('/api/admin/users?type=school-users'),
-    ]).then(([schoolData, requestData, userData]) => {
-      setSchools(schoolData.data);
-      setPending(requestData.data.length);
-      setUsers(userData.data);
-    })
-      .catch(err => setError(err instanceof Error ? err.message : 'Gagal memuatkan ringkasan.'));
-  }, []);
+    loadSummary().catch(err => setError(err instanceof Error ? err.message : 'Gagal memuatkan ringkasan.'));
+  }, [loadSummary]);
   function signOut() { logoutAdmin(); router.replace('/super-admin/login'); }
   function openSchoolDashboard(school: School) {
     setAdminSchoolContext({ id: school.id, name: school.name });
@@ -58,6 +66,25 @@ export default function SuperAdminHome() {
       setSaving(false);
     }
   }
+  async function saveApprovalMode() {
+    setSavingApprovalMode(true);
+    setApprovalModeMessage('');
+    setError('');
+    try {
+      const result = await adminRequest<{ data: RegistrationMode }>(
+        '/api/admin/account-requests?type=registration-mode',
+        { require_approval: requireApproval },
+      );
+      setRequireApproval(result.data.require_approval);
+      setApprovalModeMessage(result.data.require_approval
+        ? 'Pendaftaran baharu kini memerlukan kelulusan Super Admin.'
+        : 'Pendaftaran baharu kini diluluskan secara automatik.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Tetapan kelulusan gagal disimpan.');
+    } finally {
+      setSavingApprovalMode(false);
+    }
+  }
   const active = schools.filter(school => school.status === 'active').length;
   const filteredUsers = schoolFilter === 'all' ? users : users.filter(account => account.school_id === schoolFilter);
   return <main className="min-h-screen bg-slate-50">
@@ -73,25 +100,61 @@ export default function SuperAdminHome() {
         <div className="rounded-xl border bg-white p-5"><Building2 className="mb-3 h-6 w-6 text-green-700" /><p className="text-sm text-slate-500">Sekolah aktif</p><p className="text-3xl font-bold">{active}</p></div>
         <div className="rounded-xl border bg-white p-5"><ClipboardCheck className="mb-3 h-6 w-6 text-amber-700" /><p className="text-sm text-slate-500">Permohonan menunggu</p><p className="text-3xl font-bold">{pending}</p></div>
       </section>
-      <section className="space-y-4 rounded-xl border bg-white p-6">
-        <div>
-          <h2 className="text-lg font-semibold">Masuk ke Dashboard Sekolah</h2>
-          <p className="mt-1 text-sm text-slate-600">Pilih sekolah untuk membuka dashboard admin dengan data khusus sekolah tersebut.</p>
+      <section className="rounded-xl border bg-white p-6">
+        <h2 className="text-lg font-semibold">Kelulusan pendaftaran Admin Sistem</h2>
+        <p className="mt-1 text-sm text-slate-600">Tetapan ini hanya mengubah permohonan baharu. Permohonan yang sedang menunggu tidak akan diluluskan secara automatik.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <label htmlFor="school-registration-require-approval" className="flex items-center gap-3 text-sm font-medium text-slate-800">
+            <input
+              id="school-registration-require-approval"
+              type="checkbox"
+              className="h-4 w-4 accent-indigo-700"
+              checked={requireApproval}
+              onChange={event => { setRequireApproval(event.target.checked); setApprovalModeMessage(''); }}
+              disabled={savingApprovalMode}
+            />
+            Perlu kelulusan Super Admin
+          </label>
+          <Button onClick={saveApprovalMode} disabled={savingApprovalMode}>
+            {savingApprovalMode ? 'Menyimpan…' : 'Simpan tetapan'}
+          </Button>
+          <span className="text-sm text-slate-600">{requireApproval ? 'Mod semasa: semakan manual' : 'Mod semasa: lulus automatik'}</span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {schools.map(school => <div key={school.id} className="flex items-center justify-between gap-3 rounded-lg border p-4">
-            <div className="min-w-0">
-              <p className="truncate font-medium text-slate-900">{school.name}</p>
-              <p className="mt-1 text-xs capitalize text-slate-500">Status: {school.status}</p>
-            </div>
-            <Button size="sm" variant="outline" onClick={() => openSchoolDashboard(school)} aria-label={`Buka dashboard ${school.name}`}>
-              Buka <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </div>)}
-          {schools.length === 0 && <p className="text-sm text-slate-600">Tiada sekolah berdaftar.</p>}
-        </div>
-        <Button variant="outline" onClick={() => router.push('/super-admin/schools')}>Pengurusan sekolah</Button>
+        {approvalModeMessage && <p role="status" className="mt-3 text-sm text-green-700">{approvalModeMessage}</p>}
       </section>
+      <section className="rounded-xl border bg-white p-6">
+        <h2 className="text-lg font-semibold">Tindakan Super Admin</h2>
+        <p className="mt-1 text-sm text-slate-600">Pilih sekolah untuk membuka dashboard dengan data sekolah itu sahaja.</p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button onClick={() => setShowSchoolPicker(true)}>Buka Admin Sistem</Button>
+          <Button variant="outline" onClick={() => router.push('/super-admin/schools')}>Pengurusan sekolah</Button>
+        </div>
+      </section>
+      {showSchoolPicker && <section className="space-y-4 rounded-xl border bg-white p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Pilih sekolah</h2>
+            <p className="mt-1 text-sm text-slate-600">Pilih satu sekolah untuk masuk ke dashboard sekolah tersebut.</p>
+          </div>
+          <Button variant="outline" onClick={() => setShowSchoolPicker(false)}>Kembali</Button>
+        </div>
+        <div className="divide-y overflow-hidden rounded-lg border bg-white">
+          {schools.map(school => <button
+            key={school.id}
+            type="button"
+            onClick={() => openSchoolDashboard(school)}
+            className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-indigo-50 focus-visible:bg-indigo-50 focus-visible:outline-none"
+            aria-label={`Buka dashboard ${school.name}`}
+          >
+            <span className="min-w-0 truncate font-medium text-slate-900">{school.name}</span>
+            <span className="flex shrink-0 items-center gap-3">
+              <span className="text-sm capitalize text-slate-500">{school.status}</span>
+              <ArrowRight className="h-4 w-4 text-indigo-700" />
+            </span>
+          </button>)}
+          {schools.length === 0 && <p className="p-4 text-sm text-slate-600">Tiada sekolah berdaftar.</p>}
+        </div>
+      </section>}
       <section className="rounded-xl border bg-white p-6">
         <h2 className="text-lg font-semibold">Pengguna mengikut sekolah</h2>
         <p className="mt-1 text-sm text-slate-600">Nama sekolah dipaparkan berdasarkan sekolah yang dipautkan. Gunakan butang edit untuk mengemas kini maklumat pengguna atau menukar sekolahnya.</p>
