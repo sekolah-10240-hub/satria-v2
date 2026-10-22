@@ -214,10 +214,11 @@ export async function getAllLocations() {
 }
 
 export async function getAllDevices() {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('devices')
     .select('*, users(nama, no_kp, kategori)')
     .order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
   return data || [];
 }
 

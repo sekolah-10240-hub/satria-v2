@@ -27,6 +27,9 @@ test('school system admin can deactivate a device within its own school', async 
         expires_at: new Date(Date.now() + 60_000).toISOString(),
       }]), { status: 200 });
     }
+    if (requestUrl.includes('/users?select=id&school_id=')) {
+      return new Response(JSON.stringify([{ id: 'teacher-1' }]), { status: 200 });
+    }
     if (requestUrl.includes('/users?')) {
       return new Response(JSON.stringify([{
         id: 'admin-1',
@@ -52,5 +55,7 @@ test('school system admin can deactivate a device within its own school', async 
 
   assert.equal(res.statusCode, 200);
   assert.match(requestedUrls.at(-1), /\/rest\/v1\/devices\?/);
-  assert.match(requestedUrls.at(-1), new RegExp(`school_id=eq\\.${schoolId}`));
+  const upstreamParams = new URL(requestedUrls.at(-1)).searchParams;
+  assert.equal(upstreamParams.get('user_id'), 'in.(teacher-1)');
+  assert.equal(upstreamParams.has('school_id'), false);
 });

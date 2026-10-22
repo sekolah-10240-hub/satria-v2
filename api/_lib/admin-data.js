@@ -69,7 +69,22 @@ module.exports = async (req, res) => {
         return;
       }
     }
-    if (isScopedToSchool) {
+    if (isScopedToSchool && tablePath === 'devices') {
+      params.delete('school_id');
+      const schoolUsers = await supabaseRequest(
+        `users?select=id&school_id=eq.${encodeURIComponent(admin.school_id)}&limit=1000`,
+      );
+      const userIds = (schoolUsers || []).map(user => user.id).filter(Boolean);
+      if (!userIds.length) {
+        if (['GET', 'HEAD'].includes(req.method)) {
+          res.setHeader('Content-Range', '*/0');
+          return res.status(200).end('[]');
+        }
+        res.status(403).json({ error: 'Tiada akaun pengguna dalam sekolah ini untuk mengurus peranti.' });
+        return;
+      }
+      params.set('user_id', `in.(${userIds.map(encodeURIComponent).join(',')})`);
+    } else if (isScopedToSchool) {
       params.delete('school_id');
       params.set('school_id', `eq.${admin.school_id}`);
     }
@@ -107,7 +122,7 @@ module.exports = async (req, res) => {
               }
             }
           }
-          if (req.method === 'POST') row.school_id = admin.school_id;
+          if (req.method === 'POST' && tablePath !== 'devices') row.school_id = admin.school_id;
           else delete row.school_id;
         }
         body = Array.isArray(body) ? rows : rows[0];

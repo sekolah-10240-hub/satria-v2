@@ -20,15 +20,23 @@ export default function DevicesPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [selectedInactive, setSelectedInactive] = useState<string[]>([]);
   const [updatingDeviceId, setUpdatingDeviceId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
-    const data = await getAllDevices();
-    setDevices(data as Device[]);
-    setSelectedInactive([]);
-    setLoading(false);
+    setLoadError('');
+    try {
+      const data = await getAllDevices();
+      setDevices(data as Device[]);
+      setSelectedInactive([]);
+    } catch (error) {
+      setDevices([]);
+      setLoadError(error instanceof Error ? error.message : 'Gagal memuatkan senarai peranti.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
@@ -139,6 +147,11 @@ export default function DevicesPage() {
           <CardContent>
             {loading ? (
               <div className="flex justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
+            ) : loadError ? (
+              <div className="py-8 text-center">
+                <p className="text-sm text-red-600">Senarai peranti gagal dimuatkan: {loadError}</p>
+                <Button type="button" variant="outline" className="mt-3" onClick={load}>Cuba Lagi</Button>
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">

@@ -26,6 +26,9 @@ test('school system admin can manage locations and devices only within its schoo
       return new Response(JSON.stringify([{ user_id: 'admin-1', expires_at: new Date(Date.now() + 60_000).toISOString() }]), { status: 200 });
     }
     if (requestUrl.includes('/users?')) {
+      if (requestUrl.includes('select=id&school_id=')) {
+        return new Response(JSON.stringify([{ id: 'teacher-1' }]), { status: 200 });
+      }
       return new Response(JSON.stringify([{ id: 'admin-1', role, status: 'aktif', school_id: schoolId }]), { status: 200 });
     }
     if (requestUrl.includes('/schools?')) {
@@ -37,6 +40,7 @@ test('school system admin can manage locations and devices only within its schoo
   const operations = [
     { method: 'POST', path: 'locations', body: { nama_lokasi: 'Lokasi ujian' } },
     { method: 'PATCH', path: 'locations?id=eq.location-1', body: { radius_meter: 150 } },
+    { method: 'GET', path: 'devices?select=*,users(nama)' },
     { method: 'PATCH', path: 'devices?id=eq.device-1', body: { status: 'tidak_aktif' } },
     { method: 'DELETE', path: 'devices?id=eq.device-1&status=eq.tidak_aktif' },
   ];
@@ -53,8 +57,15 @@ test('school system admin can manage locations and devices only within its schoo
       assert.equal(res.statusCode, 200, `${role}: ${operation.method} ${operation.path} should succeed`);
       const upstream = requests.at(-1);
       assert.match(upstream.url, new RegExp(`/rest/v1/${operation.path.split('?')[0]}(?:\\?|$)`));
-      assert.match(upstream.url, new RegExp(`school_id=eq\\.${schoolId}`));
-      if (operation.method === 'POST') assert.equal(JSON.parse(upstream.options.body).school_id, schoolId);
+      if (operation.path.startsWith('devices')) {
+        const upstreamParams = new URL(upstream.url).searchParams;
+        assert.equal(upstreamParams.get('user_id'), 'in.(teacher-1)');
+        assert.equal(upstreamParams.has('school_id'), false);
+        if (operation.method === 'PATCH') assert.equal(JSON.parse(upstream.options.body).school_id, undefined);
+      } else {
+        assert.match(upstream.url, new RegExp(`school_id=eq\\.${schoolId}`));
+        if (operation.method === 'POST') assert.equal(JSON.parse(upstream.options.body).school_id, schoolId);
+      }
     }
   }
 
