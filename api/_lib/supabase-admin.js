@@ -56,7 +56,7 @@ async function requireAdmin(req) {
   }
   const users = await supabaseRequest(`users?select=id,nama,role,status,school_id&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
   const user = users?.[0];
-  if (!user || !['admin', 'super_admin'].includes(user.role) || user.status !== 'aktif') {
+  if (!user || !['admin', 'school_admin', 'super_admin'].includes(user.role) || user.status !== 'aktif') {
     const error = new Error('Akses admin diperlukan.');
     error.status = 403;
     throw error;
@@ -101,7 +101,7 @@ async function requireSchoolAdmin(req) {
     error.status = 403;
     throw error;
   }
-  if (['school_admin', 'admin_school'].includes(user.role) && !user.school_id) {
+  if (isRestrictedSchoolAdmin(user) && !user.school_id) {
     const error = new Error('Akaun pentadbir belum dipautkan kepada sekolah.');
     error.status = 403;
     throw error;
@@ -148,4 +148,9 @@ function handleError(res, error) {
   json(res, error.status || 500, { error: error.message || 'Ralat server.' });
 }
 
-module.exports = { supabaseRequest, requireAdmin, requireSchoolAdmin, json, cors, handleError };
+function isRestrictedSchoolAdmin(user) {
+  return Boolean(user && !['admin', 'school_admin', 'super_admin'].includes(user.role)
+    && (user.role === 'admin_school' || user.school_admin_access === true));
+}
+
+module.exports = { supabaseRequest, requireAdmin, requireSchoolAdmin, isRestrictedSchoolAdmin, json, cors, handleError };

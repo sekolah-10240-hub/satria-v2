@@ -73,11 +73,11 @@ export function logoutAdmin() {
 }
 
 export function isSchoolAdminUser(user = getAdminUser()): boolean {
-  return Boolean(user && user.role !== 'admin' && user.role !== 'super_admin'
-    && (['admin_school', 'school_admin'].includes(user.role) || user.school_admin_access === true));
+  return Boolean(user && !['admin', 'school_admin', 'super_admin'].includes(user.role)
+    && (user.role === 'admin_school' || user.school_admin_access === true));
 }
 
 export const SCHOOL_ADMIN_ROUTES = [
   '/users', '/account-requests', '/attendance', '/work-hours',
-  '/locations', '/teacher-locations', '/leave', '/devices',
+  '/teacher-locations', '/leave',
 ];

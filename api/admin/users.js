@@ -48,7 +48,7 @@ module.exports = async (req, res) => {
       return json(res, 200, { data: data[0] });
     }
     if (req.query?.action === 'update-user') {
-      if (!['admin', 'super_admin'].includes(admin.role)) return json(res, 403, { error: 'Hanya Admin Sistem boleh mengubah pengguna.' });
+      if (!['admin', 'school_admin', 'super_admin'].includes(admin.role)) return json(res, 403, { error: 'Hanya Admin Sistem boleh mengubah pengguna.' });
       if (typeof input.id !== 'string' || !input.id || !input.user || typeof input.user !== 'object' || Array.isArray(input.user)) {
         fail('Maklumat pengguna tidak sah.');
       }

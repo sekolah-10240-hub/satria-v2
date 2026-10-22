@@ -1,4 +1,4 @@
-const { supabaseRequest, requireSchoolAdmin, cors } = require('./supabase-admin');
+const { supabaseRequest, requireSchoolAdmin, isRestrictedSchoolAdmin, cors } = require('./supabase-admin');
 const { normalizeSupabaseUrl } = require('./supabase-url');
 
 const SUPABASE_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co');
@@ -58,11 +58,9 @@ module.exports = async (req, res) => {
     }
 
     const params = new URLSearchParams(queryStart < 0 ? '' : rawPath.slice(queryStart + 1));
-    const isLimitedSchoolAdmin = admin.role === 'admin_school'
-      || admin.role === 'school_admin'
-      || (admin.role !== 'admin' && admin.role !== 'super_admin' && admin.school_admin_access === true);
+    const isLimitedSchoolAdmin = isRestrictedSchoolAdmin(admin);
     if (isLimitedSchoolAdmin) {
-      const readableTables = new Set(['users', 'attendance', 'work_schedules', 'teacher_locations', 'locations', 'leave_records', 'devices']);
+      const readableTables = new Set(['users', 'attendance', 'work_schedules', 'teacher_locations', 'leave_records']);
       const canRead = ['GET', 'HEAD'].includes(req.method) && readableTables.has(tablePath);
       const canManageLeave = tablePath === 'leave_records' && ['POST', 'PATCH', 'DELETE'].includes(req.method);
       if (!canRead && !canManageLeave) {
@@ -70,12 +68,13 @@ module.exports = async (req, res) => {
         return;
       }
     }
-    if (admin.role !== 'super_admin' && admin.school_id) {
+    if (isLimitedSchoolAdmin && !admin.school_id) {
+      res.status(403).json({ error: 'Akaun Pentadbir Sekolah belum dipautkan kepada sekolah.' });
+      return;
+    }
+    if (isRestrictedSchoolAdmin(admin)) {
       params.delete('school_id');
       params.set('school_id', `eq.${admin.school_id}`);
-    } else if (admin.role !== 'super_admin' && admin.role !== 'admin') {
-      res.status(403).json({ error: 'Akaun pentadbir belum dipautkan kepada sekolah.' });
-      return;
     }
 
     let body;
@@ -84,7 +83,7 @@ module.exports = async (req, res) => {
       catch { res.status(400).json({ error: 'Format data tidak sah.' }); return; }
       const rows = normalizeRows(body);
       if (!rows?.length) { res.status(400).json({ error: 'Data tidak sah.' }); return; }
-      if (admin.role !== 'super_admin') {
+      if (isRestrictedSchoolAdmin(admin)) {
         for (const row of rows) {
           if (!row || typeof row !== 'object') { res.status(400).json({ error: 'Data tidak sah.' }); return; }
           if (tablePath === 'users' && Object.hasOwn(row, 'admin_password_hash')) {
@@ -115,7 +114,7 @@ module.exports = async (req, res) => {
           else delete row.school_id;
         }
         body = Array.isArray(body) ? rows : rows[0];
-      } else if (tablePath === 'users' && req.method === 'PATCH') {
+      } else if (tablePath === 'users' && req.method === 'PATCH' && admin.role === 'super_admin') {
         for (const row of rows) {
           if (!row || typeof row !== 'object') { res.status(400).json({ error: 'Data tidak sah.' }); return; }
           if (Object.keys(row).some(field => field !== 'school_id')) {

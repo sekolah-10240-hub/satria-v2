@@ -11,11 +11,29 @@ test('only main admins can write through the admin panel database client', () =>
   const allow = context.exports.allowDirectRequest;
   for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
     assert.equal(allow({ role: 'guru', school_admin_access: true }, method), false);
+    assert.equal(allow({ role: 'admin_school' }, method), false);
     assert.equal(allow(null, method), false);
     assert.equal(allow({ role: 'admin' }, method), true);
+    assert.equal(allow({ role: 'school_admin' }, method), true);
+    assert.equal(allow({ role: 'super_admin' }, method), true);
   }
   assert.equal(allow({ role: 'guru' }, 'GET'), true);
   assert.equal(allow(null, 'HEAD'), true);
+});
+
+test('only appointed Pentadbir Sekolah accounts use the restricted panel routes', () => {
+  const source = fs.readFileSync('admin-panel/src/lib/auth.ts', 'utf8');
+  const context = { exports: {}, process: { env: { NODE_ENV: 'test' } }, window: {} };
+  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, context);
+  const { isSchoolAdminUser, SCHOOL_ADMIN_ROUTES } = context.exports;
+  assert.equal(isSchoolAdminUser({ role: 'admin' }), false);
+  assert.equal(isSchoolAdminUser({ role: 'school_admin' }), false);
+  assert.equal(isSchoolAdminUser({ role: 'super_admin' }), false);
+  assert.equal(isSchoolAdminUser({ role: 'admin_school', school_admin_access: false }), true);
+  assert.equal(isSchoolAdminUser({ role: 'guru', school_admin_access: true }), true);
+  assert.deepEqual(Array.from(SCHOOL_ADMIN_ROUTES), [
+    '/users', '/account-requests', '/attendance', '/work-hours', '/teacher-locations', '/leave',
+  ]);
 });
 
 test('management appears immediately before profile only for appointed active users', () => {
@@ -42,12 +60,15 @@ test('access endpoint validates the stored role and denies school-admin user mut
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key';
   let role = 'guru';
   let appointed = true;
+  let schoolId = 'school-1';
   let writes = 0;
   t.mock.method(global, 'fetch', async (url, options) => {
     if (options.method && options.method !== 'GET') writes++;
     const data = url.includes('/sessions?')
       ? [{user_id:'user-1', expires_at:'2099-01-01'}]
-      : [{id:'user-1', role, status:'aktif', school_admin_access:appointed}];
+      : url.includes('/schools?')
+        ? [{id:schoolId, status:'active'}]
+        : [{id:'user-1', role, status:'aktif', school_admin_access:appointed, school_id:schoolId}];
     return new Response(JSON.stringify(data), {status:200});
   });
   const handler = require('../api/admin/users');
@@ -61,6 +82,7 @@ test('access endpoint validates the stored role and denies school-admin user mut
   appointed = false;
   assert.equal((await run('GET', {mode:'access'})).code, 403);
   role = 'admin';
+  schoolId = null;
   assert.equal((await run('GET', {mode:'access'})).code, 200);
   assert.equal(writes, 0);
 });
