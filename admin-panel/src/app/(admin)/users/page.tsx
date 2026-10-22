@@ -29,6 +29,7 @@ export default function UsersPage() {
   const [archiveTarget, setArchiveTarget] = useState<User | null>(null);
   const [sebabArkib, setSebabArkib] = useState('');
   const [importing, setImporting] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState<{
     nama: string; no_kp: string; jawatan: string; kategori: UserKategori;
     bahagian: string; telefon: string; emel: string; role: User['role']; status: User['status'];
@@ -44,7 +45,16 @@ export default function UsersPage() {
     setUsers(data);
   };
 
-  useEffect(() => { load(); }, [tab]);
+  const loadWithFeedback = async () => {
+    setLoadError('');
+    try {
+      await load();
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Senarai pengguna gagal dimuatkan.');
+    }
+  };
+
+  useEffect(() => { loadWithFeedback(); }, [tab]);
 
   const filtered = users.filter(u => {
     if (isSchoolAdmin && u.role === 'admin') return false;
@@ -72,7 +82,7 @@ export default function UsersPage() {
     setShowForm(false);
     setEditing(null);
     setForm({ nama: '', no_kp: '', jawatan: '', kategori: 'guru', bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false, school_admin_access: false });
-    load();
+    loadWithFeedback();
   };
 
   const handleEdit = (u: User) => {
@@ -96,7 +106,7 @@ export default function UsersPage() {
     }
     setArchiveTarget(null);
     setSebabArkib('');
-    load();
+    loadWithFeedback();
   };
 
   const handleRestore = async (u: User) => {
@@ -104,7 +114,7 @@ export default function UsersPage() {
     if (!confirm(`Pulihkan ${u.nama} ke senarai aktif?`)) return;
     const { error } = await restoreUser(u.id);
     if (error) alert(`Pulih gagal: ${error.message}`);
-    else load();
+    else loadWithFeedback();
   };
 
   const handleDelete = async (u: User) => {
@@ -113,7 +123,7 @@ export default function UsersPage() {
     if (!confirm(`Anda pasti mahu memadam ${u.nama} secara kekal? Semua data akan hilang.`)) return;
     const { error } = await deleteUser(u.id);
     if (error) alert(`Padam gagal: ${error.message}`);
-    else load();
+    else loadWithFeedback();
   };
 
   const toggleStatus = async (u: User) => {
@@ -195,6 +205,13 @@ export default function UsersPage() {
           )}
         </div>
 
+        {loadError && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <span>Senarai pengguna gagal dimuatkan: {loadError}</span>
+            <Button type="button" variant="outline" size="sm" onClick={loadWithFeedback}>Cuba semula</Button>
+          </div>
+        )}
+
         {!isSchoolAdmin && showForm && tab === 'aktif' && (
           <Card>
             <CardContent className="pt-6">
@@ -270,7 +287,9 @@ export default function UsersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.length === 0 ? (
+                  {loadError ? (
+                    <tr><td colSpan={tab === 'arkib' ? 9 : 7} className="py-8 text-center text-red-600">Senarai tidak dapat dimuatkan. Sila cuba semula.</td></tr>
+                  ) : filtered.length === 0 ? (
                     <tr><td colSpan={tab === 'arkib' ? 9 : 7} className="py-8 text-center text-gray-400">
                       {tab === 'arkib' ? 'Tiada pengguna diarkib' : 'Tiada pengguna'}
                     </td></tr>
