@@ -1,9 +1,11 @@
 const { createHmac } = require('node:crypto');
-const { supabaseRequest, json } = require('./_lib/supabase-admin');
+const { supabaseRequest, json, cors } = require('./_lib/supabase-admin');
 const { enabled, body, applicant, errorResponse, fail } = require('./_lib/account-requests');
 
 module.exports = async (req, res) => {
+  cors(req, res);
   res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method === 'GET') {
     try {
       const schools = await supabaseRequest('schools?select=id,name&status=eq.active&order=name.asc&limit=500');
