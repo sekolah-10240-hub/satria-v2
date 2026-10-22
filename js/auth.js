@@ -128,7 +128,7 @@
     const isRegistered = await satriaDB.isDeviceRegistered(currentUser.id, deviceId);
     if (!isRegistered) {
       const [settings, devices] = await Promise.all([
-        satriaDB.getSettings(),
+        satriaDB.getSettings(currentUser.school_id),
         satriaDB.getDevicesByUser(currentUser.id)
       ]);
       const activeDevices = devices.filter((d) => d.status === 'aktif');
