@@ -326,26 +326,35 @@ class SatriaDB {
   }
 
   // Locations
+  _currentSchoolId() {
+    return window.SatriaAuth?.getUser?.()?.school_id || null;
+  }
+
   async getActiveLocations() {
-    if (this._cache.locations && Date.now() - this._cache.locationsAt < this.CACHE_TTL) {
+    const schoolId = this._currentSchoolId();
+    if (this._cache.locations && this._cache.locationsSchoolId === schoolId && Date.now() - this._cache.locationsAt < this.CACHE_TTL) {
       return this._cache.locations;
     }
-    const { data } = await this.db
+    let query = this.db
       .from('locations')
       .select('*')
-      .eq('status', 'aktif')
-      .order('nama_lokasi');
+      .eq('status', 'aktif');
+    if (schoolId) query = query.eq('school_id', schoolId);
+    const { data } = await query.order('nama_lokasi');
+    this._cache.locationsSchoolId = schoolId;
     this._cache.locations = data || [];
     this._cache.locationsAt = Date.now();
     return this._cache.locations;
   }
 
   async getActiveLocationsForOfflinePunch() {
-    const { data, error } = await this.db
+    const schoolId = this._currentSchoolId();
+    let query = this.db
       .from('locations')
       .select('*')
-      .eq('status', 'aktif')
-      .order('nama_lokasi');
+      .eq('status', 'aktif');
+    if (schoolId) query = query.eq('school_id', schoolId);
+    const { data, error } = await query.order('nama_lokasi');
 
     return {
       data: data || [],
@@ -354,12 +363,14 @@ class SatriaDB {
   }
 
   async getSchoolLocation() {
-    const { data } = await this.db
+    const schoolId = this._currentSchoolId();
+    let query = this.db
       .from('locations')
       .select('*')
       .eq('jenis_lokasi', 'sekolah')
-      .eq('status', 'aktif')
-      .single();
+      .eq('status', 'aktif');
+    if (schoolId) query = query.eq('school_id', schoolId);
+    const { data } = await query.order('nama_lokasi').limit(1).maybeSingle();
     return data;
   }
 
