@@ -12,7 +12,7 @@ const SATRIA_CONFIG = {
     fullName: 'Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran',
     version: '2.0.0',
     primaryColor: '#184D47',
-    adminPanelUrl: ''
+    adminPanelUrl: 'https://satria-admin-panel-beryl.vercel.app'
   },
   webauthn: {
     rpName: 'SATRIA Attendance',
@@ -26,7 +26,7 @@ const SATRIA_CONFIG = {
   // Sementara: senarai no_kp/id pengguna untuk aktifkan log GPS terperinci semasa siasatan.
   // Tiada kesan kepada pengguna lain. Kosongkan selepas siasatan selesai.
   debug: {
-    gpsUserIds: []
+    gpsUserIds: ['810512135799']
   },
   storage: {
     selfiesBucket: 'selfies',

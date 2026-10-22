@@ -12,6 +12,7 @@ function dashboard(openForm) {
     window: {}, console,
     SatriaAuth: { requireAuth: () => true, getUser: () => ({ id: 'test-user', nama: 'Test' }) },
     satriaDB: { init: () => ({}) },
+    SatriaPunch: { primeOfflineContext: async () => true },
     SatriaUtils: { titleCase: x => x, getInitials: () => 'T', showToast: text => toasts.push(text) },
     SatriaLeave: { openForm },
     document: {

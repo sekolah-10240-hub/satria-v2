@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/components.css">
   <link rel="stylesheet" href="/css/dashboard.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/vendor/leaflet.css">
 </head>
 <body>
   <header class="app-header">
@@ -87,6 +87,9 @@
       <section class="section">
         <h3 class="section-title"><span class="section-icon-aktiviti"></span> Aktiviti Hari Ini</h3>
         <div class="card card-stack">
+          <div id="offline-punch-status"
+               class="offline-punch-status"
+               style="display:none; margin-bottom:var(--space-sm);"></div>
           <div id="today-records">
             <div class="skeleton-stack"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
           </div>
@@ -123,8 +126,8 @@
     </main>
   </div>
 
-  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/vendor/supabase.js"></script>
+  <script src="/vendor/leaflet.js"></script>
   <script src="/js/config.js"></script>
   <script src="/js/icons.js"></script>
   <script src="/js/utils.js"></script>
@@ -135,6 +138,7 @@
   <script src="/js/geofencing.js"></script>
   <script src="/js/map.js"></script>
   <script src="/js/camera.js"></script>
+  <script src="/js/offline-punch.js"></script>
   <script src="/js/punch.js"></script>
   <script src="/js/leave.js"></script>
   <script src="/js/notifications.js"></script>

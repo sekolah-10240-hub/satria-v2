@@ -19,8 +19,16 @@ function LoginForm() {
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
 
   useEffect(() => {
-    const existing = getAdminUser();
-    if (existing) router.replace(existing.role === 'super_admin' ? '/super-admin' : next);
+    const user = getAdminUser();
+    if (!user) return;
+
+    const destination = user.role === 'super_admin'
+      ? '/super-admin'
+      : user.role !== 'admin' && user.school_admin_access === true
+        ? '/users'
+        : next;
+
+    router.replace(destination);
   }, [router, next]);
 
   useEffect(() => {
@@ -34,8 +42,13 @@ function LoginForm() {
     setError('');
     setLoading(true);
     try {
-      const user = await loginWithIC(noKp, 'auto');
-      router.replace(user.role === 'super_admin' ? '/super-admin' : user.role === 'admin_school' ? '/users' : next);
+      const user = await loginWithIC(noKp);
+      const destination = user.role === 'super_admin'
+        ? '/super-admin'
+        : user.role !== 'admin' && user.school_admin_access === true
+          ? '/users'
+          : next;
+      router.replace(destination);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Log masuk gagal.');
     } finally {
@@ -80,10 +93,11 @@ function LoginForm() {
               {loading ? 'Menyemak...' : 'Log Masuk'}
             </Button>
           </form>
-          <div className="mt-5 space-y-2 text-center text-sm">
-            <p>Belum ada akaun Admin Sistem?</p>
+          <p className="mt-5 text-center text-sm">
             <a className="font-medium text-primary underline" href="/register-school">Daftar sekolah dan Admin Sistem</a>
-          </div>
+            {' · '}
+            <a className="font-medium text-primary underline" href="/super-admin/login">Log masuk Super Admin</a>
+          </p>
         </CardContent>
       </Card>
     </div>

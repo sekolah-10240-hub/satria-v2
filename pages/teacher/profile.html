@@ -32,12 +32,6 @@
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:1rem">
-      <div class="card-title" style="display:flex;align-items:center;gap:0.4rem">Status Perkhidmatan</div>
-      <p style="font-size:0.85rem;color:var(--color-text-muted);margin-bottom:0.25rem">Berkhidmat di</p>
-      <p id="profile-school" style="font-weight:600">Menyemak sekolah...</p>
-    </div>
-
     <div class="card">
       <div class="card-title" style="display:flex;align-items:center;gap:0.4rem"><span id="bio-icon"></span> Biometrik / PIN Peranti</div>
       <p id="bio-status" style="font-size:0.9rem;color:var(--color-text-muted);margin-bottom:1rem">Memuatkan...</p>
@@ -49,9 +43,14 @@
 
     <div class="card" style="margin-top:1rem">
       <div class="card-title">Peranti Saya</div>
-      <p style="font-size:0.9rem;color:var(--color-text-muted);margin-bottom:1rem">Gunakan jika had peranti telah dicapai atau anda mahu mendaftarkan semula peranti.</p>
-      <button type="button" class="btn btn-outline btn-block" id="btn-reset-devices">Reset Peranti Saya</button>
+      <p class="form-hint" style="margin-bottom:0.75rem">
+        Gunakan jika had peranti telah dicapai atau anda mahu mendaftarkan semula peranti.
+      </p>
+      <button type="button" class="btn btn-secondary btn-block" id="btn-reset-devices">
+        Reset Peranti Saya
+      </button>
     </div>
+
     <div class="card" style="margin-top:1rem">
       <button type="button" class="btn btn-danger btn-block btn-logout-block" data-action="logout">
         <span class="icon-svg-wrap" id="logout-block-icon" aria-hidden="true"></span>
@@ -61,7 +60,7 @@
     </div>
   </main>
 
-  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="/vendor/supabase.js"></script>
   <script src="/js/config.js"></script>
   <script src="/js/icons.js"></script>
   <script src="/js/utils.js"></script>
@@ -69,6 +68,7 @@
   <script src="/js/branding.js"></script>
   <script src="/js/webauthn.js"></script>
   <script src="/js/auth.js"></script>
+  <script src="/js/offline-punch.js"></script>
   <script src="/js/punch.js"></script>
   <script src="/js/teacher-shell.js"></script>
   <script>
@@ -107,21 +107,6 @@
       document.getElementById('profile-role').textContent = user.jawatan || user.role || '-';
       document.getElementById('profile-ic').textContent = SatriaUtils.formatIC(user.no_kp) || '-';
       document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama) || '?';
-
-      const schoolEl = document.getElementById('profile-school');
-      try {
-        const session = SatriaAuth.getSession();
-        const response = await fetch('/api/leave-record', {
-          headers: { 'x-satria-session': session?.token || '' },
-          cache: 'no-store',
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || 'Gagal menyemak sekolah.');
-        schoolEl.textContent = result.school?.name || (user.school_id ? 'Nama sekolah tidak ditemui' : 'Belum dipautkan kepada sekolah');
-      } catch (error) {
-        console.error('School profile lookup failed:', error);
-        schoolEl.textContent = 'Maklumat sekolah tidak dapat dimuatkan';
-      }
 
       async function refreshBioStatus() {
         const el = document.getElementById('bio-status');
@@ -162,6 +147,28 @@
       await refreshBioStatus();
       clearTimeout(bioTimeout);
 
+      document.getElementById('btn-reset-devices').addEventListener('click', async () => {
+        const confirmed = await SatriaUtils.showModal(
+          'Reset Peranti Saya',
+          '<p>Semua peranti aktif untuk akaun anda akan dinyahaktifkan.</p><p>Anda perlu mendaftarkan semula peranti selepas ini. Teruskan?</p>',
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Reset Peranti', class: 'btn-danger' }]
+        );
+        if (confirmed !== 1) return;
+
+        SatriaUtils.showLoading('Reset peranti...');
+        try {
+          const { error } = await satriaDB.resetDevicesForUser(user.id);
+          if (error) throw error;
+
+          SatriaUtils.hideLoading();
+          SatriaUtils.showToast('Reset peranti berjaya. Sila log masuk semula untuk mendaftarkan peranti.', 'success');
+        } catch (err) {
+          SatriaUtils.hideLoading();
+          console.error('resetDevicesForUser error:', err);
+          SatriaUtils.showToast('Reset peranti gagal. Tiada perubahan dibuat.', 'error');
+        }
+      });
+
       document.getElementById('btn-register-bio').addEventListener('click', async () => {
         const confirm = await SatriaUtils.showModal(
           'Daftar Semula Biometrik',
@@ -181,32 +188,6 @@
         } catch (err) {
           SatriaUtils.hideLoading();
           SatriaUtils.showToast(err.message, 'error');
-        }
-      });
-
-      document.getElementById('btn-reset-devices').addEventListener('click', async (event) => {
-        const btn = event.currentTarget;
-        const confirm = await SatriaUtils.showModal(
-          'Reset Peranti Saya',
-          '<p>Semua peranti berdaftar untuk akaun ini akan dinyahaktifkan. Rekod peranti tidak dipadam. Teruskan?</p>',
-          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Reset Peranti', class: 'btn-primary' }]
-        );
-        if (confirm !== 1) return;
-        btn.disabled = true;
-        try {
-          const session = SatriaAuth.getSession();
-          const response = await fetch('/api/leave-record?action=reset-devices', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-satria-session': session?.token || '' },
-            cache: 'no-store',
-          });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(result.error || 'Reset peranti gagal.');
-          SatriaUtils.showToast(result.updated > 0 ? 'Peranti berdaftar telah direset. Log masuk semula pada peranti yang mahu digunakan.' : 'Tiada peranti aktif untuk direset.', 'success');
-        } catch (error) {
-          SatriaUtils.showToast(error.message || 'Reset peranti gagal.', 'error');
-        } finally {
-          btn.disabled = false;
         }
       });
     });

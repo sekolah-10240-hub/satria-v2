@@ -34,7 +34,6 @@
       no_kp: user.no_kp,
       jawatan: user.jawatan,
       role: user.role,
-      school_id: user.school_id || null,
       avatar_url: user.avatar_url
     }));
   },
@@ -86,14 +85,7 @@
 
     this.clearSession();
     SatriaUtils.updateLoading('Menyemak akaun...');
-    const response = await fetch('/api/admin/session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ portal: 'teacher', no_kp: cleanIC })
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.user) throw new Error(result.error || 'Tidak dapat mengesahkan akaun. Sila cuba lagi.');
-    const user = result.user;
+    const user = await satriaDB.ensureTeacherByIC(cleanIC);
 
     await this.completeSession(user);
     return user;
@@ -136,7 +128,7 @@
     const isRegistered = await satriaDB.isDeviceRegistered(currentUser.id, deviceId);
     if (!isRegistered) {
       const [settings, devices] = await Promise.all([
-        satriaDB.getSettings(currentUser.school_id || null),
+        satriaDB.getSettings(),
         satriaDB.getDevicesByUser(currentUser.id)
       ]);
       const activeDevices = devices.filter((d) => d.status === 'aktif');
@@ -153,14 +145,8 @@
     }
 
     SatriaUtils.updateLoading('Menyimpan sesi...');
-    try {
-      const token = await satriaDB.createSession(currentUser.id, deviceId, currentUser.school_id || null);
-      this.setSession(currentUser, token, deviceId);
-    } catch (error) {
-      this.clearSession();
-      satriaDB.refreshSessionClient();
-      throw error;
-    }
+    const token = await satriaDB.createSession(currentUser.id, deviceId);
+    this.setSession(currentUser, token, deviceId);
 
     satriaDB.logAudit(currentUser.id, 'Login');
     satriaDB.createNotification(currentUser.id, 'Login Berjaya', `Selamat datang, ${currentUser.nama}!`, 'login');
@@ -211,17 +197,12 @@
   },
 
   getAdminPanelUrl() {
-    const base = SATRIA_CONFIG.app.adminPanelUrl;
-    return base ? base.replace(/\/$/, '') : null;
+    const base = SATRIA_CONFIG.app.adminPanelUrl || 'https://satria-admin-panel-beryl.vercel.app';
+    return base.replace(/\/$/, '');
   },
 
   redirectToAdminPanel() {
-    const base = this.getAdminPanelUrl();
-    if (!base) {
-      SatriaUtils.showToast('Pautan Admin Panel belum ditetapkan.', 'warning');
-      return;
-    }
-    window.location.href = `${base}/login`;
+    window.location.href = `${this.getAdminPanelUrl()}/login`;
   },
 
   requireAuth(roles = []) {

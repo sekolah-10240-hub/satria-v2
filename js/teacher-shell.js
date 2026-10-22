@@ -9,6 +9,13 @@ const SatriaTeacherShell = {
       { id: 'notif', href: 'notifications.html', label: 'Notifikasi', icon: 'bell', badge: unread },
       { id: 'profile', href: 'profile.html', label: 'Profil', icon: 'user' },
     ];
+    const user = SatriaAuth.getUser();
+    if (user?.school_admin_access === true && user.status === 'aktif') {
+      items.splice(items.length - 1, 0, {
+        id: 'management', href: `${SatriaAuth.getAdminPanelUrl()}/login?next=/users`,
+        label: 'Pengurusan', icon: 'school',
+      });
+    }
 
     return `<aside class="sidebar teacher-desktop-sidebar">
       <nav class="sidebar-nav" aria-label="Menu Guru">
@@ -48,6 +55,13 @@ const SatriaTeacherShell = {
       { id: 'notif', href: 'notifications.html', label: 'Notifikasi', icon: 'bell', badge: unread },
       { id: 'profile', href: 'profile.html', label: 'Profil', icon: 'user' },
     ];
+    const user = SatriaAuth.getUser();
+    if (user?.school_admin_access === true && user.status === 'aktif') {
+      items.splice(items.length - 1, 0, {
+        id: 'management', href: `${SatriaAuth.getAdminPanelUrl()}/login?next=/users`,
+        label: 'Pengurusan', icon: 'school',
+      });
+    }
     return `<nav class="bottom-nav" aria-label="Navigasi utama">
       ${items.map((item) => `
         <a href="${item.href}" class="bottom-nav-item${active === item.id ? ' active' : ''}">

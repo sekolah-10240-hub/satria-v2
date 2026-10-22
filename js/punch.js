@@ -1,7 +1,68 @@
 /**
  * SATRIA Punch Attendance Module
  */
+function isPunchNetworkError(error) {
+  if (!error) return !navigator.onLine;
+
+  const message = String(
+    error.message || error.details || error.hint || error
+  ).toLowerCase();
+
+  return [
+    'failed to fetch',
+    'networkerror',
+    'network error',
+    'err_network',
+    'load failed',
+    'fetch failed'
+  ].some((text) => message.includes(text));
+}
+
 const SatriaPunch = {
+  async primeOfflineContext() {
+    if (!navigator.onLine || !window.SatriaOfflinePunch) return false;
+
+    const user = SatriaAuth.getUser();
+    if (!user) return false;
+
+    const deviceId = SatriaUtils.generateDeviceId();
+
+    try {
+      const [settingsCheck, deviceCheck, credentials, userCheck, locationCheck] =
+        await Promise.all([
+          satriaDB.getSettingsForOfflinePunch(),
+          satriaDB.checkDeviceForOfflinePunch(user.id, deviceId),
+          SatriaWebAuthn.prefetchCredentials(user.id),
+          satriaDB.getUserByIdForOfflinePunch(user.id),
+          satriaDB.getActiveLocationsForOfflinePunch()
+        ]);
+
+      if (
+        settingsCheck.error ||
+        deviceCheck.error ||
+        userCheck.error ||
+        locationCheck.error ||
+        !deviceCheck.registered ||
+        !settingsCheck.data ||
+        !userCheck.data ||
+        !locationCheck.data?.length
+      ) return false;
+
+      await SatriaOfflinePunch.cachePunchContext(user.id, {
+        settings: settingsCheck.data,
+        deviceOk: true,
+        deviceId,
+        userDetails: userCheck.data,
+        locations: locationCheck.data
+      });
+
+      return true;
+    } catch (err) {
+      console.warn('Offline punch cache prime failed:', err);
+      return false;
+    }
+  },
+
   async execute(punchType) {
     const user = SatriaAuth.getUser();
     if (!user) throw new Error('Sila log masuk terlebih dahulu.');
@@ -9,14 +70,91 @@ const SatriaPunch = {
     const deviceId = SatriaUtils.generateDeviceId();
     SatriaUtils.showLoading('Menyemak peranti...');
 
-    const [settings, deviceOk, credentials, userDetails] = await Promise.all([
-      satriaDB.getSettings(),
-      satriaDB.isDeviceRegistered(user.id, deviceId),
-      SatriaWebAuthn.prefetchCredentials(user.id),
-      satriaDB.getUserById(user.id)
-    ]);
+      let settings;
+      let deviceOk;
+      let credentials = [];
+      let userDetails;
+      let offlineMode = false;
+      let cachedLocations = null;
 
-    if (!deviceOk) throw new Error('Peranti tidak berdaftar. Sila log masuk semula.');
+      try {
+        const onlineContext = await Promise.all([
+          satriaDB.getSettingsForOfflinePunch(),
+          satriaDB.checkDeviceForOfflinePunch(user.id, deviceId),
+          SatriaWebAuthn.prefetchCredentials(user.id),
+          satriaDB.getUserByIdForOfflinePunch(user.id),
+          satriaDB.getActiveLocationsForOfflinePunch()
+        ]);
+
+        const settingsCheck = onlineContext[0];
+        const deviceCheck = onlineContext[1];
+        credentials = onlineContext[2];
+        const userCheck = onlineContext[3];
+        const locationCheck = onlineContext[4];
+
+        if (settingsCheck.error) {
+          throw new Error('OFFLINE_SETTINGS_CHECK_FAILED');
+        }
+
+        if (deviceCheck.error) {
+          throw new Error('OFFLINE_DEVICE_CHECK_FAILED');
+        }
+
+        if (userCheck.error) {
+          throw new Error('OFFLINE_USER_CHECK_FAILED');
+        }
+
+        if (locationCheck.error) {
+          throw new Error('OFFLINE_LOCATION_CHECK_FAILED');
+        }
+
+        settings = settingsCheck.data;
+        userDetails = userCheck.data;
+        cachedLocations = locationCheck.data;
+
+        if (!settings || !userDetails || !cachedLocations.length) {
+          throw new Error('OFFLINE_CONTEXT_INCOMPLETE');
+        }
+
+        deviceOk = deviceCheck.registered;
+
+        if (!deviceOk) {
+          const err = new Error('Peranti tidak berdaftar. Sila log masuk semula.');
+          err.code = 'DEVICE_NOT_REGISTERED';
+          throw err;
+        }
+
+        await SatriaOfflinePunch.cachePunchContext(user.id, {
+          settings,
+          deviceOk: true,
+          deviceId,
+          userDetails,
+          locations: cachedLocations
+        });
+      } catch (err) {
+        if (err?.code === 'DEVICE_NOT_REGISTERED') {
+          throw err;
+        }
+
+        const cached = await SatriaOfflinePunch.getPunchContext(user.id);
+
+        if (!cached || cached.deviceOk !== true || cached.deviceId !== deviceId) {
+          throw new Error(
+            'Internet tiada dan peranti ini belum mempunyai data offline yang sah. Sambung internet dahulu.'
+          );
+        }
+
+        settings = cached.settings;
+        deviceOk = true;
+        userDetails = cached.userDetails;
+        cachedLocations = cached.locations;
+        credentials = SatriaWebAuthn.getCachedCredentials(user.id) || [];
+        offlineMode = true;
+      }
+
+      if (!deviceOk) {
+        throw new Error('Peranti tidak berdaftar. Sila log masuk semula.');
+      }
 
     // Check biometric requirement (global setting + user exemption)
     const requireBiometric = settings?.biometric_required && !userDetails?.biometric_exemption;
@@ -61,7 +199,7 @@ const SatriaPunch = {
     }
 
     // 4. Geofencing
-    const locations = await satriaDB.getActiveLocations();
+    const locations = cachedLocations;
     const relevantLocations = SatriaGeofencing.getLocationForPunchType(punchType, locations);
 
     let matchedLocation = null;
@@ -98,25 +236,10 @@ const SatriaPunch = {
       throw new Error('Punch ditolak. Anda berada di luar radius lokasi.');
     }
 
-    // 5. Selfie
-    SatriaUtils.hideLoading();
-    let selfieUrl = null;
-    if (settings?.selfie_required !== false) {
-      try {
-        const blob = await SatriaCamera.takeSelfieModal();
-        SatriaUtils.showLoading('Memuat naik selfie...');
-        selfieUrl = await satriaDB.uploadSelfie(user.id, blob);
-      } catch (err) {
-        SatriaUtils.hideLoading();
-        if (err.message !== 'Selfie dibatalkan.') throw err;
-        throw new Error('Selfie diperlukan untuk punch kehadiran.');
-      }
-    }
-
-    // 6. Check late
+    // 5. Check late
     const now = new Date();
     const schoolStart = new Date();
-    
+
     // Set masa lewat berdasarkan kategori user dan settings
     if (userDetails?.kategori === 'akp') {
       const akpStartTime = settings?.akp_start_time || '08:00:00';
@@ -145,7 +268,7 @@ const SatriaPunch = {
       location_id: matchedLocation.id,
       punch_type: punchType,
       status,
-      selfie_url: selfieUrl,
+      selfie_url: null,
       device_id: deviceId
     };
     SatriaUtils.gpsDebugLog('punch_record', user, {
@@ -160,10 +283,47 @@ const SatriaPunch = {
       status
     });
 
-    const { data, error } = await satriaDB.createAttendance(record);
+    if (offlineMode) {
+      await SatriaOfflinePunch.savePending({
+        record
+      });
+
+      SatriaUtils.hideLoading();
+      SatriaUtils.haptic(50);
+      SatriaUtils.showToast(
+        `${SatriaUtils.punchTypeLabel(punchType)} disimpan offline. Akan diselaraskan apabila internet kembali.`,
+        'success'
+      );
+
+      return { offline: true, pending: true };
+    }
+
+    let data;
+    let error;
+
+    try {
+      ({ data, error } = await satriaDB.createAttendance(record));
+    } catch (err) {
+      if (!isPunchNetworkError(err)) throw err;
+      error = err;
+    }
+
+    if (error && isPunchNetworkError(error)) {
+      await SatriaOfflinePunch.savePending({ record });
+
+      SatriaUtils.hideLoading();
+      SatriaUtils.haptic(50);
+      SatriaUtils.showToast(
+        `${SatriaUtils.punchTypeLabel(punchType)} disimpan offline. Akan diselaraskan apabila internet kembali.`,
+        'success'
+      );
+
+      return { offline: true, pending: true };
+    }
+
     SatriaUtils.hideLoading();
 
-    if (error) { console.error('ATTENDANCE INSERT ERROR:', error); throw new Error('Gagal menyimpan rekod kehadiran: ' + (error.message || error.code || 'Unknown error')); }
+    if (error) throw new Error('Gagal menyimpan rekod kehadiran.');
 
     satriaDB.logAudit(user.id, `Punch ${SatriaUtils.punchTypeLabel(punchType)}`, { status, distance });
     satriaDB.createNotification(user.id, 'Punch Berjaya',
@@ -212,7 +372,35 @@ const SatriaPunch = {
 
   async getTodayStatus(userId) {
     const today = SatriaUtils.getToday();
-    const records = await satriaDB.getAttendanceByUser(userId, today);
+    const onlineRecords = await satriaDB.getAttendanceByUser(userId, today);
+
+    // Offline storage tidak boleh menghalang fungsi Punch online.
+    // Jika IndexedDB gagal, gunakan rekod server seperti tingkah laku asal.
+    let pendingItems = [];
+    try {
+      pendingItems = await SatriaOfflinePunch.getPending(userId);
+    } catch (err) {
+      console.warn('Gagal membaca rekod punch offline; guna rekod server sahaja:', err);
+    }
+
+    const pendingRecords = pendingItems
+      .map((item) => item.record)
+      .filter((record) => record?.tarikh === today);
+
+    const records = [...onlineRecords];
+
+    for (const record of pendingRecords) {
+      const duplicate = records.some(
+        (existing) => existing.punch_type === record.punch_type
+      );
+
+      if (!duplicate) {
+        records.push({
+          ...record,
+          offline_pending: true
+        });
+      }
+    }
 
     const hasMasuk = records.some((r) => r.punch_type === 'masuk_sekolah');
     const hasKeluar = records.some((r) => r.punch_type === 'keluar_sekolah');

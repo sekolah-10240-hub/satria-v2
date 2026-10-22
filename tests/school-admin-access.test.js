@@ -1,0 +1,66 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('../admin-panel/node_modules/typescript');
+
+test('only main admins can write through the admin panel database client', () => {
+  const source = fs.readFileSync('admin-panel/src/lib/permissions.ts', 'utf8');
+  const context = { exports: {} };
+  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, context);
+  const allow = context.exports.allowDirectRequest;
+  for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
+    assert.equal(allow({ role: 'guru', school_admin_access: true }, method), false);
+    assert.equal(allow(null, method), false);
+    assert.equal(allow({ role: 'admin' }, method), true);
+  }
+  assert.equal(allow({ role: 'guru' }, 'GET'), true);
+  assert.equal(allow(null, 'HEAD'), true);
+});
+
+test('management appears immediately before profile only for appointed active users', () => {
+  let user;
+  const context = {
+    window: {}, SatriaAuth: { getUser: () => user, getAdminPanelUrl: () => 'https://admin.example.com' },
+  };
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync('js/icons.js', 'utf8') + '\n' + fs.readFileSync('js/teacher-shell.js', 'utf8') + '\nthis.shell = SatriaTeacherShell;', context);
+  for (const renderer of ['renderDesktopNav', 'renderBottomNav']) {
+    user = { role: 'guru', status: 'aktif', school_admin_access: true };
+    const html = context.shell[renderer]('home');
+    assert.ok(html.includes('Pengurusan'));
+    assert.ok(html.indexOf('Pengurusan') < html.indexOf('Profil'));
+    user = { role: 'guru', status: 'aktif', school_admin_access: false };
+    assert.ok(!context.shell[renderer]('home').includes('Pengurusan'));
+    user.school_admin_access = true;
+    user.status = 'tidak_aktif';
+    assert.ok(!context.shell[renderer]('home').includes('Pengurusan'));
+  }
+});
+
+test('access endpoint validates the stored role and denies school-admin user mutations', async (t) => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key';
+  let role = 'guru';
+  let appointed = true;
+  let writes = 0;
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (options.method && options.method !== 'GET') writes++;
+    const data = url.includes('/sessions?')
+      ? [{user_id:'user-1', expires_at:'2099-01-01'}]
+      : [{id:'user-1', role, status:'aktif', school_admin_access:appointed}];
+    return new Response(JSON.stringify(data), {status:200});
+  });
+  const handler = require('../api/admin/users');
+  async function run(method, query = {}) {
+    const res = {setHeader(){}, status(code){this.code=code; return this;}, json(data){this.data=data;}};
+    await handler({method, query, headers:{'x-satria-admin-session':'test-token'}, body:{}}, res);
+    return res;
+  }
+  assert.equal((await run('GET', {mode:'access'})).code, 200);
+  assert.equal((await run('POST')).code, 403);
+  appointed = false;
+  assert.equal((await run('GET', {mode:'access'})).code, 403);
+  role = 'admin';
+  assert.equal((await run('GET', {mode:'access'})).code, 200);
+  assert.equal(writes, 0);
+});

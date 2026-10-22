@@ -14,7 +14,7 @@ const child = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'd
     ...localEnv,
     NEXT_PUBLIC_SUPABASE_URL: localEnv.SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: localEnv.SUPABASE_ANON_KEY,
-    NEXT_PUBLIC_SATRIA_API_URL: 'http://127.0.0.1:3001',
+    NEXT_PUBLIC_SATRIA_API_URL: 'http://localhost:3001',
     NEXT_TELEMETRY_DISABLED: '1',
     SATRIA_LOCAL_DISABLE_CACHE: '1',
   },

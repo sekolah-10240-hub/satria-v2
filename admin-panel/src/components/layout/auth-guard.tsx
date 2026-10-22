@@ -1,40 +1,71 @@
 'use client';
 
+import { SCHOOL_ADMIN_ROUTES, isSchoolAdminUser } from '@/lib/auth';
+
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { getAdminUser } from '@/lib/auth';
+import { getAdminUser, setAdminUser, clearAdminSession, ADMIN_API_BASE } from '@/lib/auth';
 
 export function AuthGuard({ children, role = 'school_admin' }: { children: React.ReactNode; role?: 'school_admin' | 'super_admin' }) {
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (role === 'super_admin' && pathname === '/super-admin/login') {
-      setReady(true);
-      return;
+    let cancelled = false;
+    setReady(false);
+    setError('');
+    async function validate() {
+      const cached = getAdminUser();
+      if (!cached?.sessionToken) {
+        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        return;
+      }
+      try {
+        const response = await fetch(`${ADMIN_API_BASE}/api/admin/users?mode=access`, {
+          headers: { 'x-satria-admin-session': cached.sessionToken }, cache: 'no-store',
+        });
+        const result = await response.json();
+        if (cancelled) return;
+        if (response.status === 401 || response.status === 403) {
+          clearAdminSession();
+          router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+          return;
+        }
+        if (!response.ok || !result.user) throw new Error('Semakan akses gagal.');
+        const user = { ...cached, ...result.user };
+        setAdminUser(user);
+        if (role === 'super_admin' && user.role !== 'super_admin') {
+          router.replace('/super-admin/login');
+          return;
+        }
+        if (role !== 'super_admin' && user.role === 'super_admin') {
+          router.replace('/super-admin');
+          return;
+        }
+        if (role !== 'super_admin' && isSchoolAdminUser(user) && !SCHOOL_ADMIN_ROUTES.some(route => pathname === route || pathname.startsWith(route + '/'))) {
+          router.replace('/users');
+          return;
+        }
+        setReady(true);
+      } catch {
+        if (cancelled) return;
+        setError('Tidak dapat menyemak akses. Sila cuba semula.');
+      }
     }
-    const user = getAdminUser();
-    const schoolAdminPages = ['/users', '/account-requests', '/attendance', '/work-hours', '/teacher-locations', '/locations', '/leave', '/devices'];
-    if (user?.role === 'admin_school' && !schoolAdminPages.some(path => pathname === path || pathname.startsWith(`${path}/`))) {
-      router.replace('/users');
-      return;
-    }
-    const allowed = role === 'super_admin'
-      ? user?.role === 'super_admin'
-      : Boolean(user && ['admin', 'admin_school', 'school_admin', 'super_admin'].includes(user.role));
-    if (!allowed) {
-      if (user?.role === 'super_admin' && role !== 'super_admin') router.replace('/super-admin');
-      else router.replace(`${role === 'super_admin' ? '/super-admin/login' : '/login'}?next=${encodeURIComponent(pathname)}`);
-      return;
-    }
-    setReady(true);
-  }, [router, pathname, role]);
+    validate();
+    return () => { cancelled = true; };
+  }, [router, pathname, retry, role]);
 
   if (!ready) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 text-sm text-gray-500">
-        Memuatkan...
+        {error ? <div role="alert" className="text-center space-y-3">
+          <p>{error}</p>
+          <button type="button" className="rounded-lg border px-4 py-2" onClick={() => setRetry(value => value + 1)}>Cuba semula</button>
+        </div> : 'Memuatkan...'}
       </div>
     );
   }

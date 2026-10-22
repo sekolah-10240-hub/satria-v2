@@ -12,4 +12,7 @@ node_modules/
 .DS_Store
 .next-local/
 .node_modules-before-repair/
-/backups/
+
+# Local safety backups
+backup-*.json
+.DS_Store

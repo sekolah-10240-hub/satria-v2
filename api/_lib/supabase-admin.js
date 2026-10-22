@@ -7,25 +7,36 @@ function requireServiceKey() {
 
 async function supabaseRequest(path, options = {}) {
   requireServiceKey();
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    ...options,
-    headers: {
-      apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-  });
-  const text = await response.text();
-  let body = null;
-  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) {
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      ...options,
+      headers: {
+        apikey: SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    });
+
+    const text = await response.text();
+    let body = null;
+    try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+
+    if (response.ok) return body;
+
     const message = body?.message || body?.hint || body?.details || text || `Supabase HTTP ${response.status}`;
+    const jwtIssuedAtFuture = response.status === 401 && /JWT issued at future/i.test(message);
+
+    if (jwtIssuedAtFuture && attempt < 3) {
+      await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+      continue;
+    }
+
     const error = new Error(message);
     error.status = response.status;
     throw error;
   }
-  return body;
 }
 
 async function requireAdmin(req) {
@@ -35,42 +46,23 @@ async function requireAdmin(req) {
     error.status = 401;
     throw error;
   }
-  let sessions;
-  try {
-    sessions = await supabaseRequest(
-      `sessions?select=user_id,expires_at,users!sessions_user_id_fkey(id,nama,role,status,school_id,schools!users_school_id_fkey(status))&token=eq.${encodeURIComponent(token)}&limit=1`,
-    );
-  } catch {
-    // Keep compatibility with installations where the PostgREST relationship cache
-    // has not yet refreshed for the new school foreign key.
-    sessions = await supabaseRequest(`sessions?select=user_id,expires_at&token=eq.${encodeURIComponent(token)}&limit=1`);
-  }
+  const sessions = await supabaseRequest(`sessions?select=user_id,expires_at&token=eq.${encodeURIComponent(token)}&limit=1`);
   const session = sessions?.[0];
   if (!session || new Date(session.expires_at) <= new Date()) {
     const error = new Error('Sesi admin telah luput.');
     error.status = 401;
     throw error;
   }
-  const joinedUser = Array.isArray(session.users) ? session.users[0] : session.users;
-  const users = joinedUser ? null : await supabaseRequest(`users?select=id,nama,role,status,school_id&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
-  const user = joinedUser || users?.[0];
-  if (!user || !['admin', 'admin_school', 'school_admin', 'super_admin'].includes(user.role) || user.status !== 'aktif') {
+  const users = await supabaseRequest(`users?select=id,nama,role,status,school_id&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
+  const user = users?.[0];
+  if (!user || !['admin', 'super_admin'].includes(user.role) || user.status !== 'aktif') {
     const error = new Error('Akses admin diperlukan.');
     error.status = 403;
     throw error;
   }
-  if (user.role !== 'super_admin') {
-    if (!user.school_id) {
-      const error = new Error('Akaun pentadbir belum dipautkan kepada sekolah.');
-      error.status = 403;
-      throw error;
-    }
-    const joinedSchool = Array.isArray(user.schools) ? user.schools[0] : user.schools;
-    const schools = joinedSchool
-      ? null
-      : await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(user.school_id)}&limit=1`);
-    const school = joinedSchool || schools?.[0];
-    if (!school || school.status !== 'active') {
+  if (user.role !== 'super_admin' && user.school_id) {
+    const schools = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(user.school_id)}&limit=1`);
+    if (!schools?.[0] || schools[0].status !== 'active') {
       const error = new Error('Akses sekolah tidak aktif.');
       error.status = 403;
       throw error;
@@ -79,8 +71,50 @@ async function requireAdmin(req) {
   return user;
 }
 
-function schoolFilter(user, column = 'school_id') {
-  return user?.role === 'super_admin' ? '' : `&${column}=eq.${encodeURIComponent(user.school_id)}`;
+
+async function requireSchoolAdmin(req) {
+  const token = req.headers['x-satria-admin-session'];
+  if (!token) {
+    const error = new Error('Sesi pentadbir diperlukan.');
+    error.status = 401;
+    throw error;
+  }
+
+  const sessions = await supabaseRequest(`sessions?select=user_id,expires_at&token=eq.${encodeURIComponent(token)}&limit=1`);
+  const session = sessions?.[0];
+
+  if (!session || new Date(session.expires_at) <= new Date()) {
+    const error = new Error('Sesi pentadbir telah luput.');
+    error.status = 401;
+    throw error;
+  }
+
+  const users = await supabaseRequest(`users?select=id,nama,role,status,school_id,school_admin_access&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
+  const user = users?.[0];
+  const allowed = user && user.status === 'aktif' && (
+    ['admin', 'admin_school', 'school_admin', 'super_admin'].includes(user.role)
+    || user.school_admin_access === true
+  );
+  if (!allowed) {
+    const error = new Error('Akses Pentadbir Sekolah diperlukan.');
+    error.status = 403;
+    throw error;
+  }
+  if (['school_admin', 'admin_school'].includes(user.role) && !user.school_id) {
+    const error = new Error('Akaun pentadbir belum dipautkan kepada sekolah.');
+    error.status = 403;
+    throw error;
+  }
+  if (user.role !== 'super_admin' && user.school_id) {
+    const schools = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(user.school_id)}&limit=1`);
+    if (!schools?.[0] || schools[0].status !== 'active') {
+      const error = new Error('Akses sekolah tidak aktif.');
+      error.status = 403;
+      throw error;
+    }
+  }
+
+  return user;
 }
 
 function json(res, status, body) {
@@ -104,11 +138,8 @@ function cors(req, res) {
       res.setHeader('Access-Control-Allow-Origin', origin);
     }
   }
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'Accept, Accept-Profile, Authorization, Content-Profile, Content-Type, Prefer, Range, Range-Unit, apikey, x-admin-user-id, x-client-info, x-satria-session, x-satria-admin-session',
-  );
-  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PATCH, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-user-id, x-satria-session, x-satria-admin-session, Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS');
 }
 
 function handleError(res, error) {
@@ -116,4 +147,4 @@ function handleError(res, error) {
   json(res, error.status || 500, { error: error.message || 'Ralat server.' });
 }
 
-module.exports = { supabaseRequest, requireAdmin, schoolFilter, json, cors, handleError };
+module.exports = { supabaseRequest, requireAdmin, requireSchoolAdmin, json, cors, handleError };

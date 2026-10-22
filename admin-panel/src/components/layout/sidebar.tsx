@@ -1,10 +1,12 @@
 'use client';
 
+import { SCHOOL_ADMIN_ROUTES } from '@/lib/auth';
+
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn, getInitials } from '@/lib/utils';
 import { getSettings } from '@/lib/api';
-import { getAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
+import { getAdminUser, isSchoolAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
   FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText,
@@ -13,7 +15,6 @@ import {
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 
-
 const menuItems = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   {
@@ -21,7 +22,7 @@ const menuItems = [
     icon: Users,
     items: [
       { label: 'Pengguna', href: '/users', icon: Users },
-      { label: 'Permohonan Akaun', href: '/account-requests', icon: Users },
+    { label: 'Permohonan Akaun', href: '/account-requests', icon: Users },
       { label: 'Kehadiran', href: '/attendance', icon: Clock },
       { label: 'Waktu Bekerja', href: '/work-hours', icon: Clock },
       { label: 'GPS & Geofencing', href: '/locations', icon: MapPin },
@@ -67,7 +68,7 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
-  const adminSchoolMode = getAdminUser()?.role === 'admin_school';
+  const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     'Pengurusan': true,
     'Laporan & Analisis': false,
@@ -81,10 +82,23 @@ export function Sidebar() {
   };
 
   useEffect(() => {
+    setAdmin(getAdminUser());
     getSettings().then((s) => {
       if (s?.school_logo) setSchoolLogo(s.school_logo as string);
     });
   }, []);
+
+  const isSchoolAdmin = isSchoolAdminUser(admin);
+  const schoolAdminRoutes = new Set(SCHOOL_ADMIN_ROUTES);
+
+  const visibleMenuItems = isSchoolAdmin
+    ? menuItems
+        .filter((item) => 'section' in item && item.section === 'Pengurusan')
+        .map((item) => ({
+          ...item,
+          items: item.items?.filter((subItem) => schoolAdminRoutes.has(subItem.href)),
+        }))
+    : menuItems;
 
   const toggleSection = (section: string) => {
     setExpandedSections((prev) => ({
@@ -117,7 +131,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
-        {menuItems.filter(item => !adminSchoolMode || !('section' in item) || item.section === 'Pengurusan').map((item, i) => {
+        {visibleMenuItems.map((item, i) => {
           if ('href' in item) {
             const Icon = item.icon;
             const active = pathname === item.href || pathname.startsWith(item.href + '/');
@@ -171,7 +185,7 @@ export function Sidebar() {
                 </button>
                 {!collapsed && isExpanded && item.items && (
                   <div className="ml-6 mt-1 space-y-0.5">
-                    {item.items.filter(subItem => !adminSchoolMode || ['/users', '/account-requests', '/attendance', '/work-hours', '/locations', '/teacher-locations', '/leave', '/devices'].includes(subItem.href)).map((subItem) => {
+                    {item.items.map((subItem) => {
                       const SubIcon = subItem.icon;
                       const subActive = pathname === subItem.href || pathname.startsWith(subItem.href + '/');
                       return (

@@ -1,4 +1,4 @@
-const { supabaseRequest, requireAdmin, schoolFilter, json, cors, handleError } = require('../_lib/supabase-admin');
+const { supabaseRequest, requireAdmin, json, cors, handleError } = require('../_lib/supabase-admin');
 
 function parseBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
@@ -10,17 +10,16 @@ module.exports = async (req, res) => {
     cors(req, res);
     if (req.method === 'OPTIONS') return res.status(204).end();
     const admin = await requireAdmin(req);
-    if (admin.role === 'admin_school') return json(res, 403, { error: 'Pentadbir Sekolah tidak dibenarkan mengurus takwim.' });
     if (req.method === 'GET') {
       const year = Number(req.query?.year || new Date().getFullYear());
       if (!Number.isInteger(year) || year < 2000 || year > 2100) return json(res, 400, { error: 'Tahun tidak sah.' });
-      const calendar = await supabaseRequest(`school_calendar?select=*&year=eq.${year}${schoolFilter(admin)}&order=calendar_date.asc`);
+      const calendar = await supabaseRequest(`school_calendar?select=*&year=eq.${year}&order=calendar_date.asc`);
       return json(res, 200, { calendar });
     }
     const body = parseBody(req);
     if (req.method === 'DELETE') {
       if (!body.calendar_date) return json(res, 400, { error: 'Tarikh diperlukan.' });
-      await supabaseRequest(`school_calendar?calendar_date=eq.${encodeURIComponent(body.calendar_date)}${schoolFilter(admin)}`, { method: 'DELETE' });
+      await supabaseRequest(`school_calendar?calendar_date=eq.${encodeURIComponent(body.calendar_date)}`, { method: 'DELETE' });
       return json(res, 200, { ok: true });
     }
     if (req.method !== 'PUT') return json(res, 405, { error: 'Method tidak disokong.' });
@@ -30,7 +29,6 @@ module.exports = async (req, res) => {
     }
     const row = {
       calendar_date: body.calendar_date,
-      school_id: admin.role === 'super_admin' ? (body.school_id || null) : admin.school_id,
       day_type: body.day_type,
       is_working_day: Boolean(body.is_working_day),
       description: String(body.description || '').trim().slice(0, 500) || null,

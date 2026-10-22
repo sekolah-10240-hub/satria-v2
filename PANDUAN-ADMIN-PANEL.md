@@ -48,9 +48,17 @@ Buka pelayar: **http://localhost:3000**
 
 ---
 
-## LANGKAH C: Deploy Admin Panel ke Vercel (Staging)
+## LANGKAH C: Deploy Admin Panel ke Vercel
 
-### 1. Cipta projek Vercel baru
+### 1. Push ke GitHub
+
+Di **GitHub Desktop**:
+1. Anda akan nampak banyak fail baru dalam folder `admin-panel/`
+2. Summary: `Add SATRIA Admin Panel (Next.js)`
+3. **Commit to main**
+4. **Push origin**
+
+### 2. Cipta projek Vercel baru
 
 1. Buka [vercel.com](https://vercel.com) → **Add New Project**
 2. Import repo **satria-v2** (sama repo)
@@ -67,15 +75,10 @@ Buka pelayar: **http://localhost:3000**
 
 | Name | Value |
 |------|-------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Project URL Supabase staging sahaja |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Anon/publishable key Supabase staging sahaja |
-| `NEXT_PUBLIC_SATRIA_API_URL` | URL projek aplikasi utama `satria-v3` |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://nwteasmqpclaequuzdbl.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key anda |
 
-Jangan masukkan `SUPABASE_SERVICE_ROLE_KEY` dalam projek Admin Panel. Key itu hanya untuk environment server projek API utama. Pastikan perubahan lokal sudah berada pada branch GitHub yang dipilih Vercel sebelum deploy; import `main` yang belum dikemas kini akan menggunakan kod lama. Selepas menukar environment variable, redeploy projek panel.
-
-2. Cipta projek aplikasi utama `satria-v3` secara berasingan dengan Root Directory `.`. Tetapkan `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SATRIA_SUPABASE_URL` dan `SATRIA_SUPABASE_ANON_KEY` daripada Supabase staging. Selepas URL projek utama dan panel diketahui, tetapkan `NEXT_PUBLIC_SATRIA_API_URL` dan `SATRIA_ADMIN_PANEL_URL` supaya kedua-duanya saling menunjuk ke projek v3.
-
-3. Deploy hanya selepas kod staging berada di GitHub dan semua environment variable staging lengkap. Jangan gunakan nilai dari Supabase production.
+5. Klik **Deploy**
 
 ### 3. URL anda
 

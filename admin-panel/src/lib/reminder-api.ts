@@ -42,6 +42,7 @@ export type ReminderUser = { id: string; nama: string; kategori: string | null }
 
 export const getReminderConfig = () => request<{ settings: ReminderSetting[]; schedule: WeeklySchedule[]; users: ReminderUser[] }>('/api/admin/reminders');
 export const saveReminderConfig = (payload: { setting: ReminderSetting; schedule: WeeklySchedule[] }) => request<{ ok: boolean }>('/api/admin/reminders', { method: 'PUT', body: JSON.stringify(payload) });
+export const saveAutomaticReminderConfig = (payload: { settings: ReminderSetting[]; schedule: WeeklySchedule[] }) => request<{ ok: boolean }>('/api/admin/reminders', { method: 'PUT', body: JSON.stringify(payload) });
 export const deleteReminderConfig = (id: string) => request<{ ok: boolean }>('/api/admin/reminders', { method: 'DELETE', body: JSON.stringify({ id }) });
 export const testReminder = (user_id: string) => request<{ ok: boolean }>('/api/admin/test-reminder', { method: 'POST', body: JSON.stringify({ user_id }) });
 export const getCalendar = (year: number) => request<{ calendar: CalendarEntry[] }>(`/api/admin/calendar?year=${year}`);

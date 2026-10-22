@@ -36,7 +36,6 @@
     ".next-local/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules",
-    ".next-local"
+    "node_modules"
   ]
 }

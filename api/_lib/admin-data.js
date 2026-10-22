@@ -1,4 +1,4 @@
-const { supabaseRequest, requireAdmin, cors } = require('./supabase-admin');
+const { supabaseRequest, requireSchoolAdmin, cors } = require('./supabase-admin');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co';
 const ALLOWED_TABLES = new Set([
@@ -42,7 +42,7 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(204).end();
 
   try {
-    const admin = await requireAdmin(req);
+    const admin = await requireSchoolAdmin(req);
     if (!['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'].includes(req.method)) {
       res.status(405).json({ error: 'Kaedah tidak dibenarkan.' });
       return;
@@ -57,7 +57,10 @@ module.exports = async (req, res) => {
     }
 
     const params = new URLSearchParams(queryStart < 0 ? '' : rawPath.slice(queryStart + 1));
-    if (admin.role === 'admin_school') {
+    const isLimitedSchoolAdmin = admin.role === 'admin_school'
+      || admin.role === 'school_admin'
+      || (admin.role !== 'admin' && admin.role !== 'super_admin' && admin.school_admin_access === true);
+    if (isLimitedSchoolAdmin) {
       const readableTables = new Set(['users', 'attendance', 'work_schedules', 'teacher_locations', 'locations', 'leave_records', 'devices']);
       const canRead = ['GET', 'HEAD'].includes(req.method) && readableTables.has(tablePath);
       const canManageLeave = tablePath === 'leave_records' && ['POST', 'PATCH', 'DELETE'].includes(req.method);

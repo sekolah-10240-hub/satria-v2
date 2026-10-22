@@ -11,6 +11,7 @@ export interface AdminUser {
   jawatan: string | null;
   role: string;
   school_id?: string | null;
+  school_admin_access?: boolean;
   sessionToken?: string;
 }
 
@@ -57,8 +58,8 @@ export async function loginWithIC(noKp: string, expected: 'school_admin' | 'supe
   const allowed = expected === 'super_admin'
     ? result.user.role === 'super_admin'
     : expected === 'school_admin'
-      ? ['admin', 'admin_school', 'school_admin'].includes(result.user.role)
-      : ['admin', 'admin_school', 'school_admin', 'super_admin'].includes(result.user.role);
+      ? ['admin', 'admin_school', 'school_admin'].includes(result.user.role) || result.user.school_admin_access === true
+      : ['admin', 'admin_school', 'school_admin', 'super_admin'].includes(result.user.role) || result.user.school_admin_access === true;
   if (!allowed) throw new Error(expected === 'super_admin'
     ? 'Akaun ini bukan Super Admin. Gunakan pautan Admin Sistem.'
     : 'Akaun ini bukan Admin Sistem Sekolah. Gunakan pautan Super Admin.');
@@ -70,3 +71,13 @@ export async function loginWithIC(noKp: string, expected: 'school_admin' | 'supe
 export function logoutAdmin() {
   clearAdminSession();
 }
+
+export function isSchoolAdminUser(user = getAdminUser()): boolean {
+  return Boolean(user && user.role !== 'admin' && user.role !== 'super_admin'
+    && (['admin_school', 'school_admin'].includes(user.role) || user.school_admin_access === true));
+}
+
+export const SCHOOL_ADMIN_ROUTES = [
+  '/users', '/account-requests', '/attendance', '/work-hours',
+  '/locations', '/teacher-locations', '/leave', '/devices',
+];

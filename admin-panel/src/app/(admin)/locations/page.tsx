@@ -1,5 +1,7 @@
 'use client';
 
+import { isSchoolAdminUser } from '@/lib/auth';
+
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Header } from '@/components/layout/sidebar';
@@ -24,6 +26,7 @@ interface Location {
 }
 
 export default function LocationsPage() {
+  const isSchoolAdmin = isSchoolAdminUser();
   const [locations, setLocations] = useState<Location[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Location | null>(null);
@@ -38,6 +41,7 @@ export default function LocationsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSchoolAdmin) return;
     if (editing) {
       await supabase.from('locations').update(form).eq('id', editing.id);
     } else {
@@ -49,11 +53,13 @@ export default function LocationsPage() {
   };
 
   const handleMapClick = (lat: number, lng: number) => {
+    if (isSchoolAdmin) return;
     setForm(f => ({ ...f, latitude: lat, longitude: lng }));
     setShowForm(true);
   };
 
   const handleDelete = async (id: string) => {
+    if (isSchoolAdmin) return;
     if (confirm('Padam lokasi?')) { await supabase.from('locations').delete().eq('id', id); load(); }
   };
 
@@ -61,9 +67,10 @@ export default function LocationsPage() {
     <div>
       <Header title="GPS & Geofencing" subtitle="Urus lokasi dan radius geofencing" />
       <div className="p-4 lg:p-8 space-y-6">
+        {isSchoolAdmin && <p className="text-sm text-gray-500">Akses lihat sahaja untuk pentadbir sekolah.</p>}
         <div className="flex justify-between items-center">
-          <p className="text-sm text-gray-500">Klik pada peta untuk tambah lokasi baru</p>
-          <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah Lokasi</Button>
+          {!isSchoolAdmin && <p className="text-sm text-gray-500">Klik pada peta untuk tambah lokasi baru</p>}
+          {!isSchoolAdmin && <Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="h-4 w-4" /> Tambah Lokasi</Button>}
         </div>
 
         <Card>
@@ -72,7 +79,7 @@ export default function LocationsPage() {
           </CardContent>
         </Card>
 
-        {showForm && (
+        {!isSchoolAdmin && showForm && (
           <Card>
             <CardHeader><CardTitle>{editing ? 'Kemaskini' : 'Tambah'} Lokasi</CardTitle></CardHeader>
             <CardContent>
@@ -101,7 +108,7 @@ export default function LocationsPage() {
           <CardContent className="pt-6">
             <table className="w-full text-sm">
               <thead><tr className="border-b text-left text-gray-500">
-                <th className="pb-3">Nama</th><th className="pb-3">Jenis</th><th className="pb-3">Koordinat</th><th className="pb-3">Radius</th><th className="pb-3">Status</th><th className="pb-3">Tindakan</th>
+                <th className="pb-3">Nama</th><th className="pb-3">Jenis</th><th className="pb-3">Koordinat</th><th className="pb-3">Radius</th><th className="pb-3">Status</th>{!isSchoolAdmin && <th className="pb-3">Tindakan</th>}
               </tr></thead>
               <tbody>
                 {locations.map(l => (
@@ -111,10 +118,10 @@ export default function LocationsPage() {
                     <td className="py-3 text-gray-500">{l.latitude.toFixed(4)}, {l.longitude.toFixed(4)}</td>
                     <td className="py-3">{l.radius_meter}m</td>
                     <td className="py-3"><Badge variant={l.status === 'aktif' ? 'success' : 'muted'}>{l.status}</Badge></td>
-                    <td className="py-3 flex gap-1">
+                    {!isSchoolAdmin && <td className="py-3 flex gap-1">
                       <Button variant="ghost" size="sm" onClick={() => { setEditing(l); setForm(l); setShowForm(true); }}><Pencil className="h-4 w-4" /></Button>
                       <Button variant="ghost" size="sm" onClick={() => handleDelete(l.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
-                    </td>
+                    </td>}
                   </tr>
                 ))}
               </tbody>

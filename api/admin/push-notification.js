@@ -5,8 +5,7 @@ module.exports = async (req, res) => {
   try {
     cors(req, res);
     if (req.method === 'OPTIONS') return res.status(204).end();
-    const admin = await requireAdmin(req);
-    if (admin.role === 'admin_school') return json(res, 403, { error: 'Pentadbir Sekolah tidak dibenarkan menghantar notifikasi admin.' });
+    await requireAdmin(req);
     if (req.method !== 'POST') return json(res, 405, { error: 'Method tidak disokong.' });
     if (!process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_SUBJECT) return json(res, 503, { error: 'VAPID push belum dikonfigurasi.' });
     const body = req.body && typeof req.body === 'object' ? req.body : JSON.parse(req.body || '{}');

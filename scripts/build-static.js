@@ -12,7 +12,7 @@ const files = [
   'service-worker.js'
 ];
 
-const dirs = ['css', 'js', 'pages', 'assets'];
+const dirs = ['css', 'js', 'pages', 'assets', 'vendor'];
 
 function removeDir(dir) {
   if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });

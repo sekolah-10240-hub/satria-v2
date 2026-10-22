@@ -68,7 +68,37 @@ const SatriaTeacherDashboard = {
     `).join('');
   },
 
+  async updateOfflineStatus(userId) {
+    const el = document.getElementById('offline-punch-status');
+    if (!el || !window.SatriaOfflinePunch) return;
+
+    try {
+      const count = await SatriaOfflinePunch.countPending(userId);
+
+      if (count > 0) {
+        el.textContent = `⏳ ${count} rekod punch menunggu sync`;
+        el.style.display = 'block';
+      } else {
+        el.textContent = '';
+        el.style.display = 'none';
+      }
+    } catch (err) {
+      console.warn('Gagal membaca status punch offline:', err);
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+  },
+
   async refresh(user) {
+    // Jika online, selaraskan rekod offline dahulu sebelum menentukan status butang.
+    if (navigator.onLine && window.SatriaOfflinePunch) {
+      try {
+        await SatriaOfflinePunch.syncPending(user.id);
+      } catch (err) {
+        console.warn('Offline punch sync sebelum refresh gagal:', err);
+      }
+    }
+
     const status = await SatriaPunch.getTodayStatus(user.id);
     const pill = document.getElementById('status-pill');
     const icon = document.getElementById('status-icon');
@@ -80,6 +110,7 @@ const SatriaTeacherDashboard = {
     if (label) label.textContent = status.heroLabel;
 
     this.renderTodayRecords(status.records);
+    await this.updateOfflineStatus(user.id);
     SatriaPunch.applyPunchButtons(status);
     SatriaPunch.maybeRemindPunchIn(user.id, status);
     SatriaPunch.maybeRemindPunchOut(user.id, status);
@@ -88,7 +119,7 @@ const SatriaTeacherDashboard = {
 
   async init() {
     if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
-    
+
     const db = satriaDB.init();
     if (!db) {
       console.error('Supabase client initialization failed');
@@ -97,6 +128,12 @@ const SatriaTeacherDashboard = {
     }
 
     const user = SatriaAuth.getUser();
+
+    // Sediakan konteks Offline Punch di belakang tabir semasa internet tersedia.
+    SatriaPunch.primeOfflineContext().catch((err) => {
+      console.warn('Offline punch cache prime failed:', err);
+    });
+
     // Leave forms must remain usable while dashboard data and GPS are loading.
     document.getElementById('btn-maklum-status')?.addEventListener('click', async () => {
       const btn = document.getElementById('btn-maklum-status');
@@ -216,6 +253,30 @@ const SatriaTeacherDashboard = {
       await SatriaPunch.submitEmergency('masuk_sekolah', reason);
       await this.refresh(user);
     });
+
+
+    // Sync pending offline punches when connection is available
+    const syncOfflinePunches = async () => {
+      if (!navigator.onLine) return;
+
+      try {
+        const result = await SatriaOfflinePunch.syncPending(user.id);
+
+        if (result.synced > 0) {
+          SatriaUtils.showToast(
+            `${result.synced} rekod punch offline berjaya diselaraskan.`,
+            'success'
+          );
+          await this.refresh(user);
+        }
+      } catch (err) {
+        console.warn('Offline punch sync gagal:', err);
+      }
+    };
+
+    window.addEventListener('online', syncOfflinePunches);
+    syncOfflinePunches();
+    this.updateOfflineStatus(user.id);
 
     SatriaNotifications.requestPermission();
     SatriaTeacherShell.setupPullRefresh(() => this.refresh(user));

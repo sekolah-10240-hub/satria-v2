@@ -39,8 +39,9 @@ test('settings are fetched and cached separately for each logged-in school', asy
 
   assert.equal((await client.getSettings()).school_name, 'school-semop');
   assert.equal((await client.getSettings()).school_name, 'school-semop');
+  assert.equal((await client.getSettingsForOfflinePunch()).data.school_name, 'school-semop');
   currentUser = { school_id: 'school-tar' };
   assert.equal((await client.getSettings()).school_name, 'school-tar');
 
-  assert.deepEqual(requests.map(request => request.schoolId), ['school-semop', 'school-tar']);
+  assert.deepEqual(requests.map(request => request.schoolId), ['school-semop', 'school-semop', 'school-tar']);
 });

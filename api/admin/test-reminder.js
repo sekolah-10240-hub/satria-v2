@@ -7,7 +7,6 @@ module.exports = async (req, res) => {
     if (req.method === 'OPTIONS') return res.status(204).end();
     if (req.method !== 'POST') return json(res, 405, { error: 'Method tidak disokong.' });
     const admin = await requireAdmin(req);
-    if (admin.role === 'admin_school') return json(res, 403, { error: 'Pentadbir Sekolah tidak dibenarkan menghantar ujian reminder.' });
     if (!process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_SUBJECT) return json(res, 503, { error: 'VAPID push belum dikonfigurasi.' });
     const body = req.body && typeof req.body === 'object' ? req.body : JSON.parse(req.body || '{}');
     if (!body.user_id) return json(res, 400, { error: 'Pengguna ujian diperlukan.' });
