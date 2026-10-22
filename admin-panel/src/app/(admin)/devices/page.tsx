@@ -21,6 +21,7 @@ export default function DevicesPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [selectedInactive, setSelectedInactive] = useState<string[]>([]);
+  const [updatingDeviceId, setUpdatingDeviceId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -43,16 +44,33 @@ export default function DevicesPage() {
 
   const deactivate = async (id: string) => {
     if (isSchoolAdmin) return;
-    if (confirm('Nyahaktifkan peranti ini?')) {
-      await supabase.from('devices').update({ status: 'tidak_aktif' }).eq('id', id);
-      load();
+    if (!confirm('Nyahaktifkan peranti ini?')) return;
+    setUpdatingDeviceId(id);
+    try {
+      const { error } = await supabase.from('devices').update({ status: 'tidak_aktif' }).eq('id', id);
+      if (error) {
+        alert(`Nyahaktifkan peranti gagal: ${error.message}`);
+        return;
+      }
+      await load();
+    } finally {
+      setUpdatingDeviceId(null);
     }
   };
 
   const activate = async (id: string) => {
     if (isSchoolAdmin) return;
-    await supabase.from('devices').update({ status: 'aktif' }).eq('id', id);
-    load();
+    setUpdatingDeviceId(id);
+    try {
+      const { error } = await supabase.from('devices').update({ status: 'aktif' }).eq('id', id);
+      if (error) {
+        alert(`Aktifkan peranti gagal: ${error.message}`);
+        return;
+      }
+      await load();
+    } finally {
+      setUpdatingDeviceId(null);
+    }
   };
 
   const resetUserDevices = async (userId: string, userName: string) => {
@@ -80,8 +98,12 @@ export default function DevicesPage() {
     if (isSchoolAdmin) return;
     const ids = selectedInactive.filter((id) => inactiveFiltered.some((device) => device.id === id));
     if (!ids.length || !confirm(`Padam ${ids.length} peranti tidak aktif yang dipilih?`)) return;
-    await supabase.from('devices').delete().in('id', ids).eq('status', 'tidak_aktif');
-    load();
+    const { error } = await supabase.from('devices').delete().in('id', ids).eq('status', 'tidak_aktif');
+    if (error) {
+      alert(`Padam peranti gagal: ${error.message}`);
+      return;
+    }
+    await load();
   };
 
   const aktifCount = devices.filter(d => d.status === 'aktif').length;
@@ -149,7 +171,7 @@ export default function DevicesPage() {
                         {!isSchoolAdmin && <td className="py-3">
                           {d.status === 'aktif' ? (
                             <div className="flex items-center gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => deactivate(d.id)} title="Nyahaktifkan peranti ini">
+                              <Button variant="ghost" size="sm" disabled={updatingDeviceId === d.id} onClick={() => deactivate(d.id)} title="Nyahaktifkan peranti ini">
                                 <Ban className="h-4 w-4 text-red-500" />
                               </Button>
                               <Button
@@ -162,7 +184,7 @@ export default function DevicesPage() {
                               </Button>
                             </div>
                           ) : (
-                            <Button variant="ghost" size="sm" onClick={() => activate(d.id)}>Aktifkan</Button>
+                            <Button variant="ghost" size="sm" disabled={updatingDeviceId === d.id} onClick={() => activate(d.id)}>Aktifkan</Button>
                           )}
                         </td>}
                       </tr>

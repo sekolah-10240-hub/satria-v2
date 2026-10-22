@@ -70,13 +70,12 @@ module.exports = async (req, res) => {
         return;
       }
     }
-    if (admin.role !== 'super_admin') {
-      if (!admin.school_id) {
-        res.status(403).json({ error: 'Akaun pentadbir belum dipautkan kepada sekolah.' });
-        return;
-      }
+    if (admin.role !== 'super_admin' && admin.school_id) {
       params.delete('school_id');
       params.set('school_id', `eq.${admin.school_id}`);
+    } else if (admin.role !== 'super_admin' && admin.role !== 'admin') {
+      res.status(403).json({ error: 'Akaun pentadbir belum dipautkan kepada sekolah.' });
+      return;
     }
 
     let body;
