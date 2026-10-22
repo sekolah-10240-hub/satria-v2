@@ -41,6 +41,17 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
 Di Supabase SQL Editor, jalankan:
 `supabase/schema-admin-extended.sql`
 
+Untuk pilihan kelulusan pendaftaran sekolah, pastikan migration berikut juga telah
+dijalankan mengikut turutan:
+
+1. `supabase/admin-password-auth.sql`
+2. `supabase/school-registration-approval-mode.sql`
+3. `supabase/fix-school-admin-request-status-constraint.sql` (pembaikan jika kelulusan automatik gagal pada kekangan status permohonan)
+
+Super Admin boleh menetapkan sama ada pendaftaran Admin Sistem sekolah memerlukan
+semakan manual atau diluluskan secara automatik. Tetapan ini hanya berkuat kuasa
+untuk permohonan baharu; permohonan yang sedang menunggu kekal menunggu semakan.
+
 ### 5. Jalankan development server
 
 ```bash
