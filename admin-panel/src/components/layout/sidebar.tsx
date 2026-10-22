@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn, getInitials } from '@/lib/utils';
 import { getSettings } from '@/lib/api';
-import { getAdminUser, isRestrictedSchoolAdminUser, logoutAdmin, type AdminUser } from '@/lib/auth';
+import { clearAdminSchoolContext, getAdminSchoolContext, getAdminUser, isRestrictedSchoolAdminUser, logoutAdmin, type AdminSchoolContext, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
   FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText,
@@ -69,6 +69,7 @@ export function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
   const [admin, setAdmin] = useState<AdminUser | null>(null);
+  const [schoolContext, setSchoolContext] = useState<AdminSchoolContext | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     'Pengurusan': true,
     'Laporan & Analisis': false,
@@ -81,8 +82,14 @@ export function Sidebar() {
     router.replace('/login');
   };
 
+  const returnToSuperAdmin = () => {
+    clearAdminSchoolContext();
+    router.push('/super-admin');
+  };
+
   useEffect(() => {
     setAdmin(getAdminUser());
+    setSchoolContext(getAdminSchoolContext());
     getSettings().then((s) => {
       if (s?.school_logo) setSchoolLogo(s.school_logo as string);
     });
@@ -129,6 +136,14 @@ export function Sidebar() {
           </div>
         )}
       </div>
+
+      {schoolContext && !collapsed && (
+        <div className="mx-3 mt-3 rounded-lg bg-white/10 p-3 text-white">
+          <p className="text-[10px] uppercase tracking-wide text-primary-200">Dashboard sekolah</p>
+          <p className="mt-1 truncate text-sm font-semibold" title={schoolContext.name}>{schoolContext.name}</p>
+          {admin?.role === 'super_admin' && <button type="button" onClick={returnToSuperAdmin} className="mt-2 text-xs text-primary-100 underline hover:text-white">Kembali ke Super Admin</button>}
+        </div>
+      )}
 
       <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
         {visibleMenuItems.map((item, i) => {

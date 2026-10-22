@@ -61,6 +61,8 @@ async function requireAdmin(req) {
     error.status = 403;
     throw error;
   }
+  const contextSchool = await applySchoolContext(req, user);
+  if (contextSchool) return contextSchool;
   if (user.role !== 'super_admin' && !user.school_id) {
     const error = new Error('Akaun admin belum dipautkan kepada sekolah.');
     error.status = 403;
@@ -106,6 +108,8 @@ async function requireSchoolAdmin(req) {
     error.status = 403;
     throw error;
   }
+  const contextSchool = await applySchoolContext(req, user);
+  if (contextSchool) return contextSchool;
   if (isRestrictedSchoolAdmin(user) && !user.school_id) {
     const error = new Error('Akaun pentadbir belum dipautkan kepada sekolah.');
     error.status = 403;
@@ -126,6 +130,28 @@ async function requireSchoolAdmin(req) {
   }
 
   return user;
+}
+
+async function applySchoolContext(req, user) {
+  const requestedSchoolId = req.headers['x-satria-school-context'];
+  if (!requestedSchoolId) return null;
+  if (user.role !== 'super_admin') {
+    const error = new Error('Hanya Super Admin boleh memilih konteks sekolah.');
+    error.status = 403;
+    throw error;
+  }
+  if (typeof requestedSchoolId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedSchoolId)) {
+    const error = new Error('Sekolah yang dipilih tidak sah.');
+    error.status = 400;
+    throw error;
+  }
+  const schools = await supabaseRequest(`schools?select=id,name,status&id=eq.${encodeURIComponent(requestedSchoolId)}&limit=1`);
+  if (!schools?.length) {
+    const error = new Error('Sekolah yang dipilih tidak ditemui.');
+    error.status = 404;
+    throw error;
+  }
+  return { ...user, school_id: schools[0].id, school_context: true, school_name: schools[0].name };
 }
 
 function json(res, status, body) {
@@ -149,7 +175,7 @@ function cors(req, res) {
       res.setHeader('Access-Control-Allow-Origin', origin);
     }
   }
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, apikey, Authorization, x-client-info, accept-profile, content-profile, range, range-unit, prefer, x-admin-user-id, x-satria-session, x-satria-admin-session');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, apikey, Authorization, x-client-info, accept-profile, content-profile, range, range-unit, prefer, x-admin-user-id, x-satria-session, x-satria-admin-session, x-satria-school-context');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, PUT, POST, PATCH, DELETE, OPTIONS');
 }
 
@@ -164,7 +190,7 @@ function isRestrictedSchoolAdmin(user) {
 }
 
 function isSchoolScopedAdmin(user) {
-  return Boolean(user && user.role !== 'super_admin');
+  return Boolean(user && (user.school_context === true || user.role !== 'super_admin'));
 }
 
 module.exports = { supabaseRequest, requireAdmin, requireSchoolAdmin, isRestrictedSchoolAdmin, isSchoolScopedAdmin, json, cors, handleError };

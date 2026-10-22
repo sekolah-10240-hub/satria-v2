@@ -4,13 +4,12 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { adminRequest } from '@/lib/account-requests-api';
-import { getAdminUser, logoutAdmin } from '@/lib/auth';
-import { Building2, ClipboardCheck, LogOut, Pencil, ShieldCheck, Check, X } from 'lucide-react';
+import { clearAdminSchoolContext, getAdminUser, logoutAdmin, setAdminSchoolContext } from '@/lib/auth';
+import { ArrowRight, Building2, ClipboardCheck, LogOut, Pencil, ShieldCheck, Check, X } from 'lucide-react';
 
 type School = { id: string; name: string; status: string };
 type Request = { id: string; status: string };
 type SchoolUser = { id: string; nama: string; role: string; status: string; school_id: string | null };
-
 export default function SuperAdminHome() {
   const router = useRouter();
   const [schools, setSchools] = useState<School[]>([]);
@@ -24,6 +23,7 @@ export default function SuperAdminHome() {
   const [saving, setSaving] = useState(false);
   const user = getAdminUser();
   useEffect(() => {
+    clearAdminSchoolContext();
     Promise.all([
       adminRequest<{ data: School[] }>('/api/admin/account-requests?type=schools'),
       adminRequest<{ data: Request[] }>('/api/admin/account-requests?type=school&status=pending'),
@@ -36,6 +36,10 @@ export default function SuperAdminHome() {
       .catch(err => setError(err instanceof Error ? err.message : 'Gagal memuatkan ringkasan.'));
   }, []);
   function signOut() { logoutAdmin(); router.replace('/super-admin/login'); }
+  function openSchoolDashboard(school: School) {
+    setAdminSchoolContext({ id: school.id, name: school.name });
+    router.push('/dashboard');
+  }
   function beginEdit(account: SchoolUser) {
     setEditingId(account.id);
     setEditedName(account.nama);
@@ -69,7 +73,25 @@ export default function SuperAdminHome() {
         <div className="rounded-xl border bg-white p-5"><Building2 className="mb-3 h-6 w-6 text-green-700" /><p className="text-sm text-slate-500">Sekolah aktif</p><p className="text-3xl font-bold">{active}</p></div>
         <div className="rounded-xl border bg-white p-5"><ClipboardCheck className="mb-3 h-6 w-6 text-amber-700" /><p className="text-sm text-slate-500">Permohonan menunggu</p><p className="text-3xl font-bold">{pending}</p></div>
       </section>
-      <section className="rounded-xl border bg-white p-6"><h2 className="text-lg font-semibold">Tindakan Super Admin</h2><p className="mt-1 text-sm text-slate-600">Lulus atau tolak pendaftaran Admin Sistem, kemudian aktifkan atau gantung akses sekolah.</p><div className="mt-4 flex flex-wrap gap-3"><Button onClick={() => router.push('/dashboard')}>Buka Admin Sistem (Semua Sekolah)</Button><Button variant="outline" onClick={() => router.push('/super-admin/schools')}>Pengurusan sekolah</Button></div></section>
+      <section className="space-y-4 rounded-xl border bg-white p-6">
+        <div>
+          <h2 className="text-lg font-semibold">Masuk ke Dashboard Sekolah</h2>
+          <p className="mt-1 text-sm text-slate-600">Pilih sekolah untuk membuka dashboard admin dengan data khusus sekolah tersebut.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {schools.map(school => <div key={school.id} className="flex items-center justify-between gap-3 rounded-lg border p-4">
+            <div className="min-w-0">
+              <p className="truncate font-medium text-slate-900">{school.name}</p>
+              <p className="mt-1 text-xs capitalize text-slate-500">Status: {school.status}</p>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => openSchoolDashboard(school)} aria-label={`Buka dashboard ${school.name}`}>
+              Buka <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </div>)}
+          {schools.length === 0 && <p className="text-sm text-slate-600">Tiada sekolah berdaftar.</p>}
+        </div>
+        <Button variant="outline" onClick={() => router.push('/super-admin/schools')}>Pengurusan sekolah</Button>
+      </section>
       <section className="rounded-xl border bg-white p-6">
         <h2 className="text-lg font-semibold">Pengguna mengikut sekolah</h2>
         <p className="mt-1 text-sm text-slate-600">Nama sekolah dipaparkan berdasarkan sekolah yang dipautkan. Gunakan butang edit untuk mengemas kini maklumat pengguna atau menukar sekolahnya.</p>

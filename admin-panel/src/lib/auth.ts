@@ -1,4 +1,5 @@
 const SESSION_KEY = 'satria_admin_user';
+const SCHOOL_CONTEXT_KEY = 'satria_admin_school_context';
 const configuredApiBase = (process.env.NEXT_PUBLIC_SATRIA_API_URL || '').replace(/\/$/, '');
 export const ADMIN_API_BASE = process.env.NODE_ENV === 'development'
   ? configuredApiBase.replace(/^http:\/\/localhost(?=:|$)/, 'http://127.0.0.1')
@@ -29,8 +30,35 @@ export function setAdminUser(user: AdminUser) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(user));
 }
 
+export type AdminSchoolContext = { id: string; name: string };
+
+export function getAdminSchoolContext(): AdminSchoolContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const value = JSON.parse(localStorage.getItem(SCHOOL_CONTEXT_KEY) || 'null');
+    return typeof value?.id === 'string' && typeof value?.name === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAdminSchoolContext(school: AdminSchoolContext) {
+  localStorage.setItem(SCHOOL_CONTEXT_KEY, JSON.stringify(school));
+}
+
+export function clearAdminSchoolContext() {
+  localStorage.removeItem(SCHOOL_CONTEXT_KEY);
+}
+
+export function getAdminContextHeaders(): Record<string, string> {
+  const user = getAdminUser();
+  const school = user?.role === 'super_admin' ? getAdminSchoolContext() : null;
+  return school ? { 'x-satria-school-context': school.id } : {};
+}
+
 export function clearAdminSession() {
   localStorage.removeItem(SESSION_KEY);
+  clearAdminSchoolContext();
 }
 
 export async function loginWithIC(noKp: string, expected: 'school_admin' | 'super_admin' | 'auto' = 'auto'): Promise<AdminUser> {

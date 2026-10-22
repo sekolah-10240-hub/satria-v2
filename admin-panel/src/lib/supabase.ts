@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { ADMIN_API_BASE, getAdminUser } from './auth';
+import { ADMIN_API_BASE, getAdminContextHeaders, getAdminUser } from './auth';
 import { allowDirectRequest } from './permissions';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -29,6 +29,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       } catch {
         // The API returns an authentication error when no admin session exists.
       }
+      for (const [name, value] of Object.entries(getAdminContextHeaders())) headers.set(name, value);
       const requestInit: RequestInit = {
         ...init,
         headers,

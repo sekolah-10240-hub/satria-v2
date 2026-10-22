@@ -1,4 +1,4 @@
-const { supabaseRequest, requireAdmin, requireSchoolAdmin, json, cors } = require('../_lib/supabase-admin');
+const { supabaseRequest, requireAdmin, requireSchoolAdmin, isSchoolScopedAdmin, json, cors } = require('../_lib/supabase-admin');
 const { body, fail, errorResponse } = require('../_lib/account-requests');
 const handleAdminData = require('../_lib/admin-data');
 
@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
     }
     const admin = await requireAdmin(req);
     if (req.method === 'GET' && req.query?.type === 'school-directory') {
-      const path = admin.role === 'super_admin'
+      const path = admin.role === 'super_admin' && !admin.school_context
         ? 'schools?select=id,name&order=name.asc&limit=500'
         : admin.school_id
           ? `schools?select=id,name&id=eq.${encodeURIComponent(admin.school_id)}&limit=1`
@@ -24,7 +24,8 @@ module.exports = async (req, res) => {
     }
     if (req.method === 'GET' && req.query?.type === 'school-users') {
       if (admin.role !== 'super_admin') return json(res, 403, { error: 'Akses Super Admin diperlukan.' });
-      const data = await supabaseRequest('users?select=id,nama,role,status,school_id&order=nama.asc&limit=1000');
+      const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+      const data = await supabaseRequest(`users?select=id,nama,role,status,school_id&order=nama.asc&limit=1000${schoolScope}`);
       return json(res, 200, { data });
     }
     if (req.method === 'GET') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
@@ -39,10 +40,14 @@ module.exports = async (req, res) => {
       if (input.school_id && !(await supabaseRequest(`schools?select=id&id=eq.${encodeURIComponent(input.school_id)}&limit=1`))?.length) {
         fail('Sekolah yang dipilih tidak ditemui.');
       }
-      const data = await supabaseRequest(`users?id=eq.${encodeURIComponent(input.id)}&select=id,nama,role,status,school_id`, {
+      if (isSchoolScopedAdmin(admin) && input.school_id !== admin.school_id) {
+        fail('Tidak dibenarkan mengubah pautan ke sekolah lain.');
+      }
+      const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+      const data = await supabaseRequest(`users?id=eq.${encodeURIComponent(input.id)}${schoolScope}&select=id,nama,role,status,school_id`, {
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
-        body: JSON.stringify({ nama: input.nama.trim(), school_id: input.school_id }),
+        body: JSON.stringify({ nama: input.nama.trim(), school_id: isSchoolScopedAdmin(admin) ? admin.school_id : input.school_id }),
       });
       if (!data?.length) fail('Pengguna tidak ditemui.', 404);
       return json(res, 200, { data: data[0] });
@@ -59,14 +64,15 @@ module.exports = async (req, res) => {
       if (admin.role !== 'super_admin' && ['admin', 'school_admin', 'super_admin'].includes(updates.role)) {
         fail('Hanya Super Admin boleh melantik pentadbir sistem.');
       }
-      const existing = await supabaseRequest(`users?select=id,role,school_id&id=eq.${encodeURIComponent(input.id)}&limit=1`);
-      if (!existing?.length || (admin.role !== 'super_admin' && admin.school_id && existing[0].school_id !== admin.school_id)) {
+      const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+      const existing = await supabaseRequest(`users?select=id,role,school_id&id=eq.${encodeURIComponent(input.id)}${schoolScope}&limit=1`);
+      if (!existing?.length) {
         fail('Pengguna tidak ditemui di sekolah ini.', 404);
       }
       if (admin.role !== 'super_admin' && ['admin', 'admin_school', 'school_admin', 'super_admin'].includes(existing[0].role)) {
         fail('Hanya Super Admin boleh mengubah akaun pentadbir sistem.');
       }
-      const schoolFilter = admin.role === 'super_admin' || !admin.school_id ? '' : `&school_id=eq.${encodeURIComponent(admin.school_id)}`;
+      const schoolFilter = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
       const data = await supabaseRequest(`users?id=eq.${encodeURIComponent(input.id)}${schoolFilter}&select=id,nama,role,status,school_id`, {
         method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(updates),
       });
@@ -87,6 +93,13 @@ module.exports = async (req, res) => {
       if (admin.role !== 'super_admin') {
         if (user.role === 'admin_school' || user.role === 'school_admin' || user.role === 'super_admin') fail('Hanya Super Admin boleh menetapkan peranan ini.');
         if (admin.school_id) user.school_id = admin.school_id;
+      } else if (isSchoolScopedAdmin(admin)) {
+        if (user.school_id && user.school_id !== admin.school_id) fail('Tidak dibenarkan menghubungkan pengguna ke sekolah lain.');
+        if (user.id) {
+          const existing = await supabaseRequest(`users?select=id&id=eq.${encodeURIComponent(user.id)}&school_id=neq.${encodeURIComponent(admin.school_id)}&limit=1`);
+          if (existing?.length) fail('Pengguna sedia ada bukan daripada sekolah yang dipilih.');
+        }
+        user.school_id = admin.school_id;
       }
     }
     const data = await supabaseRequest('users', {

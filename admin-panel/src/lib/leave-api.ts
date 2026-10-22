@@ -1,4 +1,4 @@
-import { ADMIN_API_BASE, getAdminUser } from './auth';
+import { ADMIN_API_BASE, getAdminContextHeaders, getAdminUser } from './auth';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const user = getAdminUser();
@@ -7,6 +7,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers: {
       'Content-Type': 'application/json',
       'x-satria-admin-session': user?.sessionToken || '',
+      ...getAdminContextHeaders(),
       ...(options.headers || {}),
     },
   });
