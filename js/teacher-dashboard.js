@@ -47,7 +47,31 @@ const SatriaTeacherDashboard = {
       if (date) date.textContent = SatriaUtils.formatDateShort(now);
     };
     tick();
-    setInterval(tick, 1000);
+    const timer = setInterval(tick, 1000);
+    if (timer?.unref) timer.unref();
+  },
+
+  /** Langkau langkah rangkaian yang tersangkut atau gagal supaya paparan offline tidak terhenti. */
+  async safe(task, timeoutMs = 5000, fallback = null) {
+    let timer;
+    try {
+      const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(fallback), timeoutMs); });
+      return await Promise.race([Promise.resolve().then(task), timeout]);
+    } catch (err) {
+      console.warn('Langkah dashboard dilangkau:', err);
+      return fallback;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+
+  async loadLocations(userId) {
+    const online = navigator.onLine !== false
+      ? await this.safe(() => satriaDB.getActiveLocations(), 5000, null)
+      : null;
+    if (online?.length) return online;
+    const cached = await this.safe(() => SatriaOfflinePunch.getPunchContext(userId), 3000, null);
+    return cached?.locations || [];
   },
 
   renderTodayRecords(records) {
@@ -114,7 +138,7 @@ const SatriaTeacherDashboard = {
     SatriaPunch.applyPunchButtons(status);
     SatriaPunch.maybeRemindPunchIn(user.id, status);
     SatriaPunch.maybeRemindPunchOut(user.id, status);
-    await SatriaLeave.loadDashboard(user.id, 'leave-today');
+    await this.safe(() => SatriaLeave.loadDashboard(user.id, 'leave-today'), 5000);
   },
 
   async init() {
@@ -157,13 +181,27 @@ const SatriaTeacherDashboard = {
     document.getElementById('profile-role').textContent = SatriaUtils.titleCase(user.jawatan || 'Guru');
     document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama);
 
-    await this.loadBranding();
     this.startClock();
+    document.querySelectorAll('[data-punch]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          await SatriaPunch.execute(btn.dataset.punch);
+          await this.refresh(user);
+        } catch (err) {
+          SatriaUtils.showToast(err.message, 'error');
+          await this.refresh(user);
+        }
+      });
+    });
+
+    await this.safe(() => this.loadBranding());
 
     document.getElementById('today-records').innerHTML = `<div class="skeleton-stack">${SatriaUtils.skeletonLines(2)}</div>`;
-    await this.refresh(user);
+    await this.safe(() => this.refresh(user), 8000);
 
-    const notifs = await satriaDB.getNotifications(user.id);
+    const notifs = (await this.safe(() => satriaDB.getNotifications(user.id), 5000, [])) || [];
     const unread = notifs.filter((n) => !n.read).length;
     SatriaTeacherShell.initChrome('home', unread);
 
@@ -175,7 +213,9 @@ const SatriaTeacherDashboard = {
 
     const refreshNotificationBadge = async () => {
       if (document.hidden) return;
-      const latest = await satriaDB.getNotifications(user.id);
+      if (document.hidden || navigator.onLine === false) return;
+      const latest = await this.safe(() => satriaDB.getNotifications(user.id), 5000, null);
+      if (!latest) return;
       const latestUnread = latest.filter((notification) => !notification.read).length;
       const badge = document.querySelector('.notification-badge');
       if (!badge) return;
@@ -184,7 +224,7 @@ const SatriaTeacherDashboard = {
     };
     setInterval(refreshNotificationBadge, 15000);
 
-    const locations = await satriaDB.getActiveLocations();
+    const locations = await this.loadLocations(user.id);
     SatriaMap.init('teacher-map');
     SatriaMap.addAllLocations('teacher-map', locations);
 
@@ -222,20 +262,6 @@ const SatriaTeacherDashboard = {
 
     // Start location tracking
     SatriaLocationTracker.start(user.id);
-
-    document.querySelectorAll('[data-punch]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        if (btn.disabled) return;
-        btn.disabled = true;
-        try {
-          await SatriaPunch.execute(btn.dataset.punch);
-          await this.refresh(user);
-        } catch (err) {
-          SatriaUtils.showToast(err.message, 'error');
-          await this.refresh(user);
-        }
-      });
-    });
 
     document.getElementById('btn-emergency')?.addEventListener('click', async () => {
       const result = await SatriaUtils.showModal(

@@ -372,7 +372,17 @@ const SatriaPunch = {
 
   async getTodayStatus(userId) {
     const today = SatriaUtils.getToday();
-    const onlineRecords = await satriaDB.getAttendanceByUser(userId, today);
+    let onlineRecords = [];
+    if (navigator.onLine !== false) {
+      try {
+        onlineRecords = await Promise.race([
+          satriaDB.getAttendanceByUser(userId, today),
+          new Promise((resolve) => setTimeout(() => resolve([]), 5000)),
+        ]);
+      } catch (err) {
+        console.warn('Gagal memuat rekod server; guna rekod offline sahaja:', err);
+      }
+    }
 
     // Offline storage tidak boleh menghalang fungsi Punch online.
     // Jika IndexedDB gagal, gunakan rekod server seperti tingkah laku asal.

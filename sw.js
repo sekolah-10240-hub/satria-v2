@@ -2,7 +2,7 @@
  * SATRIA Service Worker
  * Progressive Web App - Offline Support
  */
-const CACHE_NAME = 'satria-v2.2.9';
+const CACHE_NAME = 'satria-v2.3.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -44,6 +44,19 @@ const STATIC_ASSETS = [
 '/pages/teacher/history.html',
   '/pages/admin/dashboard.html'
 ];
+
+const NETWORK_TIMEOUT_MS = 4000;
+
+// Rangkaian yang tersangkut (Wi-Fi tanpa internet) tidak boleh menahan aplikasi daripada dimuat dari cache.
+function fetchWithTimeout(request, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Network timeout')), ms);
+    fetch(request).then(
+      (response) => { clearTimeout(timer); resolve(response); },
+      (err) => { clearTimeout(timer); reject(err); }
+    );
+  });
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -99,7 +112,7 @@ self.addEventListener('fetch', (event) => {
   // Network-first for app code so updates reach users quickly
   if (isAppCode) {
     event.respondWith(
-      fetch(request)
+      fetchWithTimeout(request, NETWORK_TIMEOUT_MS)
         .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();

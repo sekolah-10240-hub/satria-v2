@@ -9,13 +9,22 @@ function dashboard(openForm) {
   const nodes = new Map();
   const toasts = [];
   const context = {
-    window: {}, console,
+    window: { addEventListener() {} }, console, setTimeout, clearTimeout, clearInterval, setInterval: (fn, ms) => setInterval(fn, ms).unref(), navigator: { onLine: false },
+    SatriaOfflinePunch: { syncPending: async () => ({ synced: 0 }), countPending: async () => 0, getPunchContext: async () => ({ locations: [{ id: 'cached' }] }) },
+    SatriaMap: { init() {}, addAllLocations() {}, addUserMarker() {} },
+    SatriaGeofencing: { startWatching() {}, getCurrentPosition: async () => { throw new Error('gps'); } },
+    SatriaIcons: new Proxy({}, { get: () => () => '' }),
+    SatriaLocationTracker: { start() {} },
+    SatriaTeacherShell: { initChrome() {}, updateLocationSummary() {}, setupPullRefresh() {} },
+    SatriaNotifications: { requestPermission() {} },
     SatriaAuth: { requireAuth: () => true, getUser: () => ({ id: 'test-user', nama: 'Test' }) },
-    satriaDB: { init: () => ({}) },
+    satriaDB: { init: () => ({}), getNotifications: async () => [], getActiveLocations: async () => [] },
     SatriaPunch: { primeOfflineContext: async () => true },
-    SatriaUtils: { titleCase: x => x, getInitials: () => 'T', showToast: text => toasts.push(text) },
+    SatriaUtils: { skeletonLines: () => '', formatTime: () => '08:15', formatDateShort: () => 'Jum', titleCase: x => x, getInitials: () => 'T', showToast: text => toasts.push(text) },
     SatriaLeave: { openForm },
     document: {
+      querySelectorAll() { return []; },
+      querySelector() { return null; },
       getElementById(id) {
         if (!nodes.has(id)) nodes.set(id, { disabled: false, addEventListener(event, fn) { this[event] = fn; } });
         return nodes.get(id);
@@ -29,7 +38,7 @@ function dashboard(openForm) {
   let refreshes = 0;
   app.refresh = async () => { refreshes++; };
   app.init();
-  return { button: nodes.get('btn-maklum-status'), toasts, refreshes: () => refreshes };
+  return { app, nodes, button: nodes.get('btn-maklum-status'), toasts, refreshes: () => refreshes };
 }
 
 test('leave form opens while dashboard loading is stalled; cancellation enables button', async () => {
@@ -54,4 +63,17 @@ test('successful leave form still refreshes dashboard', async () => {
   await state.button.click();
   assert.equal(state.refreshes(), 1);
   assert.equal(state.button.disabled, false);
+});
+
+test('clock and punch buttons are set up even when the network is stalled', async () => {
+  const state = dashboard(async () => true);
+  await new Promise((resolve) => setImmediate(resolve));
+  const clock = state.nodes.get('clock');
+  assert.equal(clock.textContent, '08:15');
+});
+
+test('offline loadLocations falls back to the cached punch context', async () => {
+  const state = dashboard(async () => true);
+  const locations = await state.app.loadLocations('test-user');
+  assert.deepEqual(locations, [{ id: 'cached' }]);
 });
