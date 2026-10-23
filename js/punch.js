@@ -413,6 +413,9 @@ const SatriaPunch = {
 
   async cacheTodayRecords(userId, date, records) {
     try {
+      localStorage.setItem(`satria:${this.todayCacheKey(userId, date)}`, JSON.stringify(records));
+    } catch { /* storan penuh */ }
+    try {
       await SatriaOfflinePunch.setCache(this.todayCacheKey(userId, date), records);
     } catch (err) {
       console.warn('Gagal menyimpan rekod hari ini untuk offline:', err);
@@ -422,11 +425,15 @@ const SatriaPunch = {
   async getCachedTodayRecords(userId, date) {
     try {
       const cached = await SatriaOfflinePunch.getCache(this.todayCacheKey(userId, date));
-      return Array.isArray(cached?.value) ? cached.value : [];
+      if (Array.isArray(cached?.value)) return cached.value;
     } catch (err) {
       console.warn('Gagal membaca rekod hari ini yang tersimpan:', err);
-      return [];
     }
+    try {
+      const stored = JSON.parse(localStorage.getItem(`satria:${this.todayCacheKey(userId, date)}`) || 'null');
+      if (Array.isArray(stored)) return stored;
+    } catch { /* abaikan */ }
+    return [];
   },
 
   async getTodayStatus(userId) {

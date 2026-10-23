@@ -68,17 +68,24 @@ const SatriaTeacherDashboard = {
   /** Lokasi sekolah: server dahulu; jika gagal/offline guna salinan tersimpan dalam peranti. */
   async loadLocations(userId) {
     const key = `locations:${userId}`;
+    const lsKey = `satria:${key}`;
     const online = navigator.onLine !== false
       ? await this.safe(() => satriaDB.getActiveLocations(), 5000, null)
       : null;
     if (online?.length) {
       this.safe(() => SatriaOfflinePunch.setCache(key, online), 3000);
+      try { localStorage.setItem(lsKey, JSON.stringify(online)); } catch { /* storan penuh */ }
       return online;
     }
     const own = await this.safe(() => SatriaOfflinePunch.getCache(key), 3000, null);
     if (own?.value?.length) return own.value;
     const cached = await this.safe(() => SatriaOfflinePunch.getPunchContext(userId), 3000, null);
-    return cached?.locations || [];
+    if (cached?.locations?.length) return cached.locations;
+    try {
+      const stored = JSON.parse(localStorage.getItem(lsKey) || 'null');
+      if (Array.isArray(stored)) return stored;
+    } catch { /* abaikan */ }
+    return [];
   },
 
   renderTodayRecords(records) {
@@ -203,6 +210,9 @@ const SatriaTeacherDashboard = {
       });
     });
 
+    // Muat & simpan lokasi seawal mungkin supaya cache terbentuk walaupun app ditutup cepat.
+    const locationsPromise = this.loadLocations(user.id);
+
     await this.safe(() => this.loadBranding());
 
     document.getElementById('today-records').innerHTML = `<div class="skeleton-stack">${SatriaUtils.skeletonLines(2)}</div>`;
@@ -231,7 +241,7 @@ const SatriaTeacherDashboard = {
     };
     setInterval(refreshNotificationBadge, 15000);
 
-    const locations = await this.loadLocations(user.id);
+    const locations = await locationsPromise;
     SatriaMap.init('teacher-map');
     SatriaMap.addAllLocations('teacher-map', locations);
 
@@ -241,6 +251,16 @@ const SatriaTeacherDashboard = {
     };
 
     SatriaGeofencing.startWatching(onPosition);
+
+    // Jika lokasi kosong semasa dibuka, muat semula sebaik rangkaian pulih.
+    window.addEventListener('online', async () => {
+      if (locations.length) return;
+      const fresh = await this.loadLocations(user.id);
+      if (!fresh.length) return;
+      locations.push(...fresh);
+      SatriaMap.addAllLocations('teacher-map', locations);
+      try { onPosition(await SatriaGeofencing.getCurrentPosition()); } catch { /* GPS belum sedia */ }
+    });
     try {
       onPosition(await SatriaGeofencing.getCurrentPosition());
     } catch {
