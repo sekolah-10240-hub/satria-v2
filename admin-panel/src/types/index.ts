@@ -40,6 +40,7 @@ export interface Attendance {
   status: 'hadir' | 'lewat' | 'luar_radius' | 'menunggu_pengesahan' | 'ditolak';
   selfie_url: string | null;
   device_id: string | null;
+  is_offline?: boolean;
   created_at: string;
   users?: Pick<User, 'nama' | 'no_kp' | 'jawatan' | 'kategori' | 'bahagian' | 'role'>;
 }

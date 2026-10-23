@@ -297,6 +297,7 @@ try {
 
           const { error } = await satriaDB.createAttendance({
             ...verified,
+            is_offline: true,
             selfie_url: selfieUrl
           });
 

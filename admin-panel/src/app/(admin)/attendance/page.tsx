@@ -289,6 +289,9 @@ export default function AttendancePage() {
                           {a.device_id === 'admin_manual' && (
                             <span className="ml-1 text-xs text-gray-400">(manual)</span>
                           )}
+                          {a.is_offline && (
+                            <span className="ml-1 text-xs text-amber-600">(offline)</span>
+                          )}
                         </td>
                         {!isSchoolAdmin && <td className="py-3 text-right">
                           <div className="flex justify-end gap-1">
