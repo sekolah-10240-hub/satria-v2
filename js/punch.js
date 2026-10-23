@@ -37,6 +37,16 @@ const SatriaPunch = {
 
     const deviceId = SatriaUtils.generateDeviceId();
 
+    // Status hari ini dan lokasi sekolah disimpan berasingan daripada semakan peranti,
+    // supaya tetap ada offline walaupun konteks penuh gagal dibentuk.
+    this.getTodayStatus(user.id).catch(() => {});
+    satriaDB.getActiveLocationsForOfflinePunch().then(({ data }) => {
+      if (data?.length) {
+        SatriaOfflinePunch.setCache(`locations:${user.id}`, data).catch(() => {});
+        try { localStorage.setItem(`satria:locations:${user.id}`, JSON.stringify(data)); } catch { /* storan penuh */ }
+      }
+    }).catch(() => {});
+
     try {
       const [settingsCheck, deviceCheck, credentials, userCheck, locationCheck] =
         await Promise.all([
