@@ -65,11 +65,18 @@ const SatriaTeacherDashboard = {
     }
   },
 
+  /** Lokasi sekolah: server dahulu; jika gagal/offline guna salinan tersimpan dalam peranti. */
   async loadLocations(userId) {
+    const key = `locations:${userId}`;
     const online = navigator.onLine !== false
       ? await this.safe(() => satriaDB.getActiveLocations(), 5000, null)
       : null;
-    if (online?.length) return online;
+    if (online?.length) {
+      this.safe(() => SatriaOfflinePunch.setCache(key, online), 3000);
+      return online;
+    }
+    const own = await this.safe(() => SatriaOfflinePunch.getCache(key), 3000, null);
+    if (own?.value?.length) return own.value;
     const cached = await this.safe(() => SatriaOfflinePunch.getPunchContext(userId), 3000, null);
     return cached?.locations || [];
   },

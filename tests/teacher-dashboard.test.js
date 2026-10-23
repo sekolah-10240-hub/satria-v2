@@ -10,7 +10,7 @@ function dashboard(openForm) {
   const toasts = [];
   const context = {
     window: { addEventListener() {} }, console, setTimeout, clearTimeout, clearInterval, setInterval: (fn, ms) => setInterval(fn, ms).unref(), navigator: { onLine: false },
-    SatriaOfflinePunch: { syncPending: async () => ({ synced: 0 }), countPending: async () => 0, getPunchContext: async () => ({ locations: [{ id: 'cached' }] }) },
+    SatriaOfflinePunch: { getCache: async () => null, setCache: async () => {}, syncPending: async () => ({ synced: 0 }), countPending: async () => 0, getPunchContext: async () => ({ locations: [{ id: 'cached' }] }) },
     SatriaMap: { init() {}, addAllLocations() {}, addUserMarker() {} },
     SatriaGeofencing: { startWatching() {}, getCurrentPosition: async () => { throw new Error('gps'); } },
     SatriaIcons: new Proxy({}, { get: () => () => '' }),
@@ -38,7 +38,7 @@ function dashboard(openForm) {
   let refreshes = 0;
   app.refresh = async () => { refreshes++; };
   app.init();
-  return { app, nodes, button: nodes.get('btn-maklum-status'), toasts, refreshes: () => refreshes };
+  return { app, context, nodes, button: nodes.get('btn-maklum-status'), toasts, refreshes: () => refreshes };
 }
 
 test('leave form opens while dashboard loading is stalled; cancellation enables button', async () => {
@@ -76,4 +76,11 @@ test('offline loadLocations falls back to the cached punch context', async () =>
   const state = dashboard(async () => true);
   const locations = await state.app.loadLocations('test-user');
   assert.deepEqual(locations, [{ id: 'cached' }]);
+});
+
+test('offline locations come from the dedicated location cache before the punch context', async () => {
+  const state = dashboard(async () => true);
+  const stored = new Map([['locations:test-user', { value: [{ id: 'own-cache' }] }]]);
+  state.context.SatriaOfflinePunch.getCache = async (key) => stored.get(key) || null;
+  assert.deepEqual(await state.app.loadLocations('test-user'), [{ id: 'own-cache' }]);
 });

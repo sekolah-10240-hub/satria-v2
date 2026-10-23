@@ -340,11 +340,13 @@ class SatriaDB {
       .select('*')
       .eq('status', 'aktif');
     if (schoolId) query = query.eq('school_id', schoolId);
-    const { data } = await query.order('nama_lokasi');
+    const { data, error } = await query.order('nama_lokasi');
+    // Jangan simpan hasil kosong akibat ralat rangkaian dalam cache memori.
+    if (error || !data) return [];
     this._cache.locationsSchoolId = schoolId;
-    this._cache.locations = data || [];
+    this._cache.locations = data;
     this._cache.locationsAt = Date.now();
-    return this._cache.locations;
+    return data;
   }
 
   async getActiveLocationsForOfflinePunch() {
