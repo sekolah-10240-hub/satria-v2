@@ -211,6 +211,34 @@ try {
     return items.length;
   }
 
+    /**
+   * Rekod offline disahkan semula di server semasa sync: jarak dikira daripada koordinat
+   * rekod terhadap lokasi sekolah terkini. Jika di luar radius, status dipaksa 'luar_radius'.
+   */
+  async function revalidateRecord(record) {
+    try {
+      const { data: locations } = await satriaDB.getActiveLocationsForOfflinePunch();
+      const target = (locations || []).find((l) => l.id === record.location_id);
+      if (!target || !Number.isFinite(record.latitude) || !Number.isFinite(record.longitude)) {
+        return record;
+      }
+
+      const distance = Math.round(SatriaGeofencing.calculateDistance(
+        record.latitude, record.longitude, target.latitude, target.longitude
+      ));
+      const outside = distance > target.radius_meter;
+
+      return {
+        ...record,
+        distance,
+        status: outside ? 'luar_radius' : record.status
+      };
+    } catch (err) {
+      console.warn('Semakan semula rekod offline dilangkau:', err);
+      return record;
+    }
+  }
+
   async function syncPending(userId = null) {
     if (syncPromise) {
       return syncPromise;
@@ -265,8 +293,10 @@ try {
             });
           }
 
+          const verified = await revalidateRecord(item.record);
+
           const { error } = await satriaDB.createAttendance({
-            ...item.record,
+            ...verified,
             selfie_url: selfieUrl
           });
 
@@ -331,6 +361,7 @@ updatePending,
     getCache,
     countPending,
       syncPending,
+    revalidateRecord,
     cachePunchContext,
     getPunchContext
   };
