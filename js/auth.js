@@ -212,8 +212,12 @@
     }
     const user = this.getUser();
     if (roles.length && !roles.includes(user.role)) {
-      if (user.role === 'admin') {
+      if (this.isAdminRole(user.role)) {
         this.redirectToAdminPanel();
+      } else if (window.location.pathname === '/pages/teacher/dashboard.html') {
+        // Elak gelung redirect tanpa henti untuk peranan tidak dikenali.
+        this.clearSession();
+        window.location.replace('/index.html');
       } else {
         window.location.href = '/pages/teacher/dashboard.html';
       }
@@ -222,10 +226,14 @@
     return true;
   },
 
+  isAdminRole(role) {
+    return role === 'admin' || role === 'school_admin' || role === 'super_admin';
+  },
+
   redirectByRole() {
     const user = this.getUser();
     if (!user) { window.location.href = '/index.html'; return; }
-    if (user.role === 'admin') {
+    if (this.isAdminRole(user.role)) {
       this.redirectToAdminPanel();
       return;
     }
