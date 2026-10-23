@@ -66,10 +66,10 @@ const SatriaTeacherDashboard = {
   },
 
   /** Lokasi sekolah: server dahulu; jika gagal/offline guna salinan tersimpan dalam peranti. */
-  async loadLocations(userId) {
+  async loadLocations(userId, { cacheOnly = false } = {}) {
     const key = `locations:${userId}`;
     const lsKey = `satria:${key}`;
-    const online = navigator.onLine !== false
+    const online = !cacheOnly && navigator.onLine !== false
       ? await this.safe(() => satriaDB.getActiveLocations(), 5000, null)
       : null;
     if (online?.length) {
@@ -127,9 +127,9 @@ const SatriaTeacherDashboard = {
     }
   },
 
-  async refresh(user) {
+  async refresh(user, { cacheOnly = false } = {}) {
     // Jika online, selaraskan rekod offline dahulu sebelum menentukan status butang.
-    if (navigator.onLine && window.SatriaOfflinePunch) {
+    if (!cacheOnly && navigator.onLine && window.SatriaOfflinePunch) {
       try {
         await SatriaOfflinePunch.syncPending(user.id);
       } catch (err) {
@@ -137,7 +137,7 @@ const SatriaTeacherDashboard = {
       }
     }
 
-    const status = await SatriaPunch.getTodayStatus(user.id);
+    const status = await SatriaPunch.getTodayStatus(user.id, { cacheOnly });
     const pill = document.getElementById('status-pill');
     const icon = document.getElementById('status-icon');
     const label = document.getElementById('status-label');
@@ -152,7 +152,7 @@ const SatriaTeacherDashboard = {
     SatriaPunch.applyPunchButtons(status);
     SatriaPunch.maybeRemindPunchIn(user.id, status);
     SatriaPunch.maybeRemindPunchOut(user.id, status);
-    await this.safe(() => SatriaLeave.loadDashboard(user.id, 'leave-today'), 5000);
+    if (!cacheOnly) await this.safe(() => SatriaLeave.loadDashboard(user.id, 'leave-today'), 5000);
   },
 
   async init() {
@@ -210,12 +210,39 @@ const SatriaTeacherDashboard = {
       });
     });
 
-    // Muat & simpan lokasi seawal mungkin supaya cache terbentuk walaupun app ditutup cepat.
-    const locationsPromise = this.loadLocations(user.id);
+    // Paparkan status punch dan lokasi sekolah daripada simpanan peranti dahulu, sebelum sebarang rangkaian.
+    const locations = (await this.safe(() => this.loadLocations(user.id, { cacheOnly: true }), 4000, [])) || [];
+    let lastPos = null;
+    SatriaMap.init('teacher-map');
+    SatriaMap.addAllLocations('teacher-map', locations);
+    const onPosition = (pos) => {
+      lastPos = pos;
+      SatriaTeacherShell.updateLocationSummary(pos, locations);
+      SatriaMap.addUserMarker('teacher-map', pos.latitude, pos.longitude, pos.accuracy);
+    };
+    SatriaGeofencing.startWatching(onPosition);
+    SatriaGeofencing.getCurrentPosition().then(onPosition).catch(() => {
+      const statusEl = document.getElementById('location-status');
+      if (statusEl && !lastPos) {
+        statusEl.className = 'location-status luar';
+        statusEl.innerHTML = `${SatriaIcons.alertTriangle(18)} GPS tidak tersedia`;
+      }
+    });
+    await this.safe(() => this.refresh(user, { cacheOnly: true }), 4000);
+
+    // Kemas kini lokasi daripada server di belakang tabir (juga menyimpan cache baharu).
+    const syncLocations = async () => {
+      const fresh = await this.loadLocations(user.id);
+      if (!fresh.length) return;
+      locations.splice(0, locations.length, ...fresh);
+      SatriaMap.addAllLocations('teacher-map', locations);
+      if (lastPos) SatriaTeacherShell.updateLocationSummary(lastPos, locations);
+    };
+    syncLocations().catch(() => {});
+    window.addEventListener('online', () => { syncLocations().catch(() => {}); });
 
     await this.safe(() => this.loadBranding());
 
-    document.getElementById('today-records').innerHTML = `<div class="skeleton-stack">${SatriaUtils.skeletonLines(2)}</div>`;
     await this.safe(() => this.refresh(user), 8000);
 
     const notifs = (await this.safe(() => satriaDB.getNotifications(user.id), 5000, [])) || [];
@@ -240,36 +267,6 @@ const SatriaTeacherDashboard = {
       badge.style.display = latestUnread > 0 ? 'flex' : 'none';
     };
     setInterval(refreshNotificationBadge, 15000);
-
-    const locations = await locationsPromise;
-    SatriaMap.init('teacher-map');
-    SatriaMap.addAllLocations('teacher-map', locations);
-
-    const onPosition = (pos) => {
-      SatriaTeacherShell.updateLocationSummary(pos, locations);
-      SatriaMap.addUserMarker('teacher-map', pos.latitude, pos.longitude, pos.accuracy);
-    };
-
-    SatriaGeofencing.startWatching(onPosition);
-
-    // Jika lokasi kosong semasa dibuka, muat semula sebaik rangkaian pulih.
-    window.addEventListener('online', async () => {
-      if (locations.length) return;
-      const fresh = await this.loadLocations(user.id);
-      if (!fresh.length) return;
-      locations.push(...fresh);
-      SatriaMap.addAllLocations('teacher-map', locations);
-      try { onPosition(await SatriaGeofencing.getCurrentPosition()); } catch { /* GPS belum sedia */ }
-    });
-    try {
-      onPosition(await SatriaGeofencing.getCurrentPosition());
-    } catch {
-      const statusEl = document.getElementById('location-status');
-      if (statusEl) {
-        statusEl.className = 'location-status luar';
-        statusEl.innerHTML = `${SatriaIcons.alertTriangle(18)} GPS tidak tersedia`;
-      }
-    }
 
     const gpsDiagRefreshBtn = document.getElementById('gps-diag-refresh');
     if (gpsDiagRefreshBtn) {

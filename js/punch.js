@@ -446,10 +446,10 @@ const SatriaPunch = {
     return [];
   },
 
-  async getTodayStatus(userId) {
+  async getTodayStatus(userId, { cacheOnly = false } = {}) {
     const today = SatriaUtils.getToday();
     let onlineRecords = null;
-    if (navigator.onLine !== false) {
+    if (!cacheOnly && navigator.onLine !== false) {
       try {
         const result = await withTimeout(
           satriaDB.getAttendanceForOfflineSync(userId, today),
