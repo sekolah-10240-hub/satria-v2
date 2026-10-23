@@ -149,6 +149,8 @@ export interface Settings {
   guru_hari_bekerja?: string[];
   akp_masa_masuk?: string;
   akp_masa_keluar?: string;
+  guru_masa_keluar_jumaat?: string | null;
+  akp_masa_keluar_jumaat?: string | null;
   guru_start_time?: string;
   akp_start_time?: string;
 }

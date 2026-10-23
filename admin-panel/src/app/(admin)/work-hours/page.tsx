@@ -33,12 +33,14 @@ export default function WorkHoursPage() {
   const [defaultGuru, setDefaultGuru] = useState({
     guru_masa_masuk: '07:30',
     guru_masa_keluar: '13:45',
+    guru_masa_keluar_jumaat: '',
     guru_hari_bekerja: ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'] as string[],
     guru_start_time: '07:00',
   });
   const [defaultAkp, setDefaultAkp] = useState({
     akp_masa_masuk: '08:00',
     akp_masa_keluar: '17:00',
+    akp_masa_keluar_jumaat: '',
     akp_hari_bekerja: ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'] as string[],
     akp_start_time: '08:00',
   });
@@ -52,12 +54,14 @@ export default function WorkHoursPage() {
       setDefaultGuru({
         guru_masa_masuk: s.guru_masa_masuk?.slice(0, 5) || '07:30',
         guru_masa_keluar: s.guru_masa_keluar?.slice(0, 5) || '13:45',
+        guru_masa_keluar_jumaat: s.guru_masa_keluar_jumaat?.slice(0, 5) || '',
         guru_hari_bekerja: s.guru_hari_bekerja || ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
         guru_start_time: s.guru_start_time?.slice(0, 5) || '07:00',
       });
       setDefaultAkp({
         akp_masa_masuk: s.akp_masa_masuk?.slice(0, 5) || '08:00',
         akp_masa_keluar: s.akp_masa_keluar?.slice(0, 5) || '17:00',
+        akp_masa_keluar_jumaat: s.akp_masa_keluar_jumaat?.slice(0, 5) || '',
         akp_hari_bekerja: (s as any).akp_hari_bekerja || ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
         akp_start_time: s.akp_start_time?.slice(0, 5) || '08:00',
       });
@@ -93,10 +97,12 @@ export default function WorkHoursPage() {
     await updateSettings(settings.id, {
       guru_masa_masuk: defaultGuru.guru_masa_masuk,
       guru_masa_keluar: defaultGuru.guru_masa_keluar,
+      guru_masa_keluar_jumaat: defaultGuru.guru_masa_keluar_jumaat || null,
       guru_hari_bekerja: defaultGuru.guru_hari_bekerja,
       guru_start_time: defaultGuru.guru_start_time,
       akp_masa_masuk: defaultAkp.akp_masa_masuk,
       akp_masa_keluar: defaultAkp.akp_masa_keluar,
+      akp_masa_keluar_jumaat: defaultAkp.akp_masa_keluar_jumaat || null,
       akp_hari_bekerja: defaultAkp.akp_hari_bekerja,
       akp_start_time: defaultAkp.akp_start_time,
     });
@@ -107,6 +113,7 @@ export default function WorkHoursPage() {
   const currentDefault = tab === 'guru' ? defaultGuru : defaultAkp;
   const masaMasukKey = tab === 'guru' ? 'guru_masa_masuk' : 'akp_masa_masuk';
   const masaKeluarKey = tab === 'guru' ? 'guru_masa_keluar' : 'akp_masa_keluar';
+  const masaKeluarJumaatKey = tab === 'guru' ? 'guru_masa_keluar_jumaat' : 'akp_masa_keluar_jumaat';
   const hariBekerjaKey = tab === 'guru' ? 'guru_hari_bekerja' : 'akp_hari_bekerja';
   const startTimeKey = tab === 'guru' ? 'guru_start_time' : 'akp_start_time';
 
@@ -123,6 +130,14 @@ export default function WorkHoursPage() {
       setDefaultGuru({ ...defaultGuru, guru_masa_keluar: value });
     } else {
       setDefaultAkp({ ...defaultAkp, akp_masa_keluar: value });
+    }
+  };
+
+  const handleMasaKeluarJumaatChange = (value: string) => {
+    if (tab === 'guru') {
+      setDefaultGuru({ ...defaultGuru, guru_masa_keluar_jumaat: value });
+    } else {
+      setDefaultAkp({ ...defaultAkp, akp_masa_keluar_jumaat: value });
     }
   };
 
@@ -182,6 +197,16 @@ export default function WorkHoursPage() {
                   value={currentDefault[masaKeluarKey as keyof typeof currentDefault] as string}
                   onChange={(e) => handleMasaKeluarChange(e.target.value)}
                 />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Masa Keluar Hari Jumaat</label>
+                <Input
+                  type="time"
+                  disabled={isSchoolAdmin || !(currentDefault[hariBekerjaKey as keyof typeof currentDefault] as string[]).includes('Jumaat')}
+                  value={currentDefault[masaKeluarJumaatKey as keyof typeof currentDefault] as string}
+                  onChange={(e) => handleMasaKeluarJumaatChange(e.target.value)}
+                />
+                <p className="text-xs text-gray-500 mt-1">Kosongkan untuk guna masa keluar biasa</p>
               </div>
               <div className="flex items-end">
                 {!isSchoolAdmin && <Button type="button" onClick={saveSettings} disabled={saving || !settings}>
