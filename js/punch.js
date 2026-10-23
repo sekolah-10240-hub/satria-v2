@@ -18,6 +18,16 @@ function isPunchNetworkError(error) {
   ].some((text) => message.includes(text));
 }
 
+const PUNCH_CONTEXT_TIMEOUT_MS = 3000;
+
+function withTimeout(promise, ms, code) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(code)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 const SatriaPunch = {
   async primeOfflineContext() {
     if (!navigator.onLine || !window.SatriaOfflinePunch) return false;
@@ -64,6 +74,15 @@ const SatriaPunch = {
   },
 
   async execute(punchType) {
+    try {
+      return await this._execute(punchType);
+    } catch (err) {
+      SatriaUtils.hideLoading();
+      throw err;
+    }
+  },
+
+  async _execute(punchType) {
     const user = SatriaAuth.getUser();
     if (!user) throw new Error('Sila log masuk terlebih dahulu.');
 
@@ -78,13 +97,17 @@ const SatriaPunch = {
       let cachedLocations = null;
 
       try {
-        const onlineContext = await Promise.all([
+        // Tanpa internet, terus guna data tersimpan supaya pengesahan Face ID
+        // masih dalam tempoh sentuhan pengguna (iOS membatalkannya jika terlalu lama).
+        if (navigator.onLine === false) throw new Error('OFFLINE_NO_NETWORK');
+
+        const onlineContext = await withTimeout(Promise.all([
           satriaDB.getSettingsForOfflinePunch(),
           satriaDB.checkDeviceForOfflinePunch(user.id, deviceId),
           SatriaWebAuthn.prefetchCredentials(user.id),
           satriaDB.getUserByIdForOfflinePunch(user.id),
           satriaDB.getActiveLocationsForOfflinePunch()
-        ]);
+        ]), PUNCH_CONTEXT_TIMEOUT_MS, 'OFFLINE_CONTEXT_TIMEOUT');
 
         const settingsCheck = onlineContext[0];
         const deviceCheck = onlineContext[1];
@@ -150,6 +173,7 @@ const SatriaPunch = {
         cachedLocations = cached.locations;
         credentials = SatriaWebAuthn.getCachedCredentials(user.id) || [];
         offlineMode = true;
+        SatriaUtils.updateLoading('Mod offline — menggunakan data tersimpan...');
       }
 
       if (!deviceOk) {
@@ -172,7 +196,12 @@ const SatriaPunch = {
         await SatriaWebAuthn.authenticate(user, credentials);
       } catch (err) {
         SatriaUtils.hideLoading();
-        satriaDB.createNotification(user.id, 'Gagal Biometrik', err.message, 'biometric_fail');
+        if (err?.name === 'NotAllowedError') {
+          err = new Error('Pengesahan Face ID/PIN dibatalkan atau tamat masa. Sila tekan butang dan sahkan semula.');
+        }
+        if (!offlineMode) {
+          satriaDB.createNotification(user.id, 'Gagal Biometrik', err.message, 'biometric_fail');
+        }
         throw err;
       }
     } else if (requireBiometric && !platformAuthAvailable) {
@@ -325,6 +354,14 @@ const SatriaPunch = {
 
     if (error) throw new Error('Gagal menyimpan rekod kehadiran.');
 
+    if (data) {
+      const cachedToday = await this.getCachedTodayRecords(user.id, record.tarikh);
+      await this.cacheTodayRecords(user.id, record.tarikh, [
+        ...cachedToday.filter((r) => r.punch_type !== data.punch_type),
+        data,
+      ]);
+    }
+
     satriaDB.logAudit(user.id, `Punch ${SatriaUtils.punchTypeLabel(punchType)}`, { status, distance });
     satriaDB.createNotification(user.id, 'Punch Berjaya',
       `${SatriaUtils.punchTypeLabel(punchType)} berjaya direkod.`, 'punch_success');
@@ -370,18 +407,48 @@ const SatriaPunch = {
     return data;
   },
 
+  todayCacheKey(userId, date) {
+    return `attendance-today:${userId}:${date}`;
+  },
+
+  async cacheTodayRecords(userId, date, records) {
+    try {
+      await SatriaOfflinePunch.setCache(this.todayCacheKey(userId, date), records);
+    } catch (err) {
+      console.warn('Gagal menyimpan rekod hari ini untuk offline:', err);
+    }
+  },
+
+  async getCachedTodayRecords(userId, date) {
+    try {
+      const cached = await SatriaOfflinePunch.getCache(this.todayCacheKey(userId, date));
+      return Array.isArray(cached?.value) ? cached.value : [];
+    } catch (err) {
+      console.warn('Gagal membaca rekod hari ini yang tersimpan:', err);
+      return [];
+    }
+  },
+
   async getTodayStatus(userId) {
     const today = SatriaUtils.getToday();
-    let onlineRecords = [];
+    let onlineRecords = null;
     if (navigator.onLine !== false) {
       try {
-        onlineRecords = await Promise.race([
-          satriaDB.getAttendanceByUser(userId, today),
-          new Promise((resolve) => setTimeout(() => resolve([]), 5000)),
-        ]);
+        const result = await withTimeout(
+          satriaDB.getAttendanceForOfflineSync(userId, today),
+          5000,
+          'ATTENDANCE_TIMEOUT'
+        );
+        if (!result.error) {
+          onlineRecords = result.data || [];
+          await this.cacheTodayRecords(userId, today, onlineRecords);
+        }
       } catch (err) {
-        console.warn('Gagal memuat rekod server; guna rekod offline sahaja:', err);
+        console.warn('Gagal memuat rekod server; guna rekod tersimpan:', err);
       }
+    }
+    if (onlineRecords === null) {
+      onlineRecords = await this.getCachedTodayRecords(userId, today);
     }
 
     // Offline storage tidak boleh menghalang fungsi Punch online.
