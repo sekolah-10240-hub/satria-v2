@@ -447,6 +447,29 @@ const SatriaPunch = {
     };
   },
 
+  timeToMinutes(value) {
+    const [h, m] = String(value).split(':').map(Number);
+    return (h * 60) + (m || 0);
+  },
+
+  /** Masa keluar (HH:MM) mengikut kategori; hari Jumaat guna masa khas jika ditetapkan */
+  resolveExitTime(settings, kategori, date = new Date()) {
+    if (!settings) return null;
+    const prefix = kategori === 'akp' ? 'akp' : 'guru';
+    const isFriday = date.getDay() === 5;
+    const value = (isFriday && settings[`${prefix}_masa_keluar_jumaat`])
+      || settings[`${prefix}_masa_keluar`]
+      || (prefix === 'akp' ? '17:00:00' : '13:45:00');
+    return String(value).slice(0, 5);
+  },
+
+  async getExitTimeForUser() {
+    const user = window.SatriaAuth?.getUser?.();
+    if (!user) return null;
+    const settings = await satriaDB.getSettings().catch(() => null);
+    return this.resolveExitTime(settings, user.kategori);
+  },
+
   applyPunchButtons(state) {
     const masukBtn = document.querySelector('[data-punch="masuk_sekolah"]');
     const keluarBtn = document.querySelector('[data-punch="keluar_sekolah"]');
@@ -462,10 +485,14 @@ const SatriaPunch = {
       if (state.hasMasuk && state.hasKeluar) {
         hint.textContent = 'Kehadiran hari ini selesai';
       } else if (state.hasMasuk) {
-        const hour = new Date().getHours();
-        hint.textContent = hour >= 17
-          ? 'Anda belum punch keluar — sila punch keluar sebelum pulang'
-          : 'Sila punch keluar sebelum tamat waktu bekerja';
+        hint.textContent = 'Sila punch keluar sebelum tamat waktu bekerja';
+        this.getExitTimeForUser().then((exit) => {
+          if (!exit || state.hasKeluar) return;
+          const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+          hint.textContent = nowMin >= this.timeToMinutes(exit)
+            ? 'Anda belum punch keluar — sila punch keluar sebelum pulang'
+            : `Waktu keluar hari ini: ${exit}. Sila punch keluar sebelum pulang`;
+        });
       } else {
         hint.textContent = 'Sila punch masuk untuk merekod kehadiran';
       }
@@ -509,30 +536,30 @@ const SatriaPunch = {
     }
   },
 
-  /** Peringatan petang jika sudah masuk tetapi belum keluar (jam 5, 6, 7 petang) */
-  maybeRemindPunchOut(userId, state) {
+  /** Peringatan jika sudah masuk tetapi belum keluar: pada masa keluar, +1 jam dan +2 jam */
+  async maybeRemindPunchOut(userId, state) {
     if (!state.hasMasuk || state.hasKeluar) return;
 
+    const exit = await this.getExitTimeForUser();
+    if (!exit) return;
+
     const now = new Date();
-    const hour = now.getHours();
+    const late = (now.getHours() * 60 + now.getMinutes()) - this.timeToMinutes(exit);
+    if (late < 0 || late >= 180) return;
 
-    // Hanya check pada jam 5, 6, 7 petang
-    if (hour < 17 || hour > 19) return;
-
+    const stage = Math.floor(late / 60);
     const today = SatriaUtils.getToday();
-    const key = `satria_remind_keluar_${userId}_${today}_hour_${hour}`;
+    const key = `satria_remind_keluar_${userId}_${today}_stage_${stage}`;
     if (localStorage.getItem(key)) return;
 
     localStorage.setItem(key, '1');
 
-    let message = '';
-    if (hour === 17) {
-      message = 'Anda sudah punch masuk tetapi belum punch keluar. Sila punch keluar sebelum pulang.';
-    } else if (hour === 18) {
-      message = 'Peringatan: Anda belum punch keluar. Sila punch keluar sekarang.';
-    } else if (hour === 19) {
-      message = 'Akhir peringatan: Anda belum punch keluar hari ini.';
-    }
+    const messages = [
+      `Waktu keluar hari ini ${exit}. Anda belum punch keluar, sila punch keluar sebelum pulang.`,
+      'Peringatan: Anda belum punch keluar. Sila punch keluar sekarang.',
+      'Akhir peringatan: Anda belum punch keluar hari ini.',
+    ];
+    const message = messages[stage];
 
     const title = 'Peringatan Punch Keluar';
     satriaDB.createNotification(userId, title, message, 'punch_out_reminder');
