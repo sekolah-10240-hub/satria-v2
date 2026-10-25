@@ -1,0 +1,36 @@
+# FORMAT IMPORT CUTI KEMENTERIAN - SATRIA
+#
+# Satu baris = satu cuti. Medan dipisahkan dengan koma:
+#   tarikh_mula,tarikh_akhir,jenis_cuti,catatan
+#
+# Peraturan:
+#  - Tarikh dalam format TTTT-BB-HH (cth. 2026-08-31).
+#  - Cuti sehari: kosongkan tarikh_akhir atau tulis tarikh yang sama.
+#  - jenis_cuti mesti sama dengan senarai jenis cuti dalam sistem (huruf besar/kecil tidak penting).
+#  - catatan adalah pilihan dan boleh mengandungi koma.
+#  - Baris kosong dan baris bermula dengan # diabaikan.
+#  - Tarikh yang sudah ada cuti Kementerian akan diganti.
+#  - Maksimum 500 baris dan 2000 hari bagi satu import.
+#
+# Jenis cuti yang sah:
+#  Cuti Tahun Baru, Hari Keputeraan YDPB Negeri Sembilan, Israk dan Mikraj, Hari Thaipusam,
+#  Hari Wilayah Persekutuan, Cuti Tahun Baru Cina, Cuti Nuzul Al-Quran, Cuti Hari Raya Aidilfitri,
+#  Cuti Hari Keputeraan Sultan Johor, Hari Jadi Yang di-Pertua Negeri Sabah, Good Friday,
+#  Cuti Hari Keputeraan Sultan Terengganu, Hari Pekerja, Cuti Hari Keputeraan Raja Perlis,
+#  Cuti Hari Raya Aidiladha, Pesta Kaamatan, Hari Wesak, Hari Gawai, Cuti Hari Keputeraan YDP Agong,
+#  Awal Muharram, Cuti Hari Keputeraan Sultan Kedah, Hari Jadi Yang di-Pertua Negeri Pulau Pinang,
+#  Hari Sarawak, Hari Jadi Yang di-Pertua Negeri Melaka, Maulidur Rasul, Hari Kebangsaan,
+#  Hari Malaysia, Cuti Hari Keputeraan Sultan Kelantan, Hari Jadi Yang di-Pertua Negeri Sarawak,
+#  Cuti Hari Keputeraan Sultan Perak, Cuti Hari Keputeraan Sultan Selangor, Hari Natal, Hari Krismas,
+#  Cuti Penggal 1, Cuti Penggal 2, Cuti Penggal 3, Cuti Pertengahan Tahun 1, Cuti Akhir Tahun,
+#  Lain-lain, Hari Aktiviti
+#  ("Hari Aktiviti" menandakan Sabtu/Ahad yang bekerja, bukan cuti.)
+#
+# CONTOH DATA (gantikan dengan data sebenar sebelum import):
+tarikh_mula,tarikh_akhir,jenis_cuti,catatan
+2026-08-31,2026-08-31,Hari Kebangsaan,
+2026-09-16,,Hari Malaysia,
+2026-12-25,2026-12-25,Hari Krismas,
+2026-11-21,2026-12-31,Cuti Akhir Tahun,Cuti persekolahan akhir tahun
+2026-05-30,2026-06-14,Cuti Penggal 2,Cuti penggal, boleh guna koma dalam catatan
+2026-11-14,,Hari Aktiviti,Hari sukan Sabtu
