@@ -57,6 +57,7 @@ export const STATUS_LABELS: Record<string, string> = {
   hadir: 'Hadir',
   lewat: 'Lewat',
   luar_radius: 'Luar Radius',
+  awal: 'Keluar Awal',
   menunggu_pengesahan: 'Menunggu',
   ditolak: 'Ditolak',
   aktif: 'Aktif',

@@ -271,6 +271,7 @@ const SatriaUtils = {
       hadir: 'Hadir',
       lewat: 'Lewat',
       luar_radius: 'Luar Radius',
+      awal: 'Keluar Awal',
       menunggu_pengesahan: 'Menunggu Pengesahan',
       menunggu: 'Menunggu Kelulusan',
       ditolak: 'Ditolak',
@@ -284,7 +285,7 @@ const SatriaUtils = {
   statusBadge(status) {
     const classes = {
       hadir: 'badge-success', lewat: 'badge-warning',
-      luar_radius: 'badge-danger', menunggu_pengesahan: 'badge-info',
+      luar_radius: 'badge-danger', awal: 'badge-danger', menunggu_pengesahan: 'badge-info',
       menunggu: 'badge-warning',
       ditolak: 'badge-danger', diluluskan: 'badge-success',
       aktif: 'badge-success', tidak_aktif: 'badge-muted'
@@ -294,6 +295,7 @@ const SatriaUtils = {
 
   punchRecordBadge(punchType, status) {
     if (punchType === 'keluar_sekolah') {
+      if (status === 'awal') return '<span class="badge badge-danger">Keluar Awal</span>';
       return '<span class="badge badge-success">Selesai</span>';
     }
     return this.statusBadge(status);

@@ -37,7 +37,7 @@ export interface Attendance {
   lokasi: string | null;
   location_id: string | null;
   punch_type: 'masuk_sekolah' | 'keluar_sekolah';
-  status: 'hadir' | 'lewat' | 'luar_radius' | 'menunggu_pengesahan' | 'ditolak';
+  status: 'hadir' | 'lewat' | 'luar_radius' | 'awal' | 'menunggu_pengesahan' | 'ditolak';
   selfie_url: string | null;
   device_id: string | null;
   is_offline?: boolean;

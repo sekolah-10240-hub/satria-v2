@@ -128,6 +128,7 @@ export default function SuperAdminHome() {
         <div className="mt-4 flex flex-wrap gap-3">
           <Button onClick={() => setShowSchoolPicker(true)}>Buka Admin Sistem</Button>
           <Button variant="outline" onClick={() => router.push('/super-admin/schools')}>Pengurusan sekolah</Button>
+          <Button variant="outline" onClick={() => router.push('/super-admin/calendar')}>Takwim Cuti Kementerian</Button>
         </div>
       </section>
       {showSchoolPicker && <section className="space-y-4 rounded-xl border bg-white p-6">

@@ -623,6 +623,10 @@ class SatriaDB {
     await this.db.from('notifications').update({ read: true }).eq('id', id);
   }
 
+  async getCalendarForSchool(schoolId, from, to) {
+    return this.db.rpc('get_calendar_for_school', { p_school_id: schoolId, p_from: from, p_to: to });
+  }
+
   // Settings
   async getSettings(schoolId = window.SatriaAuth?.getUser?.()?.school_id || null) {
     const scope = schoolId || 'global';

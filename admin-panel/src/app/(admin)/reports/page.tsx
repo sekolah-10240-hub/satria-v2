@@ -394,6 +394,7 @@ export default function ReportsPage() {
                       <option value="hadir">Hadir</option>
                       <option value="lewat">Lewat</option>
                       <option value="luar_radius">Luar Radius</option>
+                      <option value="awal">Keluar Awal</option>
                     </select>
                   </div>
                 </div>

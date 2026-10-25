@@ -40,6 +40,7 @@ const SatriaPunch = {
     // Status hari ini dan lokasi sekolah disimpan berasingan daripada semakan peranti,
     // supaya tetap ada offline walaupun konteks penuh gagal dibentuk.
     this.getTodayStatus(user.id).catch(() => {});
+    window.SatriaHoliday?.load(user.school_id).catch(() => {});
     satriaDB.getActiveLocationsForOfflinePunch().then(({ data }) => {
       if (data?.length) {
         SatriaOfflinePunch.setCache(`locations:${user.id}`, data).catch(() => {});
@@ -95,6 +96,11 @@ const SatriaPunch = {
   async _execute(punchType) {
     const user = SatriaAuth.getUser();
     if (!user) throw new Error('Sila log masuk terlebih dahulu.');
+
+    if (punchType === 'masuk_sekolah' && window.SatriaHoliday) {
+      const day = window.SatriaHoliday.getTodayFromCache(user.school_id);
+      if (day.holiday) throw new Error(`Hari ini cuti: ${day.name}. Punch masuk tidak dibenarkan.`);
+    }
 
     const deviceId = SatriaUtils.generateDeviceId();
     SatriaUtils.showLoading('Menyemak peranti...');
@@ -292,6 +298,10 @@ const SatriaPunch = {
 
     if (punchType === 'masuk_sekolah' && now > schoolStart) {
       status = 'lewat';
+    }
+
+    if (punchType === 'keluar_sekolah' && this.isEarlyExit(settings, userDetails?.kategori, now)) {
+      status = 'awal';
     }
 
     // 7. Save record
@@ -524,9 +534,15 @@ const SatriaPunch = {
       label = 'Hadir';
       heroLabel = masukTime ? `Hadir · Masuk ${masukTime}` : 'Hadir';
     } else {
-      status = 'hadir';
-      label = 'Hadir - Selesai';
-      heroLabel = keluarTime ? `Selesai · Keluar ${keluarTime}` : 'Kehadiran Selesai';
+      if (keluarRecord?.status === 'awal') {
+        status = 'awal';
+        label = 'Keluar Awal';
+        heroLabel = keluarTime ? `Keluar Awal · ${keluarTime}` : 'Keluar Awal';
+      } else {
+        status = 'hadir';
+        label = 'Hadir - Selesai';
+        heroLabel = keluarTime ? `Selesai · Keluar ${keluarTime}` : 'Kehadiran Selesai';
+      }
     }
 
     return {
@@ -538,6 +554,7 @@ const SatriaPunch = {
       hasKeluar,
       masukTime,
       keluarTime,
+      holiday: window.SatriaHoliday?.getTodayFromCache(SatriaAuth.getUser()?.school_id) || null,
     };
   },
 
@@ -557,6 +574,13 @@ const SatriaPunch = {
     return String(value).slice(0, 5);
   },
 
+  /** Punch keluar sebelum masa keluar yang ditetapkan */
+  isEarlyExit(settings, kategori, now = new Date()) {
+    const exitTime = this.resolveExitTime(settings, kategori, now);
+    if (!exitTime) return false;
+    return (now.getHours() * 60 + now.getMinutes()) < this.timeToMinutes(exitTime);
+  },
+
   async getExitTimeForUser() {
     const user = window.SatriaAuth?.getUser?.();
     if (!user) return null;
@@ -570,7 +594,9 @@ const SatriaPunch = {
     const hint = document.getElementById('punch-hint');
     if (!masukBtn || !keluarBtn) return;
 
-    masukBtn.disabled = state.hasMasuk;
+    const holiday = !state.hasMasuk && state.holiday?.holiday;
+    masukBtn.disabled = state.hasMasuk || !!holiday;
+    masukBtn.classList.toggle('punch-holiday', !!holiday);
     keluarBtn.disabled = !state.hasMasuk || state.hasKeluar;
     masukBtn.classList.toggle('punch-done', state.hasMasuk);
     keluarBtn.classList.toggle('punch-done', state.hasKeluar);
@@ -587,6 +613,8 @@ const SatriaPunch = {
             ? 'Anda belum punch keluar — sila punch keluar sebelum pulang'
             : `Waktu keluar hari ini: ${exit}. Sila punch keluar sebelum pulang`;
         });
+      } else if (holiday) {
+        hint.textContent = `Hari ini cuti: ${state.holiday.name}. Punch masuk tidak dibenarkan`;
       } else {
         hint.textContent = 'Sila punch masuk untuk merekod kehadiran';
       }

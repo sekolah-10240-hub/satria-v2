@@ -34,6 +34,8 @@ export type WeeklySchedule = { id: string; day_of_week: number; enabled: boolean
 export type CalendarEntry = {
   id: string;
   calendar_date: string;
+  school_id?: string | null;
+  holiday_type?: string | null;
   day_type: string;
   is_working_day: boolean;
   description: string | null;
@@ -47,5 +49,5 @@ export const saveAutomaticReminderConfig = (payload: { settings: ReminderSetting
 export const deleteReminderConfig = (id: string) => request<{ ok: boolean }>('/api/admin/reminders', { method: 'DELETE', body: JSON.stringify({ id }) });
 export const testReminder = (user_id: string) => request<{ ok: boolean }>('/api/admin/test-reminder', { method: 'POST', body: JSON.stringify({ user_id }) });
 export const getCalendar = (year: number) => request<{ calendar: CalendarEntry[] }>(`/api/admin/calendar?year=${year}`);
-export const saveCalendarEntry = (entry: Partial<CalendarEntry> & { calendar_date: string; day_type: string; is_working_day: boolean }) => request<{ ok: boolean }>('/api/admin/calendar', { method: 'PUT', body: JSON.stringify(entry) });
-export const deleteCalendarEntry = (calendar_date: string) => request<{ ok: boolean }>('/api/admin/calendar', { method: 'DELETE', body: JSON.stringify({ calendar_date }) });
+export const saveCalendarEntry = (entry: Partial<CalendarEntry> & { end_date?: string; calendar_date: string; day_type: string; is_working_day: boolean }) => request<{ ok: boolean }>('/api/admin/calendar', { method: 'PUT', body: JSON.stringify(entry) });
+export const deleteCalendarEntry = (calendar_date: string, end_date?: string) => request<{ ok: boolean }>('/api/admin/calendar', { method: 'DELETE', body: JSON.stringify({ calendar_date, end_date }) });

@@ -43,11 +43,13 @@ async function handleReminders(req, res) {
     webpush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
 
     const now = malaysiaNow();
-    const [settings, weekly, calendar] = await Promise.all([
+    const [settings, weekly, calendar, nationalHoliday] = await Promise.all([
       supabaseRequest('notification_settings?select=*&notification_type=eq.scheduled_reminder&enabled=eq.true'),
       supabaseRequest(`notification_weekly_schedule?select=*&day_of_week=eq.${now.day}&limit=1`),
-      supabaseRequest(`school_calendar?select=*&calendar_date=eq.${now.date}&limit=1`),
+      supabaseRequest(`school_calendar?select=*&calendar_date=eq.${now.date}&school_id=not.is.null&limit=1`),
+      supabaseRequest(`school_calendar?select=id&calendar_date=eq.${now.date}&school_id=is.null&is_working_day=eq.false&limit=1`),
     ]);
+    if (nationalHoliday?.length) return json(res, 200, { ok: true, sent: 0, skipped: 'public_holiday', date: now.date });
 
     const dayIsWorking = calendar?.[0] ? calendar[0].is_working_day : Boolean(weekly?.[0]?.enabled);
     if (!dayIsWorking) return json(res, 200, { ok: true, sent: 0, skipped: 'non_working_day', date: now.date });

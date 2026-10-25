@@ -743,6 +743,20 @@
 .status-pill.lewat { background: rgba(255, 243, 205, 0.95); color: #7c4a03; }
 .status-pill.belum { background: rgba(255, 255, 255, 0.92); color: #4a5568; }
 .status-pill.luar { background: rgba(253, 232, 228, 0.95); color: #9b2226; }
+.status-pill.awal { background: #d62828; color: #fff; }
+
+.holiday-banner {
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+.holiday-banner[hidden] { display: none; }
+.punch-btn.punch-holiday:disabled { opacity: 0.45; filter: grayscale(0.4); }
 
 .action-row {
   display: grid;

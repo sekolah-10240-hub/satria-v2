@@ -1,0 +1,137 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, Save, Trash2 } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { deleteCalendarEntry, getCalendar, saveCalendarEntry, type CalendarEntry } from '@/lib/reminder-api';
+
+export const HOLIDAY_TYPES = [
+  'Cuti Tahun Baru', 'Hari Keputeraan YDPB Negeri Sembilan', 'Israk dan Mikraj', 'Hari Thaipusam',
+  'Hari Wilayah Persekutuan', 'Cuti Tahun Baru Cina', 'Cuti Nuzul Al-Quran', 'Cuti Hari Raya Aidilfitri',
+  'Cuti Hari Keputeraan Sultan Johor', 'Hari Jadi Yang di-Pertua Negeri Sabah', 'Good Friday',
+  'Cuti Hari Keputeraan Sultan Terengganu', 'Hari Pekerja', 'Cuti Hari Keputeraan Raja Perlis',
+  'Cuti Hari Raya Aidiladha', 'Pesta Kaamatan', 'Hari Wesak', 'Hari Gawai',
+  'Cuti Hari Keputeraan YDP Agong', 'Awal Muharram', 'Cuti Hari Keputeraan Sultan Kedah',
+  'Hari Jadi Yang di-Pertua Negeri Pulau Pinang', 'Hari Sarawak', 'Hari Jadi Yang di-Pertua Negeri Melaka',
+  'Maulidur Rasul', 'Hari Kebangsaan', 'Hari Malaysia', 'Cuti Hari Keputeraan Sultan Kelantan',
+  'Hari Jadi Yang di-Pertua Negeri Sarawak', 'Cuti Hari Keputeraan Sultan Perak',
+  'Cuti Hari Keputeraan Sultan Selangor', 'Hari Natal', 'Hari Krismas',
+];
+const ACTIVITY = 'Hari Aktiviti (Sabtu/Ahad bekerja)';
+const OTHER = 'Lain-lain';
+const MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+
+function isoDate(year: number, month: number, day: number) { return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`; }
+function weekday(date: string) { return new Date(`${date}T00:00:00Z`).getUTCDay(); }
+
+type Props = { national: boolean };
+
+export function CalendarManager({ national }: Props) {
+  const [year, setYear] = useState(new Date().getFullYear());
+  const [entries, setEntries] = useState<CalendarEntry[]>([]);
+  const [selected, setSelected] = useState<CalendarEntry | null>(null);
+  const [form, setForm] = useState({ calendar_date: '', end_date: '', holiday_type: HOLIDAY_TYPES[0], description: '' });
+  const [message, setMessage] = useState('');
+
+  const load = () => getCalendar(year).then((data) => setEntries(data.calendar)).catch((error) => setMessage(error.message));
+  useEffect(() => { void load(); }, [year]);
+
+  // Entri sekolah mengatasi entri Kementerian pada tarikh yang sama.
+  const byDate = useMemo(() => {
+    const map = new Map<string, CalendarEntry>();
+    for (const entry of entries) {
+      const current = map.get(entry.calendar_date);
+      if (!current || (entry.school_id && !current.school_id)) map.set(entry.calendar_date, entry);
+    }
+    return map;
+  }, [entries]);
+
+  const isReadOnly = (entry: CalendarEntry | null) => !national && !!entry && !entry.school_id;
+  const isActivity = form.holiday_type === ACTIVITY;
+
+  const selectDate = (date: string) => {
+    const existing = byDate.get(date) || null;
+    setSelected(existing);
+    setForm({
+      calendar_date: date,
+      end_date: '',
+      holiday_type: existing ? (existing.is_working_day ? ACTIVITY : (existing.holiday_type || OTHER)) : HOLIDAY_TYPES[0],
+      description: existing?.description || '',
+    });
+    setMessage('');
+  };
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (isReadOnly(selected)) { setMessage('Cuti Kementerian hanya boleh diubah oleh super admin.'); return; }
+    try {
+      await saveCalendarEntry({
+        calendar_date: form.calendar_date,
+        end_date: form.end_date || undefined,
+        holiday_type: isActivity ? null : form.holiday_type,
+        description: form.description,
+        day_type: isActivity ? 'event_day' : (national ? 'public_holiday' : 'school_holiday'),
+        is_working_day: isActivity,
+      });
+      setMessage('Tarikh berjaya disimpan.');
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Gagal menyimpan tarikh.'); }
+  };
+
+  const remove = async () => {
+    if (!form.calendar_date || isReadOnly(selected) || !confirm('Padam tetapan tarikh ini?')) return;
+    await deleteCalendarEntry(form.calendar_date, form.end_date || undefined);
+    setSelected(null);
+    setMessage('Tetapan tarikh dipadam.');
+    await load();
+  };
+
+  const cellClass = (date: string) => {
+    const entry = byDate.get(date);
+    if (entry) {
+      if (entry.is_working_day) return 'bg-blue-100 text-blue-800';
+      return entry.school_id ? 'bg-orange-200 text-orange-900' : 'bg-red-200 text-red-800';
+    }
+    const dow = weekday(date);
+    return dow === 0 || dow === 6 ? 'bg-gray-200 text-gray-600' : 'bg-green-100 text-green-800';
+  };
+
+  return <div className="p-4 lg:p-8 space-y-6">
+    <p className="text-sm text-gray-600">
+      {national
+        ? 'Tetapkan cuti Kementerian Pendidikan Malaysia untuk semua sekolah.'
+        : 'Cuti Kementerian (merah) ditetapkan oleh super admin. Anda boleh menambah cuti sekolah (jingga) atau hari aktiviti (biru).'}
+      {' '}Ahad ialah cuti hujung minggu; Sabtu dikira cuti kecuali ditetapkan sebagai hari aktiviti.
+    </p>
+    <div className="flex items-center justify-between"><Button variant="outline" size="sm" onClick={() => setYear((value) => value - 1)}><ChevronLeft className="h-4 w-4" /></Button><h2 className="text-xl font-semibold">TAKWIM {year}</h2><Button variant="outline" size="sm" onClick={() => setYear((value) => value + 1)}><ChevronRight className="h-4 w-4" /></Button></div>
+    <div className="grid gap-4 xl:grid-cols-3">{MONTHS.map((month, monthIndex) => {
+      const days = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+      const first = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
+      return <Card key={month}><CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><CalendarDays className="h-4 w-4" />{month}</CardTitle></CardHeader><CardContent>
+        <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-gray-400 mb-1">{['A', 'I', 'S', 'R', 'K', 'J', 'S'].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
+        <div className="grid grid-cols-7 gap-1">{Array.from({ length: first }).map((_, index) => <span key={`empty-${index}`} />)}
+          {Array.from({ length: days }, (_, index) => {
+            const date = isoDate(year, monthIndex, index + 1);
+            return <button type="button" key={date} title={byDate.get(date)?.holiday_type || byDate.get(date)?.description || ''} onClick={() => selectDate(date)} className={`h-8 rounded text-xs ${cellClass(date)} ${form.calendar_date === date ? 'ring-2 ring-primary' : ''}`}>{index + 1}</button>;
+          })}
+        </div></CardContent></Card>;
+    })}</div>
+    <Card><CardHeader><CardTitle>{national ? 'Tetapkan Cuti Kementerian' : 'Tetapkan Cuti Sekolah'}</CardTitle></CardHeader><CardContent>
+      <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
+        <div><label className="text-sm font-medium">Tarikh mula</label><Input type="date" value={form.calendar_date} onChange={(e) => selectDate(e.target.value)} required /></div>
+        <div><label className="text-sm font-medium">Tarikh akhir (kosongkan jika sehari)</label><Input type="date" value={form.end_date} min={form.calendar_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} /></div>
+        <div><label className="text-sm font-medium">Jenis cuti</label><select value={form.holiday_type} onChange={(e) => setForm({ ...form, holiday_type: e.target.value })} className="mt-1 flex h-10 w-full rounded-lg border px-3 text-sm">
+          {HOLIDAY_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+          <option value={OTHER}>{OTHER}</option>
+          <option value={ACTIVITY}>{ACTIVITY}</option>
+        </select></div>
+        <div><label className="text-sm font-medium">Catatan</label><Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Contoh: Cuti peristiwa" /></div>
+        {isReadOnly(selected) && <p className="md:col-span-2 text-sm text-red-700">Tarikh ini ialah cuti Kementerian dan tidak boleh diubah di sini.</p>}
+        <div className="flex gap-2 md:col-span-2"><Button type="submit" disabled={isReadOnly(selected)}><Save className="h-4 w-4" /> Simpan</Button>{selected && !isReadOnly(selected) && <Button type="button" variant="outline" onClick={remove}><Trash2 className="h-4 w-4" /> Padam</Button>}</div>
+      </form>
+      {message && <p className="mt-4 rounded-lg border border-primary/20 bg-primary-50 p-3 text-sm">{message}</p>}
+    </CardContent></Card>
+  </div>;
+}

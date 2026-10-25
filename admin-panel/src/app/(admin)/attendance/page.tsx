@@ -150,6 +150,7 @@ export default function AttendancePage() {
               <option value="hadir">Hadir</option>
               <option value="lewat">Lewat</option>
               <option value="luar_radius">Luar Radius</option>
+              <option value="awal">Keluar Awal</option>
             </select>
             <select value={kategoriFilter} onChange={(e) => setKategoriFilter(e.target.value)} className="h-10 rounded-lg border px-3 text-sm">
               <option value="">Semua Kategori</option>
@@ -223,6 +224,7 @@ export default function AttendancePage() {
                     <option value="hadir">Hadir</option>
                     <option value="lewat">Lewat</option>
                     <option value="luar_radius">Luar Radius</option>
+                    <option value="awal">Keluar Awal</option>
                   </select>
                 </div>
                 <div>

@@ -7,6 +7,7 @@ const SatriaTeacherDashboard = {
     lewat: () => SatriaIcons.clock(16),
     belum: () => SatriaIcons.circleDashed(16),
     luar: () => SatriaIcons.xCircle(16),
+    awal: () => SatriaIcons.xCircle(16),
   },
 
   mountIcons() {
@@ -88,6 +89,18 @@ const SatriaTeacherDashboard = {
     return [];
   },
 
+  renderHoliday(day) {
+    const el = document.getElementById('holiday-banner');
+    if (!el) return;
+    if (!day?.holiday) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = day.detail ? `Cuti: ${day.name} — ${day.detail}` : `Cuti: ${day.name}`;
+  },
+
   renderTodayRecords(records) {
     const container = document.getElementById('today-records');
     if (!container) return;
@@ -137,7 +150,11 @@ const SatriaTeacherDashboard = {
       }
     }
 
+    if (!cacheOnly && window.SatriaHoliday) {
+      await this.safe(() => window.SatriaHoliday.load(user.school_id), 5000);
+    }
     const status = await SatriaPunch.getTodayStatus(user.id, { cacheOnly });
+    this.renderHoliday(status.holiday);
     const pill = document.getElementById('status-pill');
     const icon = document.getElementById('status-icon');
     const label = document.getElementById('status-label');
