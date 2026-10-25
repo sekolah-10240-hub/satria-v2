@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { adminRequest } from '@/lib/account-requests-api';
-import { clearAdminSchoolContext, getAdminUser, logoutAdmin, setAdminSchoolContext } from '@/lib/auth';
-import { ArrowRight, Building2, ClipboardCheck, LogOut, Pencil, ShieldCheck, Check, X } from 'lucide-react';
+import { clearAdminSchoolContext, getAdminUser, setAdminSchoolContext } from '@/lib/auth';
+import { ArrowRight, Building2, ClipboardCheck, Pencil, Check, X } from 'lucide-react';
 
 type School = { id: string; name: string; status: string };
 type Request = { id: string; status: string };
@@ -14,6 +14,7 @@ type RegistrationMode = { require_approval: boolean };
 
 export default function SuperAdminHome() {
   const router = useRouter();
+  const section = useSearchParams().get('section');
   const [schools, setSchools] = useState<School[]>([]);
   const [users, setUsers] = useState<SchoolUser[]>([]);
   const [pending, setPending] = useState(0);
@@ -23,7 +24,6 @@ export default function SuperAdminHome() {
   const [selectedSchool, setSelectedSchool] = useState('');
   const [schoolFilter, setSchoolFilter] = useState('all');
   const [saving, setSaving] = useState(false);
-  const [showSchoolPicker, setShowSchoolPicker] = useState(false);
   const [requireApproval, setRequireApproval] = useState(true);
   const [savingApprovalMode, setSavingApprovalMode] = useState(false);
   const [approvalModeMessage, setApprovalModeMessage] = useState('');
@@ -43,7 +43,6 @@ export default function SuperAdminHome() {
     clearAdminSchoolContext();
     loadSummary().catch(err => setError(err instanceof Error ? err.message : 'Gagal memuatkan ringkasan.'));
   }, [loadSummary]);
-  function signOut() { logoutAdmin(); router.replace('/super-admin/login'); }
   function openSchoolDashboard(school: School) {
     setAdminSchoolContext({ id: school.id, name: school.name });
     router.push('/dashboard');
@@ -88,11 +87,8 @@ export default function SuperAdminHome() {
   const active = schools.filter(school => school.status === 'active').length;
   const filteredUsers = schoolFilter === 'all' ? users : users.filter(account => account.school_id === schoolFilter);
   return <main className="min-h-screen bg-slate-50">
-    <header className="flex items-center justify-between bg-slate-950 px-6 py-4 text-white">
-      <div className="flex items-center gap-3"><ShieldCheck className="h-7 w-7 text-indigo-300" /><div><p className="font-semibold">SATRIA Super Admin</p><p className="text-xs text-slate-300">Portal kawalan semua sekolah</p></div></div>
-      <div className="flex items-center gap-4"><span className="hidden text-sm sm:inline">{user?.nama}</span><Button variant="outline" className="border-slate-600 bg-transparent text-white hover:bg-slate-800" onClick={signOut}><LogOut className="mr-2 h-4 w-4" />Log keluar</Button></div>
-    </header>
     <div className="mx-auto max-w-6xl space-y-8 p-6">
+      {!section && <>
       <section><h1 className="text-2xl font-bold text-slate-900">Selamat datang, {user?.nama || 'Super Admin'}</h1><p className="mt-1 text-slate-600">Semak pendaftaran dan status akses sekolah SATRIA.</p></section>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
       <section className="grid gap-4 sm:grid-cols-3">
@@ -100,6 +96,8 @@ export default function SuperAdminHome() {
         <div className="rounded-xl border bg-white p-5"><Building2 className="mb-3 h-6 w-6 text-green-700" /><p className="text-sm text-slate-500">Sekolah aktif</p><p className="text-3xl font-bold">{active}</p></div>
         <div className="rounded-xl border bg-white p-5"><ClipboardCheck className="mb-3 h-6 w-6 text-amber-700" /><p className="text-sm text-slate-500">Permohonan menunggu</p><p className="text-3xl font-bold">{pending}</p></div>
       </section>
+      </>}
+      {section === 'pendaftaran' && <>
       <section className="rounded-xl border bg-white p-6">
         <h2 className="text-lg font-semibold">Kelulusan pendaftaran Admin Sistem</h2>
         <p className="mt-1 text-sm text-slate-600">Tetapan ini hanya mengubah permohonan baharu. Permohonan yang sedang menunggu tidak akan diluluskan secara automatik.</p>
@@ -122,22 +120,14 @@ export default function SuperAdminHome() {
         </div>
         {approvalModeMessage && <p role="status" className="mt-3 text-sm text-green-700">{approvalModeMessage}</p>}
       </section>
-      <section className="rounded-xl border bg-white p-6">
-        <h2 className="text-lg font-semibold">Tindakan Super Admin</h2>
-        <p className="mt-1 text-sm text-slate-600">Pilih sekolah untuk membuka dashboard dengan data sekolah itu sahaja.</p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Button onClick={() => setShowSchoolPicker(true)}>Buka Admin Sistem</Button>
-          <Button variant="outline" onClick={() => router.push('/super-admin/schools')}>Pengurusan sekolah</Button>
-          <Button variant="outline" onClick={() => router.push('/super-admin/calendar')}>Takwim Cuti Kementerian</Button>
-        </div>
-      </section>
-      {showSchoolPicker && <section className="space-y-4 rounded-xl border bg-white p-6">
+      </>}
+      {section === 'sekolah' && <>
+      <section className="space-y-4 rounded-xl border bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Pilih sekolah</h2>
             <p className="mt-1 text-sm text-slate-600">Pilih satu sekolah untuk masuk ke dashboard sekolah tersebut.</p>
           </div>
-          <Button variant="outline" onClick={() => setShowSchoolPicker(false)}>Kembali</Button>
         </div>
         <div className="divide-y overflow-hidden rounded-lg border bg-white">
           {schools.filter(school => school.status === 'active').map(school => <button
@@ -155,7 +145,9 @@ export default function SuperAdminHome() {
           </button>)}
           {!schools.some(school => school.status === 'active') && <p className="p-4 text-sm text-slate-600">Tiada sekolah aktif untuk dibuka.</p>}
         </div>
-      </section>}
+      </section>
+      </>}
+      {section === 'pengguna' && <>
       <section className="rounded-xl border bg-white p-6">
         <h2 className="text-lg font-semibold">Pengguna mengikut sekolah</h2>
         <p className="mt-1 text-sm text-slate-600">Nama sekolah dipaparkan berdasarkan sekolah yang dipautkan. Gunakan butang edit untuk mengemas kini maklumat pengguna atau menukar sekolahnya.</p>
@@ -186,6 +178,7 @@ export default function SuperAdminHome() {
           {filteredUsers.length === 0 && !error && <p className="py-6 text-center text-slate-500">{users.length === 0 ? 'Tiada data pengguna.' : 'Tiada pengguna untuk sekolah yang dipilih.'}</p>}
         </div>
       </section>
+      </>}
     </div>
   </main>;
 }

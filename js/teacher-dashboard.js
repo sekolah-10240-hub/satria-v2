@@ -99,7 +99,7 @@ const SatriaTeacherDashboard = {
       return;
     }
     el.hidden = false;
-    el.textContent = day.detail ? `Cuti: ${day.name} — ${day.detail}` : `Cuti: ${day.name}`;
+    el.textContent = day.kind === 'leave' ? day.text : (day.detail ? `Cuti: ${day.name} — ${day.detail}` : `Cuti: ${day.name}`);
   },
 
   renderTodayRecords(records) {
@@ -151,8 +151,9 @@ const SatriaTeacherDashboard = {
       }
     }
 
-    if (!cacheOnly && window.SatriaHoliday) {
-      await this.safe(() => window.SatriaHoliday.load(user.school_id), 5000);
+    if (!cacheOnly) {
+      if (window.SatriaHoliday) await this.safe(() => window.SatriaHoliday.load(user.school_id), 5000);
+      if (window.SatriaLeave) await this.safe(() => window.SatriaLeave.syncCache(user.id), 5000);
     }
     const status = await SatriaPunch.getTodayStatus(user.id, { cacheOnly });
     this.renderHoliday(status.holiday);

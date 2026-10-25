@@ -41,6 +41,7 @@ const SatriaPunch = {
     // supaya tetap ada offline walaupun konteks penuh gagal dibentuk.
     this.getTodayStatus(user.id).catch(() => {});
     window.SatriaHoliday?.load(user.school_id).catch(() => {});
+    window.SatriaLeave?.syncCache(user.id).catch(() => {});
     satriaDB.getActiveLocationsForOfflinePunch().then(({ data }) => {
       if (data?.length) {
         SatriaOfflinePunch.setCache(`locations:${user.id}`, data).catch(() => {});
@@ -97,9 +98,9 @@ const SatriaPunch = {
     const user = SatriaAuth.getUser();
     if (!user) throw new Error('Sila log masuk terlebih dahulu.');
 
-    if (punchType === 'masuk_sekolah' && window.SatriaHoliday) {
-      const day = window.SatriaHoliday.getTodayFromCache(user.school_id);
-      if (day.holiday) throw new Error(`Hari ini cuti: ${day.name}. Punch masuk tidak dibenarkan.`);
+    const blocker = this.getBlocker(user);
+    if (blocker && (blocker.kind === 'leave' || punchType === 'masuk_sekolah')) {
+      throw new Error(`${blocker.text}. Punch tidak dibenarkan.`);
     }
 
     const deviceId = SatriaUtils.generateDeviceId();
@@ -545,11 +546,11 @@ const SatriaPunch = {
       }
     }
 
-    const holiday = window.SatriaHoliday?.getTodayFromCache(SatriaAuth.getUser()?.school_id) || null;
-    if (!hasMasuk && holiday?.holiday) {
+    const holiday = this.getBlocker(SatriaAuth.getUser());
+    if (!hasMasuk && holiday) {
       status = 'cuti';
-      label = 'Hari Cuti';
-      heroLabel = 'Hari Cuti';
+      label = holiday.kind === 'leave' ? holiday.name : 'Hari Cuti';
+      heroLabel = label;
     }
 
     return {
@@ -579,6 +580,19 @@ const SatriaPunch = {
       || settings[`${prefix}_masa_keluar`]
       || (prefix === 'akp' ? '17:00:00' : '13:45:00');
     return String(value).slice(0, 5);
+  },
+
+  /** Sebab punch disekat hari ini: cuti/tugas rasmi guru dahulu, kemudian cuti kalendar. */
+  getBlocker(user) {
+    if (!user) return null;
+    const leave = window.SatriaLeave?.getActiveFromCache(user.id);
+    if (leave) {
+      const name = SatriaUtils.leaveTypeLabel(leave.jenis);
+      return { holiday: true, kind: 'leave', name, text: `Status hari ini: ${name}` };
+    }
+    const day = window.SatriaHoliday?.getTodayFromCache(user.school_id);
+    if (day?.holiday) return { ...day, kind: 'holiday', text: `Hari ini cuti: ${day.name}` };
+    return null;
   },
 
   /** Punch keluar sebelum masa keluar yang ditetapkan */
@@ -621,7 +635,7 @@ const SatriaPunch = {
             : `Waktu keluar hari ini: ${exit}. Sila punch keluar sebelum pulang`;
         });
       } else if (holiday) {
-        hint.textContent = `Hari ini cuti: ${state.holiday.name}. Punch masuk tidak dibenarkan`;
+        hint.textContent = `${state.holiday.text}. Punch tidak dibenarkan`;
       } else {
         hint.textContent = 'Sila punch masuk untuk merekod kehadiran';
       }

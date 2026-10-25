@@ -178,6 +178,30 @@ const SatriaLeave = {
     `).join('');
   },
 
+  cacheKey(userId) {
+    return `satria:leave:${userId}`;
+  },
+
+  /** Simpan rekod cuti/tugas rasmi dalam peranti supaya sekatan punch berfungsi tanpa internet. */
+  async syncCache(userId) {
+    const records = await satriaDB.getLeaveRecordsByUser(userId);
+    try {
+      localStorage.setItem(this.cacheKey(userId), JSON.stringify(
+        records.map((r) => ({ jenis: r.jenis, tarikh_mula: r.tarikh_mula, tarikh_tamat: r.tarikh_tamat, sebab: r.sebab }))
+      ));
+    } catch { /* storan penuh */ }
+    return records;
+  },
+
+  getActiveFromCache(userId, today = SatriaUtils.getToday()) {
+    try {
+      const list = JSON.parse(localStorage.getItem(this.cacheKey(userId)) || '[]');
+      return list.find((r) => r.tarikh_mula <= today && r.tarikh_tamat >= today) || null;
+    } catch {
+      return null;
+    }
+  },
+
   async loadAndRender(userId, containerId) {
     const records = await satriaDB.getLeaveRecordsByUser(userId);
     const el = document.getElementById(containerId);

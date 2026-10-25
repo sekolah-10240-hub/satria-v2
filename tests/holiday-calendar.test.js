@@ -13,7 +13,7 @@ function load(file, extra = {}) {
     ...extra,
   };
   context.window.localStorage = context.localStorage;
-  vm.runInNewContext(`${code}\nthis.__m = ${file.includes('holiday') ? 'SatriaHoliday' : 'SatriaPunch'};`, context);
+  vm.runInNewContext(`${code}\nthis.__m = ${file.includes('holiday') ? 'SatriaHoliday' : file.includes('leave') ? 'SatriaLeave' : 'SatriaPunch'};`, context);
   return { mod: context.__m, context, store };
 }
 
@@ -103,4 +103,25 @@ test('holiday without punch shows "Hari Cuti" instead of "Belum Punch"', async (
   const state = await env.mod.getTodayStatus('u1', { cacheOnly: true });
   assert.equal(state.status, 'cuti');
   assert.equal(state.heroLabel, 'Hari Cuti');
+});
+
+test('active leave or official duty replaces "Belum Punch" and blocks both punches', async () => {
+  const leaveEnv = load('js/leave.js');
+  leaveEnv.store['satria:leave:u1'] = JSON.stringify([
+    { jenis: 'cuti_sakit', tarikh_mula: '2026-10-24', tarikh_tamat: '2026-10-26' },
+    { jenis: 'kursus', tarikh_mula: '2026-11-01', tarikh_tamat: '2026-11-02' },
+  ]);
+  assert.equal(leaveEnv.mod.getActiveFromCache('u1', '2026-10-25').jenis, 'cuti_sakit');
+  assert.equal(leaveEnv.mod.getActiveFromCache('u1', '2026-10-27'), null);
+
+  const env = load('js/punch.js', { navigator: { onLine: false } });
+  env.context.SatriaUtils = { getToday: () => '2026-10-25', formatMasa: (m) => m, leaveTypeLabel: () => 'Cuti Sakit' };
+  env.context.SatriaAuth = { getUser: () => ({ id: 'u1', school_id: SCHOOL }) };
+  env.context.SatriaOfflinePunch = { getCache: async () => null, getPending: async () => [] };
+  env.context.window.SatriaLeave = { getActiveFromCache: () => ({ jenis: 'cuti_sakit' }) };
+  const state = await env.mod.getTodayStatus('u1', { cacheOnly: true });
+  assert.equal(state.status, 'cuti');
+  assert.equal(state.heroLabel, 'Cuti Sakit');
+  await assert.rejects(() => env.mod._execute('masuk_sekolah'), /Cuti Sakit/);
+  await assert.rejects(() => env.mod._execute('keluar_sekolah'), /Cuti Sakit/);
 });
