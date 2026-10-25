@@ -8,6 +8,7 @@ const SatriaTeacherDashboard = {
     belum: () => SatriaIcons.circleDashed(16),
     luar: () => SatriaIcons.xCircle(16),
     awal: () => SatriaIcons.xCircle(16),
+    cuti: () => SatriaIcons.circleDashed(16),
   },
 
   mountIcons() {

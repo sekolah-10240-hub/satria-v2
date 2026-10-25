@@ -93,3 +93,14 @@ test('punch in is rejected on a cached holiday before any network call', async (
   context.SatriaAuth = { getUser: () => ({ id: 'u1', school_id: SCHOOL }) };
   await assert.rejects(() => mod._execute('masuk_sekolah'), /Hari ini cuti: Hari Kebangsaan/);
 });
+
+test('holiday without punch shows "Hari Cuti" instead of "Belum Punch"', async () => {
+  const env = load('js/punch.js', { navigator: { onLine: false } });
+  env.context.SatriaUtils = { getToday: () => '2026-10-25', formatMasa: (m) => m };
+  env.context.SatriaAuth = { getUser: () => ({ id: 'u1', school_id: SCHOOL }) };
+  env.context.SatriaOfflinePunch = { getCache: async () => null, getPending: async () => [] };
+  env.context.window.SatriaHoliday = { getTodayFromCache: () => ({ holiday: true, name: 'Cuti Hujung Minggu (Ahad)' }) };
+  const state = await env.mod.getTodayStatus('u1', { cacheOnly: true });
+  assert.equal(state.status, 'cuti');
+  assert.equal(state.heroLabel, 'Hari Cuti');
+});

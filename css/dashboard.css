@@ -743,6 +743,7 @@
 .status-pill.lewat { background: rgba(255, 243, 205, 0.95); color: #7c4a03; }
 .status-pill.belum { background: rgba(255, 255, 255, 0.92); color: #4a5568; }
 .status-pill.luar { background: rgba(253, 232, 228, 0.95); color: #9b2226; }
+.status-pill.cuti { background: rgba(219, 234, 254, 0.95); color: #1e3a8a; }
 .status-pill.awal { background: #d62828; color: #fff; }
 
 .holiday-banner {

@@ -545,6 +545,13 @@ const SatriaPunch = {
       }
     }
 
+    const holiday = window.SatriaHoliday?.getTodayFromCache(SatriaAuth.getUser()?.school_id) || null;
+    if (!hasMasuk && holiday?.holiday) {
+      status = 'cuti';
+      label = 'Hari Cuti';
+      heroLabel = 'Hari Cuti';
+    }
+
     return {
       status,
       label,
@@ -554,7 +561,7 @@ const SatriaPunch = {
       hasKeluar,
       masukTime,
       keluarTime,
-      holiday: window.SatriaHoliday?.getTodayFromCache(SatriaAuth.getUser()?.school_id) || null,
+      holiday,
     };
   },
 
