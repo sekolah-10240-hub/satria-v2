@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Save, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Download, Save, Trash2, Upload } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { deleteCalendarEntry, getCalendar, saveCalendarEntry, type CalendarEntry } from '@/lib/reminder-api';
+import { parseHolidayImport, type ImportRow } from '@/lib/calendar-import';
+import { deleteCalendarEntry, importCalendarBulk, getCalendar, saveCalendarEntry, type CalendarEntry } from '@/lib/reminder-api';
 
 export const HOLIDAY_TYPES = [
   'Cuti Tahun Baru', 'Hari Keputeraan YDPB Negeri Sembilan', 'Israk dan Mikraj', 'Hari Thaipusam',
@@ -35,6 +36,9 @@ export function CalendarManager({ national }: Props) {
   const [selected, setSelected] = useState<CalendarEntry | null>(null);
   const [form, setForm] = useState({ calendar_date: '', end_date: '', holiday_type: HOLIDAY_TYPES[0], description: '' });
   const [message, setMessage] = useState('');
+  const [importRows, setImportRows] = useState<ImportRow[]>([]);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [importing, setImporting] = useState(false);
 
   const load = () => getCalendar(year).then((data) => setEntries(data.calendar)).catch((error) => setMessage(error.message));
   useEffect(() => { void load(); }, [year]);
@@ -89,6 +93,27 @@ export function CalendarManager({ national }: Props) {
     await load();
   };
 
+  const onImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const result = parseHolidayImport(await file.text(), [...HOLIDAY_TYPES, OTHER]);
+    setImportRows(result.rows);
+    setImportErrors(result.errors);
+    setMessage('');
+  };
+
+  const confirmImport = async () => {
+    setImporting(true);
+    try {
+      const result = await importCalendarBulk(importRows.map((row) => ({ start: row.start, end: row.end, holiday_type: row.holiday_type, description: row.description, is_working_day: row.is_working_day })));
+      setMessage(`Import berjaya: ${result.rows} baris (${result.days} hari).`);
+      setImportRows([]);
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Import gagal.'); }
+    finally { setImporting(false); }
+  };
+
   const cellClass = (date: string) => {
     const entry = byDate.get(date);
     if (entry) {
@@ -119,6 +144,19 @@ export function CalendarManager({ national }: Props) {
           })}
         </div></CardContent></Card>;
     })}</div>
+    {national && <Card><CardHeader><CardTitle>Import Cuti</CardTitle></CardHeader><CardContent className="space-y-3">
+      <p className="text-sm text-gray-600">Muat naik fail teks (.txt atau .csv) mengikut format contoh. Semak pratonton sebelum mengesahkan.</p>
+      <div className="flex flex-wrap gap-2">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white"><Upload className="h-4 w-4" />Import Cuti<input type="file" accept=".txt,.csv,text/plain,text/csv" className="hidden" onChange={onImportFile} /></label>
+        <a href="/format-import-cuti.txt" download="format-import-cuti.txt" className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium"><Download className="h-4 w-4" />Muat turun format contoh</a>
+      </div>
+      {importErrors.length > 0 && <ul className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{importErrors.slice(0, 20).map((error) => <li key={error}>{error}</li>)}{importErrors.length > 20 && <li>…dan {importErrors.length - 20} ralat lagi</li>}</ul>}
+      {importRows.length > 0 && <div className="space-y-2">
+        <p className="text-sm font-medium">{importRows.length} baris sedia diimport{importErrors.length > 0 ? ' (baris bermasalah dilangkau)' : ''}:</p>
+        <div className="max-h-64 overflow-auto rounded-lg border"><table className="w-full text-left text-sm"><thead className="bg-gray-50"><tr><th className="p-2">Mula</th><th className="p-2">Akhir</th><th className="p-2">Jenis</th><th className="p-2">Catatan</th></tr></thead><tbody>{importRows.map((row) => <tr key={row.line} className="border-t"><td className="p-2">{row.start}</td><td className="p-2">{row.end}</td><td className="p-2">{row.holiday_type}</td><td className="p-2">{row.description}</td></tr>)}</tbody></table></div>
+        <div className="flex gap-2"><Button type="button" onClick={confirmImport} disabled={importing}>{importing ? 'Mengimport…' : 'Sahkan import'}</Button><Button type="button" variant="outline" onClick={() => { setImportRows([]); setImportErrors([]); }}>Batal</Button></div>
+      </div>}
+    </CardContent></Card>}
     <Card><CardHeader><CardTitle>{national ? 'Tetapkan Cuti Kementerian' : 'Tetapkan Cuti Sekolah'}</CardTitle></CardHeader><CardContent>
       <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
         <div><label className="text-sm font-medium">Tarikh mula</label><Input type="date" value={form.calendar_date} onChange={(e) => selectDate(e.target.value)} required /></div>

@@ -51,3 +51,4 @@ export const testReminder = (user_id: string) => request<{ ok: boolean }>('/api/
 export const getCalendar = (year: number) => request<{ calendar: CalendarEntry[] }>(`/api/admin/calendar?year=${year}`);
 export const saveCalendarEntry = (entry: Partial<CalendarEntry> & { end_date?: string; calendar_date: string; day_type: string; is_working_day: boolean }) => request<{ ok: boolean }>('/api/admin/calendar', { method: 'PUT', body: JSON.stringify(entry) });
 export const deleteCalendarEntry = (calendar_date: string, end_date?: string) => request<{ ok: boolean }>('/api/admin/calendar', { method: 'DELETE', body: JSON.stringify({ calendar_date, end_date }) });
+export const importCalendarBulk = (entries: { start: string; end: string; holiday_type: string; description: string; is_working_day: boolean }[]) => request<{ ok: boolean; rows: number; days: number }>('/api/admin/calendar', { method: 'POST', body: JSON.stringify({ action: 'bulk-import', entries }) });

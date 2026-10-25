@@ -21,6 +21,52 @@ module.exports = async (req, res) => {
       return json(res, 200, { calendar });
     }
     const body = parseBody(req);
+    if (req.method === 'POST' && body.action === 'bulk-import') {
+      if (scoped) return json(res, 403, { error: 'Import pukal hanya untuk Super Admin.' });
+      const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+      const entries = Array.isArray(body.entries) ? body.entries : [];
+      if (!entries.length || entries.length > 500) return json(res, 400, { error: 'Bilangan baris mesti antara 1 dan 500.' });
+      const byDate = new Map();
+      for (const [index, entry] of entries.entries()) {
+        const start = entry?.start;
+        const end = entry?.end || entry?.start;
+        const valid = dateRe.test(start) && dateRe.test(end)
+          && new Date(`${start}T00:00:00Z`).toISOString().slice(0, 10) === start
+          && new Date(`${end}T00:00:00Z`).toISOString().slice(0, 10) === end && end >= start;
+        if (!valid) return json(res, 400, { error: `Baris ${index + 1}: tarikh tidak sah.` });
+        const type = String(entry.holiday_type || '').trim().slice(0, 120);
+        if (!type) return json(res, 400, { error: `Baris ${index + 1}: jenis cuti diperlukan.` });
+        const working = Boolean(entry.is_working_day);
+        const cursor = new Date(`${start}T00:00:00Z`);
+        const last = new Date(`${end}T00:00:00Z`);
+        while (cursor <= last) {
+          if (byDate.size >= 2000) return json(res, 400, { error: 'Jumlah hari melebihi had 2000.' });
+          byDate.set(cursor.toISOString().slice(0, 10), {
+            calendar_date: cursor.toISOString().slice(0, 10),
+            day_type: working ? 'event_day' : 'public_holiday',
+            is_working_day: working,
+            holiday_type: working ? null : type,
+            description: String(entry.description || (working ? type : '')).trim().slice(0, 500) || null,
+            updated_by: admin.id,
+            updated_at: new Date().toISOString(),
+            school_id: null,
+          });
+          cursor.setUTCDate(cursor.getUTCDate() + 1);
+        }
+      }
+      const rows = [...byDate.values()];
+      for (let i = 0; i < rows.length; i += 200) {
+        const chunk = rows.slice(i, i + 200);
+        await supabaseRequest(`school_calendar?calendar_date=in.(${chunk.map((r) => r.calendar_date).join(',')})&school_id=is.null`, { method: 'DELETE' });
+        await supabaseRequest('school_calendar', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(chunk) });
+      }
+      await supabaseRequest('audit_logs', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ user_id: admin.id, aktiviti: 'Import pukal cuti Kementerian', metadata: { baris: entries.length, hari: rows.length } }),
+      });
+      return json(res, 200, { ok: true, rows: entries.length, days: rows.length });
+    }
     const dateRe = /^\d{4}-\d{2}-\d{2}$/;
     const start = body.calendar_date;
     const end = body.end_date || body.calendar_date;
