@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { adminRequest } from '@/lib/account-requests-api';
 import { clearAdminSchoolContext, getAdminUser, setAdminSchoolContext } from '@/lib/auth';
-import { ArrowRight, Building2, ClipboardCheck, Pencil, Check, X } from 'lucide-react';
+import { ArrowRight, Building2, ClipboardCheck, Users, Pencil, Check, X } from 'lucide-react';
 
 type School = { id: string; name: string; status: string };
 type Request = { id: string; status: string };
@@ -91,10 +91,31 @@ export default function SuperAdminHome() {
       {!section && <>
       <section><h1 className="text-2xl font-bold text-slate-900">Selamat datang, {user?.nama || 'Super Admin'}</h1><p className="mt-1 text-slate-600">Semak pendaftaran dan status akses sekolah SATRIA.</p></section>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border bg-white p-5"><Building2 className="mb-3 h-6 w-6 text-indigo-700" /><p className="text-sm text-slate-500">Jumlah sekolah</p><p className="text-3xl font-bold">{schools.length}</p></div>
         <div className="rounded-xl border bg-white p-5"><Building2 className="mb-3 h-6 w-6 text-green-700" /><p className="text-sm text-slate-500">Sekolah aktif</p><p className="text-3xl font-bold">{active}</p></div>
+        <div className="rounded-xl border bg-white p-5"><Users className="mb-3 h-6 w-6 text-sky-700" /><p className="text-sm text-slate-500">Jumlah pengguna</p><p className="text-3xl font-bold">{users.length}</p></div>
         <div className="rounded-xl border bg-white p-5"><ClipboardCheck className="mb-3 h-6 w-6 text-amber-700" /><p className="text-sm text-slate-500">Permohonan menunggu</p><p className="text-3xl font-bold">{pending}</p></div>
+      </section>
+      <section className="rounded-xl border bg-white p-6">
+        <h2 className="text-lg font-semibold">Bilangan pengguna mengikut sekolah</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {schools.map(school => {
+            const members = users.filter(account => account.school_id === school.id);
+            const activeMembers = members.filter(account => account.status === 'aktif').length;
+            return <div key={school.id} className="rounded-lg border bg-slate-50 p-4">
+              <p className="truncate font-medium text-slate-900" title={school.name}>{school.name}</p>
+              <p className="mt-2 text-3xl font-bold text-indigo-800">{members.length}</p>
+              <p className="text-xs text-slate-500">pengguna · {activeMembers} aktif</p>
+            </div>;
+          })}
+          {users.some(account => !account.school_id) && <div className="rounded-lg border border-dashed bg-slate-50 p-4">
+            <p className="font-medium text-slate-900">Tiada sekolah dipautkan</p>
+            <p className="mt-2 text-3xl font-bold text-slate-600">{users.filter(account => !account.school_id).length}</p>
+            <p className="text-xs text-slate-500">pengguna</p>
+          </div>}
+          {schools.length === 0 && <p className="text-sm text-slate-600">Tiada sekolah.</p>}
+        </div>
       </section>
       </>}
       {section === 'pendaftaran' && <>

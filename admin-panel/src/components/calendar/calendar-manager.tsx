@@ -18,6 +18,7 @@ export const HOLIDAY_TYPES = [
   'Maulidur Rasul', 'Hari Kebangsaan', 'Hari Malaysia', 'Cuti Hari Keputeraan Sultan Kelantan',
   'Hari Jadi Yang di-Pertua Negeri Sarawak', 'Cuti Hari Keputeraan Sultan Perak',
   'Cuti Hari Keputeraan Sultan Selangor', 'Hari Natal', 'Hari Krismas',
+  'Cuti Penggal 1', 'Cuti Penggal 2', 'Cuti Penggal 3', 'Cuti Pertengahan Tahun 1', 'Cuti Akhir Tahun',
 ];
 const ACTIVITY = 'Hari Aktiviti (Sabtu/Ahad bekerja)';
 const OTHER = 'Lain-lain';
