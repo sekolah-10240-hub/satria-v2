@@ -1,5 +1,6 @@
 const webpush = require('web-push');
 const { supabaseRequest, json, cors, handleError } = require('./_lib/supabase-admin');
+const { getActiveLeaveUserIds } = require('./_lib/reminder-exclusions');
 
 const TIME_ZONE = 'Asia/Kuala_Lumpur';
 
@@ -77,11 +78,13 @@ async function handleReminders(req, res) {
     if (!targets.length) return json(res, 200, { ok: true, sent: 0, skipped: 'no_users', date: now.date });
 
     const userIds = [...new Set(targets.map(({ user }) => user.id))];
-    const [attendance, subscriptions] = await Promise.all([
+    const [attendance, subscriptions, leaveRecords] = await Promise.all([
       supabaseRequest(`attendance?select=user_id&tarikh=eq.${now.date}&punch_type=eq.masuk_sekolah&user_id=in.(${userIds.join(',')})`),
       supabaseRequest(`push_subscriptions?select=*&enabled=eq.true&user_id=in.(${userIds.join(',')})`),
+      supabaseRequest(`leave_records?select=user_id,jenis,status,tarikh_mula,tarikh_tamat&user_id=in.(${userIds.join(',')})&tarikh_mula=lte.${now.date}&tarikh_tamat=gte.${now.date}`),
     ]);
     const punched = new Set((attendance || []).map((item) => item.user_id));
+    const onLeave = getActiveLeaveUserIds(leaveRecords || [], now.date);
     const subscriptionsByUser = new Map();
     for (const subscription of subscriptions || []) {
       const list = subscriptionsByUser.get(subscription.user_id) || [];
@@ -96,13 +99,14 @@ async function handleReminders(req, res) {
         date: now.date,
         time: now.time,
         recipient_modes: activeSettings.map((item) => item.recipient_mode),
-        eligible_users: targets.filter(({ user }) => !punched.has(user.id) && (subscriptionsByUser.get(user.id) || []).length).length,
+        eligible_users: targets.filter(({ user }) => !punched.has(user.id) && !onLeave.has(user.id) && (subscriptionsByUser.get(user.id) || []).length).length,
       });
     }
 
     let sent = 0;
     for (const { setting, user } of targets) {
       if (punched.has(user.id)) continue;
+      if (onLeave.has(user.id)) continue;
       const userSubscriptions = subscriptionsByUser.get(user.id) || [];
       if (!userSubscriptions.length) continue;
       const claimed = await supabaseRequest('reminder_deliveries?on_conflict=user_id,reminder_date,notification_type', {

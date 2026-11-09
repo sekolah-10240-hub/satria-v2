@@ -8,16 +8,16 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return json(res, 405, { error: 'Method tidak disokong.' });
     const body = req.body && typeof req.body === 'object' ? req.body : JSON.parse(req.body || '{}');
     const clean = String(body.no_kp || '').replace(/\D/g, '');
-    const portal = ['school_admin', 'super_admin'].includes(body.portal) ? body.portal : 'auto';
+    const portal = ['school_admin', 'system_admin', 'super_admin'].includes(body.portal) ? body.portal : 'auto';
     if (clean.length !== 12) return json(res, 400, { error: 'Nombor kad pengenalan tidak sah.' });
     const users = await supabaseRequest(`users?select=id,nama,no_kp,jawatan,role,status,school_admin_access,school_id&no_kp=eq.${encodeURIComponent(clean)}&status=eq.aktif&limit=2`);
     if (users?.length > 1) return json(res, 409, { error: 'No. KP ini dikaitkan dengan lebih daripada satu akaun. Hubungi pentadbir.' });
     const user = users?.[0];
     if (!user) return json(res, 401, { error: 'Akaun pentadbir tidak dijumpai atau tidak aktif.' });
-    const roles = ['admin', 'admin_school', 'school_admin', 'super_admin'];
+    const roles = ['admin', 'admin_school', 'system_admin', 'super_admin'];
     const isSuperAdmin = user?.role === 'super_admin';
     const isSchoolAdmin = user && (
-      ['admin', 'admin_school', 'school_admin'].includes(user.role)
+      ['admin', 'admin_school', 'system_admin'].includes(user.role)
       || user.school_admin_access === true
     );
     if (!roles.includes(user.role) && user.school_admin_access !== true) {
@@ -26,7 +26,7 @@ module.exports = async (req, res) => {
     if (portal === 'super_admin' && !isSuperAdmin) {
       return json(res, 403, { error: 'Akaun ini bukan Super Admin.' });
     }
-    if (portal === 'school_admin' && !isSchoolAdmin) {
+    if (['school_admin', 'system_admin'].includes(portal) && !isSchoolAdmin) {
       return json(res, 403, { error: 'Akaun ini bukan Admin Sistem Sekolah.' });
     }
     if (!isSuperAdmin && !user.school_id) {

@@ -79,7 +79,7 @@ async function requireAdmin(req) {
   }
   const users = await supabaseRequest(`users?select=id,nama,role,status,school_id&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
   const user = users?.[0];
-  if (!user || !['admin', 'school_admin', 'super_admin'].includes(user.role) || user.status !== 'aktif') {
+  if (!user || !['admin', 'system_admin', 'school_admin', 'super_admin'].includes(user.role) || user.status !== 'aktif') {
     const error = new Error('Akses admin diperlukan.');
     error.status = 403;
     throw error;
@@ -123,7 +123,7 @@ async function requireSchoolAdmin(req) {
   const users = await supabaseRequest(`users?select=id,nama,role,status,school_id,school_admin_access&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
   const user = users?.[0];
   const allowed = user && user.status === 'aktif' && (
-    ['admin', 'admin_school', 'school_admin', 'super_admin'].includes(user.role)
+    ['admin', 'admin_school', 'system_admin', 'school_admin', 'super_admin'].includes(user.role)
     || user.school_admin_access === true
   );
   if (!allowed) {

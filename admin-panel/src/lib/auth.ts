@@ -61,7 +61,7 @@ export function clearAdminSession() {
   clearAdminSchoolContext();
 }
 
-export async function loginWithIC(noKp: string, expected: 'school_admin' | 'super_admin' | 'auto' = 'auto'): Promise<AdminUser> {
+export async function loginWithIC(noKp: string, expected: 'school_admin' | 'system_admin' | 'super_admin' | 'auto' = 'auto'): Promise<AdminUser> {
   const clean = noKp.replace(/\D/g, '');
   if (clean.length !== 12) {
     throw new Error('Nombor kad pengenalan mesti 12 digit.');
@@ -85,9 +85,9 @@ export async function loginWithIC(noKp: string, expected: 'school_admin' | 'supe
   if (!response.ok || !result.user || !result.token) throw new Error(result.error || 'Log masuk admin gagal.');
   const allowed = expected === 'super_admin'
     ? result.user.role === 'super_admin'
-    : expected === 'school_admin'
-      ? ['admin', 'admin_school', 'school_admin'].includes(result.user.role) || result.user.school_admin_access === true
-      : ['admin', 'admin_school', 'school_admin', 'super_admin'].includes(result.user.role) || result.user.school_admin_access === true;
+    : expected === 'system_admin' || expected === 'school_admin'
+      ? ['admin', 'admin_school', 'system_admin'].includes(result.user.role) || result.user.school_admin_access === true
+      : ['admin', 'admin_school', 'system_admin', 'super_admin'].includes(result.user.role) || result.user.school_admin_access === true;
   if (!allowed) throw new Error(expected === 'super_admin'
     ? 'Akaun ini bukan Super Admin. Gunakan pautan Admin Sistem.'
     : 'Akaun ini bukan Admin Sistem Sekolah. Gunakan pautan Super Admin.');
@@ -101,7 +101,7 @@ export function logoutAdmin() {
 }
 
 export function isRestrictedSchoolAdminUser(user = getAdminUser()): boolean {
-  return Boolean(user && !['admin', 'school_admin', 'super_admin'].includes(user.role)
+  return Boolean(user && !['admin', 'school_admin', 'system_admin', 'super_admin'].includes(user.role)
     && (user.role === 'admin_school' || user.school_admin_access === true));
 }
 

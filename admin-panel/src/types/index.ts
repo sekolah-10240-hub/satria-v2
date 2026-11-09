@@ -1,5 +1,5 @@
 export type UserKategori = 'guru' | 'akp' | 'pentadbir';
-export type UserRole = 'admin' | 'admin_school' | 'school_admin' | 'super_admin' | 'guru';
+export type UserRole = 'admin' | 'admin_school' | 'system_admin' | 'school_admin' | 'super_admin' | 'guru';
 export type UserStatus = 'aktif' | 'tidak_aktif' | 'arkib';
 
 export interface User {
@@ -86,11 +86,13 @@ export interface WorkSchedule {
 export interface LeaveRecord {
   id: string;
   user_id: string;
-  jenis: 'cuti_rehat_khas' | 'cuti_sakit' | 'cuti_tanpa_rekod' | 'kursus' | 'mesyuarat' | 'tugas_rasmi' | 'aktiviti_luar' | 'lain_lain_urusan';
+  jenis: 'cuti_rehat_khas' | 'cuti_sakit' | 'cuti_tanpa_rekod' | 'kursus' | 'mesyuarat' | 'tugas_rasmi' | 'aktiviti_luar' | 'lain_lain_urusan' | 'cuti_guru_sahaja' | 'cuti_peristiwa_ppd';
   tarikh_mula: string;
   tarikh_tamat: string;
   sebab: string | null;
   status: 'pemakluman';
+  leave_group_id?: string | null;
+  leave_scope?: ('guru' | 'akp' | 'pentadbir')[];
   users?: Pick<User, 'nama' | 'kategori' | 'jawatan' | 'role'>;
 }
 
