@@ -73,10 +73,9 @@ const SatriaBranding = {
 
     if (!logo) return;
 
-    const shortName = settings.school_name ? settings.school_name.slice(0, 12) : 'SATRIA';
     const manifest = {
-      name: settings.school_name ? `SATRIA - ${settings.school_name}` : 'SATRIA - Sistem Kehadiran',
-      short_name: shortName,
+      name: 'SATRIA - Sistem Kehadiran',
+      short_name: 'SATRIA',
       description: 'Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran',
       start_url: '/index.html',
       display: 'standalone',

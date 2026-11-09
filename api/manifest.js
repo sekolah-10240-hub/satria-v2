@@ -21,13 +21,12 @@ module.exports = async (req, res) => {
     ? `${req.headers['x-forwarded-proto']}://${req.headers.host}`
     : `https://${req.headers.host}`;
 
-  let schoolName = null;
   let schoolLogo = null;
   let primaryColor = '#184D47';
 
   try {
     const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/settings?select=school_name,school_logo,primary_color&limit=1`,
+      `${SUPABASE_URL}/rest/v1/settings?select=school_logo,primary_color&limit=1`,
       {
         headers: {
           apikey: SUPABASE_ANON_KEY,
@@ -39,7 +38,6 @@ module.exports = async (req, res) => {
       const rows = await response.json();
       const s = rows[0];
       if (s) {
-        schoolName = s.school_name;
         schoolLogo = s.school_logo;
         primaryColor = s.primary_color || primaryColor;
       }
@@ -50,11 +48,9 @@ module.exports = async (req, res) => {
 
   const icon192 = absIcon(origin, schoolLogo) || `${origin}/assets/icons/icon-192.png`;
   const icon512 = absIcon(origin, schoolLogo) || `${origin}/assets/icons/icon-512.png`;
-  const shortName = schoolName ? schoolName.slice(0, 12) : 'SATRIA';
-
   const manifest = {
-    name: schoolName ? `SATRIA - ${schoolName}` : 'SATRIA - Sistem Kehadiran',
-    short_name: shortName,
+    name: 'SATRIA - Sistem Kehadiran',
+    short_name: 'SATRIA',
     description: 'Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran',
     start_url: '/index.html',
     display: 'standalone',

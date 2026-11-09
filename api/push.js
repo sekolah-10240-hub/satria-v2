@@ -3,6 +3,7 @@ const { supabaseRequest, json, cors, handleError } = require('./_lib/supabase-ad
 const { getActiveLeaveUserIds } = require('./_lib/reminder-exclusions');
 
 const TIME_ZONE = 'Asia/Kuala_Lumpur';
+const MAX_REMINDER_DELAY_MINUTES = 15;
 
 function malaysiaNow() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -59,7 +60,8 @@ async function handleReminders(req, res) {
     const activeSettings = settings.filter((item) => {
       const reminderTime = String(item.reminder_time).slice(0, 5);
       const reminderMinutes = Number(reminderTime.slice(0, 2)) * 60 + Number(reminderTime.slice(3, 5));
-      return reminderMinutes <= currentMinutes;
+      const delayMinutes = currentMinutes - reminderMinutes;
+      return delayMinutes >= 0 && delayMinutes < MAX_REMINDER_DELAY_MINUTES;
     });
     if (!activeSettings.length) return json(res, 200, { ok: true, sent: 0, skipped: 'no_schedule', date: now.date });
 
@@ -117,15 +119,17 @@ async function handleReminders(req, res) {
       if (!claimed?.length) continue;
 
       const message = renderMessage(setting.message, user, String(setting.reminder_time).slice(0, 5), now.date);
+      const isPunchOutReminder = /punch\s*out/i.test(message);
+      const notificationTitle = isPunchOutReminder ? 'Peringatan Punch Out' : 'Peringatan Punch In';
       await supabaseRequest('notifications', {
         method: 'POST',
         headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ user_id: user.id, title: 'Peringatan Punch In', message, type: 'punch_in_reminder' }),
+        body: JSON.stringify({ user_id: user.id, title: notificationTitle, message, type: isPunchOutReminder ? 'punch_out_reminder' : 'punch_in_reminder' }),
       });
 
       for (const subscription of userSubscriptions) {
         try {
-          await webpush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify({ title: 'Peringatan Punch In', body: message }));
+          await webpush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify({ title: notificationTitle, body: message }));
         } catch (error) {
           if (error.statusCode === 404 || error.statusCode === 410) {
             await supabaseRequest(`push_subscriptions?id=eq.${subscription.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ enabled: false }) });
