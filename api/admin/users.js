@@ -3,7 +3,7 @@ const { body, fail, errorResponse } = require('../_lib/account-requests');
 const handleAdminData = require('../_lib/admin-data');
 
 module.exports = async (req, res) => {
-  if (req.query?.data_path !== undefined) return handleAdminData(req, res);
+  if (req.query?.data_path !== undefined || req.query?.path !== undefined) return handleAdminData(req, res);
   cors(req, res);
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
