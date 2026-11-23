@@ -9,7 +9,8 @@ import { ArrowRight, Building2, ClipboardCheck, Users, Pencil, Check, X } from '
 
 type School = { id: string; name: string; status: string };
 type Request = { id: string; status: string };
-type SchoolUser = { id: string; nama: string; role: string; status: string; school_id: string | null };
+type SchoolUser = { id: string; nama: string; role: string; status: string; school_id: string | null; created_at?: string | null };
+type RegistrationSort = 'earliest' | 'latest';
 type RegistrationMode = { require_approval: boolean };
 
 export default function SuperAdminHome() {
@@ -23,6 +24,7 @@ export default function SuperAdminHome() {
   const [editedName, setEditedName] = useState('');
   const [selectedSchool, setSelectedSchool] = useState('');
   const [schoolFilter, setSchoolFilter] = useState('all');
+  const [registrationSort, setRegistrationSort] = useState<RegistrationSort>('earliest');
   const [saving, setSaving] = useState(false);
   const [requireApproval, setRequireApproval] = useState(true);
   const [savingApprovalMode, setSavingApprovalMode] = useState(false);
@@ -86,6 +88,15 @@ export default function SuperAdminHome() {
   }
   const active = schools.filter(school => school.status === 'active').length;
   const filteredUsers = schoolFilter === 'all' ? users : users.filter(account => account.school_id === schoolFilter);
+  const sortedFilteredUsers = [...filteredUsers].sort((a, b) => {
+    const aDate = a.created_at ? Date.parse(a.created_at) : NaN;
+    const bDate = b.created_at ? Date.parse(b.created_at) : NaN;
+    const aHasDate = Number.isFinite(aDate);
+    const bHasDate = Number.isFinite(bDate);
+    if (aHasDate !== bHasDate) return aHasDate ? -1 : 1;
+    if (!aHasDate || aDate === bDate) return a.nama.localeCompare(b.nama);
+    return registrationSort === 'earliest' ? aDate - bDate : bDate - aDate;
+  });
   return <main className="min-h-screen bg-slate-50">
     <div className="mx-auto max-w-6xl space-y-8 p-6">
       {!section && <>
@@ -179,16 +190,22 @@ export default function SuperAdminHome() {
             <option value="">Tiada sekolah dipautkan</option>
             {schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
           </select>
+          <label htmlFor="school-user-registration-sort" className="text-sm font-medium text-slate-700">Susun tarikh daftar</label>
+          <select id="school-user-registration-sort" className="rounded-md border bg-white px-3 py-2 text-sm" value={registrationSort} onChange={event => setRegistrationSort(event.target.value as RegistrationSort)}>
+            <option value="earliest">Terawal dahulu</option>
+            <option value="latest">Terbaru dahulu</option>
+          </select>
           <span className="text-sm text-slate-500">{filteredUsers.length} pengguna</span>
         </div>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead><tr className="border-b text-slate-500"><th className="py-3 pr-4 font-medium">Nama pengguna</th><th className="py-3 pr-4 font-medium">Peranan</th><th className="py-3 pr-4 font-medium">Sekolah</th><th className="py-3 pr-4 font-medium">Status</th><th className="py-3 font-medium">Tindakan</th></tr></thead>
-            <tbody>{filteredUsers.map(account => {
+            <thead><tr className="border-b text-slate-500"><th className="py-3 pr-4 font-medium">Nama pengguna</th><th className="py-3 pr-4 font-medium">Tarikh daftar</th><th className="py-3 pr-4 font-medium">Peranan</th><th className="py-3 pr-4 font-medium">Sekolah</th><th className="py-3 pr-4 font-medium">Status</th><th className="py-3 font-medium">Tindakan</th></tr></thead>
+            <tbody>{sortedFilteredUsers.map(account => {
               const school = schools.find(item => item.id === account.school_id);
               const isEditing = editingId === account.id;
               return <tr key={account.id} className="border-b last:border-0">
                 <td className="py-3 pr-4 font-medium">{isEditing ? <input aria-label={`Nama pengguna ${account.nama}`} className="w-full min-w-52 rounded-md border px-3 py-2 font-normal" value={editedName} onChange={event => setEditedName(event.target.value)} /> : account.nama}</td>
+                <td className="py-3 pr-4">{account.created_at && Number.isFinite(Date.parse(account.created_at)) ? new Date(account.created_at).toLocaleDateString('ms-MY') : '—'}</td>
                 <td className="py-3 pr-4">{account.role}</td>
                 <td className="py-3 pr-4">{isEditing ? <select aria-label={`Sekolah untuk ${account.nama}`} className="w-full min-w-52 rounded-md border px-3 py-2" value={selectedSchool} onChange={event => setSelectedSchool(event.target.value)}><option value="">Tiada sekolah dipautkan</option>{schools.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select> : school?.name || (account.school_id ? 'Sekolah tidak ditemui' : 'Tiada sekolah dipautkan')}</td>
                 <td className="py-3 pr-4">{account.status}</td>

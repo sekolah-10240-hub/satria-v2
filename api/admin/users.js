@@ -25,7 +25,7 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && req.query?.type === 'school-users') {
       if (admin.role !== 'super_admin') return json(res, 403, { error: 'Akses Super Admin diperlukan.' });
       const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
-      const data = await supabaseRequest(`users?select=id,nama,role,status,school_id&order=nama.asc&limit=1000${schoolScope}`);
+      const data = await supabaseRequest(`users?select=id,nama,role,status,school_id,created_at&order=nama.asc&limit=1000${schoolScope}`);
       return json(res, 200, { data });
     }
     if (req.method === 'GET') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
