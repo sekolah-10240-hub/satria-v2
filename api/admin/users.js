@@ -28,9 +28,50 @@ module.exports = async (req, res) => {
       const data = await supabaseRequest(`users?select=id,nama,role,status,school_id,created_at&order=nama.asc&limit=1000${schoolScope}`);
       return json(res, 200, { data });
     }
+    if (req.method === 'GET' && req.query?.action === 'emergency-requests') {
+      const status = req.query.status ?? '';
+      const offsetValue = req.query.offset ?? '0';
+      if (typeof status !== 'string' || (status && !['menunggu_pengesahan', 'diluluskan', 'ditolak'].includes(status))) {
+        fail('Status permohonan kecemasan tidak sah.');
+      }
+      if (typeof offsetValue !== 'string' || !/^\d+$/.test(offsetValue) || !Number.isSafeInteger(Number(offsetValue))) {
+        fail('Halaman permohonan kecemasan tidak sah.');
+      }
+      const statusFilter = status ? `&status=eq.${encodeURIComponent(status)}` : '';
+      const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+      const data = await supabaseRequest(
+        `emergency_requests?select=*,users!emergency_requests_user_id_fkey(nama,no_kp,jawatan)&order=created_at.desc&limit=50&offset=${Number(offsetValue)}${statusFilter}${schoolScope}`,
+      );
+      return json(res, 200, { data });
+    }
     if (req.method === 'GET') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
     if (req.method !== 'POST') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
     const input = body(req);
+    if (req.query?.action === 'emergency-requests') {
+      const validId = typeof input.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id);
+      if (!validId || !['diluluskan', 'ditolak'].includes(input.decision)) fail('Maklumat keputusan permohonan tidak sah.');
+      if (Object.keys(input).some(key => !['id', 'decision', 'note'].includes(key))) fail('Medan permohonan tidak dibenarkan.');
+      const note = input.note ?? '';
+      if (typeof note !== 'string' || note.trim().length > 1000 || (input.decision === 'ditolak' && !note.trim())) {
+        fail('Ulasan penolakan diperlukan dan tidak boleh melebihi 1000 aksara.');
+      }
+      const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+      const data = await supabaseRequest(
+        `emergency_requests?id=eq.${encodeURIComponent(input.id)}&status=eq.menunggu_pengesahan${schoolScope}&select=id,status,ulasan_admin,reviewed_by,reviewed_at`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({
+            status: input.decision,
+            ulasan_admin: input.decision === 'ditolak' ? note.trim() : null,
+            reviewed_by: admin.id,
+            reviewed_at: new Date().toISOString(),
+          }),
+        },
+      );
+      if (!data?.length) fail('Permohonan tidak ditemui atau telah diproses.', 404);
+      return json(res, 200, { data: data[0] });
+    }
     if (req.query?.action === 'edit-school-user') {
       if (admin.role !== 'super_admin') return json(res, 403, { error: 'Akses Super Admin diperlukan.' });
       if (typeof input.id !== 'string' || !input.id || typeof input.nama !== 'string' || !input.nama.trim() || input.nama.length > 255
