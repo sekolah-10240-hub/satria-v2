@@ -2,7 +2,339 @@ const { supabaseRequest, requireAdmin, requireSchoolAdmin, isSchoolScopedAdmin, 
 const { body, fail, errorResponse } = require('../_lib/account-requests');
 const handleAdminData = require('../_lib/admin-data');
 
+async function getAttendanceApprovalActor(req) {
+  if (req.headers['x-satria-admin-session']) {
+    return requireSchoolAdmin(req);
+  }
+
+  const token = req.headers['x-satria-session'];
+  if (!token) fail('Sesi pentadbir diperlukan.', 401);
+  const sessions = await supabaseRequest(`sessions?select=user_id,expires_at&token=eq.${encodeURIComponent(token)}&limit=1`);
+  const session = sessions?.[0];
+  if (!session || new Date(session.expires_at) <= new Date()) fail('Sesi pentadbir telah luput.', 401);
+  const users = await supabaseRequest(`users?select=id,nama,role,status,kategori,school_id,school_admin_access&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
+  const user = users?.[0];
+  if (!user || user.status !== 'aktif' || !(
+    ['admin', 'admin_school', 'system_admin'].includes(user.role) ||
+    user.school_admin_access === true
+  )) fail('Akses pentadbir diperlukan.', 403);
+
+  const schoolId = req.headers['x-satria-school-context'];
+  if (schoolId) {
+    if (user.role !== 'super_admin') fail('Hanya Super Admin boleh memilih konteks sekolah.', 403);
+    const schools = await supabaseRequest(`schools?select=id,name,status&id=eq.${encodeURIComponent(schoolId)}&limit=1`);
+    if (!schools?.[0] || schools[0].status !== 'active') fail('Sekolah yang dipilih tidak aktif.', 403);
+    return { ...user, school_id: schools[0].id, school_context: true };
+  }
+  if (user.role !== 'super_admin') {
+    if (!user.school_id) fail('Akaun pentadbir belum dipautkan kepada sekolah.', 403);
+    const schools = await supabaseRequest(`schools?select=id,status&id=eq.${encodeURIComponent(user.school_id)}&limit=1`);
+    if (!schools?.[0] || schools[0].status !== 'active') fail('Akses sekolah tidak aktif.', 403);
+  }
+  return user;
+}
+
+async function handleAttendanceApproval(req, res) {
+  const actor = await getAttendanceApprovalActor(req);
+  const scoped = actor.role !== 'super_admin' || actor.school_context === true;
+  const schoolFilter = scoped
+    ? `&users.school_id=eq.${encodeURIComponent(actor.school_id)}`
+    : '';
+
+  if (req.method === 'GET') {
+    const records = await supabaseRequest(
+      `attendance?select=id,user_id,tarikh,masa,punch_type,status,lokasi,distance,is_offline,approval_type,approval_status,users!attendance_user_id_fkey!inner(nama,no_kp,jawatan,kategori,school_id)&approval_status=eq.pending${schoolFilter}&order=tarikh.desc,masa.desc&limit=500`
+    );
+    return json(res, 200, { data: records || [] });
+  }
+
+  if (req.method !== 'POST') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
+  const input = body(req);
+  if (typeof input.attendance_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.attendance_id)) {
+    fail('ID rekod kehadiran tidak sah.');
+  }
+
+  const recordRows = await supabaseRequest(
+    `attendance?select=id,user_id,approval_status,users!attendance_user_id_fkey!inner(school_id)&id=eq.${encodeURIComponent(input.attendance_id)}${schoolFilter}&limit=1`
+  );
+  const record = recordRows?.[0];
+  if (!record) fail('Rekod tidak ditemui atau di luar sekolah anda.', 404);
+  if (record.approval_status !== 'pending') fail('Rekod ini telah diproses oleh pentadbir lain.', 409);
+
+  const approved = await supabaseRequest(
+    `attendance?id=eq.${encodeURIComponent(record.id)}&approval_status=eq.pending&select=id,approval_type,approval_status,approved_by,approved_at`,
+    {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        approval_status: 'approved',
+        approved_by: actor.id,
+        approved_at: new Date().toISOString(),
+      }),
+    }
+  );
+  if (!approved?.length) fail('Rekod ini telah diproses oleh pentadbir lain.', 409);
+
+  try {
+    await supabaseRequest('audit_logs', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        user_id: actor.id,
+        aktiviti: 'Pengesahan punch kehadiran',
+        metadata: { attendance_id: record.id, approval_type: approved[0].approval_type },
+      }),
+    });
+  } catch (error) {
+    console.error('Punch disahkan tetapi log audit gagal disimpan:', error);
+  }
+  return json(res, 200, { data: approved[0] });
+}
+
+function isValidIsoDate(value) {
+  return typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`)) &&
+    new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+}
+
+function getTodayInMalaysia() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kuala_Lumpur',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const date = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${date.year}-${date.month}-${date.day}`;
+}
+
+async function getUnresolvedOfflineAttendance(schoolId, outageDate) {
+  const rows = await supabaseRequest(
+    `attendance?select=id,approval_status,approval_type,users!attendance_user_id_fkey!inner(school_id)&tarikh=eq.${encodeURIComponent(outageDate)}&is_offline=eq.true&or=(approval_status.eq.pending,approval_status.is.null)&users.school_id=eq.${encodeURIComponent(schoolId)}&order=id.asc&limit=1000`
+  );
+  return rows || [];
+}
+
+async function updateOfflineAttendanceApprovals(records, adminId, approvalStatus) {
+  let approvedCount = 0;
+  const groups = new Map();
+  for (const record of records) {
+    const key = `${record.approval_status || 'null'}:${record.approval_type || 'offline'}`;
+    if (!groups.has(key)) groups.set(key, { status: record.approval_status, type: record.approval_type || 'offline', ids: [] });
+    groups.get(key).ids.push(record.id);
+  }
+
+  for (const group of groups.values()) {
+    for (let offset = 0; offset < group.ids.length; offset += 100) {
+      const batch = group.ids.slice(offset, offset + 100);
+      const statusFilter = group.status ? `&approval_status=eq.${encodeURIComponent(group.status)}` : '&approval_status=is.null';
+      const approved = await supabaseRequest(
+        `attendance?id=in.(${batch.map(encodeURIComponent).join(',')})&is_offline=eq.true${statusFilter}&select=id`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({
+            approval_status: approvalStatus,
+            approval_type: group.type,
+            ...(approvalStatus === 'approved' ? {
+              approved_by: adminId,
+              approved_at: new Date().toISOString(),
+            } : {}),
+          }),
+        }
+      );
+      approvedCount += approved?.length || 0;
+    }
+  }
+  return approvedCount;
+}
+
+async function handleAttendanceNetworkOutage(req, res) {
+  const admin = await requireSchoolAdmin(req);
+  if (!admin.school_id || (admin.role === 'super_admin' && !admin.school_context)) {
+    fail('Pilih sekolah dahulu sebelum mengurus hari gangguan rangkaian.', 400);
+  }
+
+  if (req.method === 'GET') {
+    const outages = await supabaseRequest(
+      `attendance_network_outages?select=id,school_id,outage_date,handling_mode,declared_by,created_at,updated_at&school_id=eq.${encodeURIComponent(admin.school_id)}&order=outage_date.desc&limit=90`
+    );
+    return json(res, 200, { data: outages || [] });
+  }
+
+  if (req.method !== 'POST') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
+  const input = body(req);
+  if (!isValidIsoDate(input.outage_date)) fail('Tarikh gangguan rangkaian tidak sah.');
+  if (input.outage_date > getTodayInMalaysia()) fail('Tarikh gangguan rangkaian tidak boleh pada masa hadapan.');
+  if (!['auto_approve', 'bulk_approve'].includes(input.handling_mode)) {
+    fail('Pilih cara pengesahan gangguan rangkaian yang sah.');
+  }
+
+  if (input.operation === 'declare') {
+    const outageRows = await supabaseRequest(
+      'attendance_network_outages?on_conflict=school_id,outage_date',
+      {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify({
+          school_id: admin.school_id,
+          outage_date: input.outage_date,
+          handling_mode: input.handling_mode,
+          declared_by: admin.id,
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    );
+    const outage = outageRows?.[0];
+    if (!outage) fail('Hari gangguan rangkaian gagal didaftarkan.');
+
+    let approvedCount = 0;
+    let updatedCount = 0;
+    const unresolvedRecords = await getUnresolvedOfflineAttendance(admin.school_id, input.outage_date);
+    if (input.handling_mode === 'auto_approve') {
+      approvedCount = await updateOfflineAttendanceApprovals(unresolvedRecords, admin.id, 'approved');
+    } else {
+      updatedCount = await updateOfflineAttendanceApprovals(unresolvedRecords, admin.id, 'pending');
+    }
+
+    try {
+      await supabaseRequest('audit_logs', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          user_id: admin.id,
+          aktiviti: input.handling_mode === 'auto_approve'
+            ? 'Mendaftar gangguan rangkaian dan meluluskan punch offline'
+            : 'Mendaftar gangguan rangkaian untuk pengesahan pukal',
+          metadata: {
+            school_id: admin.school_id,
+            outage_date: input.outage_date,
+            handling_mode: input.handling_mode,
+            approved_count: approvedCount,
+            moved_to_pending_count: updatedCount,
+          },
+        }),
+      });
+    } catch (error) {
+      console.error('Hari gangguan didaftarkan tetapi log audit gagal disimpan:', error);
+    }
+    return json(res, 200, { data: outage, approved_count: approvedCount, pending_count: updatedCount });
+  }
+
+  if (input.operation === 'bulk-approve') {
+    const outages = await supabaseRequest(
+      `attendance_network_outages?select=id,handling_mode&school_id=eq.${encodeURIComponent(admin.school_id)}&outage_date=eq.${encodeURIComponent(input.outage_date)}&limit=1`
+    );
+    if (outages?.[0]?.handling_mode !== 'bulk_approve') {
+      fail('Tarikh ini tidak didaftarkan untuk pengesahan pukal.', 409);
+    }
+    const unresolvedRecords = await getUnresolvedOfflineAttendance(admin.school_id, input.outage_date);
+    const approvedCount = await updateOfflineAttendanceApprovals(unresolvedRecords, admin.id, 'approved');
+
+    try {
+      await supabaseRequest('audit_logs', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          user_id: admin.id,
+          aktiviti: 'Pengesahan pukal punch offline',
+          metadata: {
+            school_id: admin.school_id,
+            outage_date: input.outage_date,
+            approved_count: approvedCount,
+          },
+        }),
+      });
+    } catch (error) {
+      console.error('Punch offline disahkan tetapi log audit gagal disimpan:', error);
+    }
+    return json(res, 200, { approved_count: approvedCount });
+  }
+
+  fail('Operasi gangguan rangkaian tidak sah.');
+}
+
+async function handleOfflineOutageSync(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
+  const input = body(req);
+  if (typeof input.attendance_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.attendance_id)) {
+    fail('ID rekod kehadiran tidak sah.');
+  }
+  const token = req.headers['x-satria-session'];
+  if (!token) fail('Sesi pengguna diperlukan.', 401);
+  const sessions = await supabaseRequest(`sessions?select=user_id,expires_at&token=eq.${encodeURIComponent(token)}&limit=1`);
+  const session = sessions?.[0];
+  if (!session || new Date(session.expires_at) <= new Date()) fail('Sesi pengguna telah luput.', 401);
+  const users = await supabaseRequest(
+    `users?select=id,status,school_id&id=eq.${encodeURIComponent(session.user_id)}&limit=1`
+  );
+  const user = users?.[0];
+  if (!user || user.status !== 'aktif' || !user.school_id) fail('Akaun pengguna tidak aktif.', 403);
+  const schools = await supabaseRequest(
+    `schools?select=id,status&id=eq.${encodeURIComponent(user.school_id)}&limit=1`
+  );
+  if (!schools?.[0] || schools[0].status !== 'active') fail('Akses sekolah tidak aktif.', 403);
+
+  const attendanceRows = await supabaseRequest(
+    `attendance?select=id,tarikh,approval_status,approval_type,users!attendance_user_id_fkey!inner(school_id)&id=eq.${encodeURIComponent(input.attendance_id)}&user_id=eq.${encodeURIComponent(user.id)}&is_offline=eq.true&or=(approval_status.eq.pending,approval_status.is.null)&users.school_id=eq.${encodeURIComponent(user.school_id)}&limit=1`
+  );
+  const attendance = attendanceRows?.[0];
+  if (!attendance) return json(res, 200, { approved: false });
+
+  const outages = await supabaseRequest(
+    `attendance_network_outages?select=declared_by&school_id=eq.${encodeURIComponent(user.school_id)}&outage_date=eq.${encodeURIComponent(attendance.tarikh)}&handling_mode=eq.auto_approve&limit=1`
+  );
+  const outage = outages?.[0];
+  if (!outage) return json(res, 200, { approved: false });
+
+  const approved = await supabaseRequest(
+    `attendance?id=eq.${encodeURIComponent(attendance.id)}&user_id=eq.${encodeURIComponent(user.id)}&is_offline=eq.true${attendance.approval_status ? '&approval_status=eq.pending' : '&approval_status=is.null'}&select=id,approval_status`,
+    {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        approval_status: 'approved',
+        approval_type: attendance.approval_type || 'offline',
+        approved_by: outage.declared_by,
+        approved_at: new Date().toISOString(),
+      }),
+    }
+  );
+  return json(res, 200, { approved: Boolean(approved?.length), data: approved?.[0] || null });
+}
+
 module.exports = async (req, res) => {
+  if (req.query?.action === 'attendance-approval') {
+    cors(req, res);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    try {
+      return await handleAttendanceApproval(req, res);
+    } catch (error) {
+      return errorResponse(res, error);
+    }
+  }
+  if (req.query?.action === 'attendance-network-outage') {
+    cors(req, res);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    try {
+      return await handleAttendanceNetworkOutage(req, res);
+    } catch (error) {
+      return errorResponse(res, error);
+    }
+  }
+  if (req.query?.action === 'offline-outage-sync') {
+    cors(req, res);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    try {
+      return await handleOfflineOutageSync(req, res);
+    } catch (error) {
+      return errorResponse(res, error);
+    }
+  }
   if (req.query?.data_path !== undefined || req.query?.path !== undefined) return handleAdminData(req, res);
   cors(req, res);
   res.setHeader('Cache-Control', 'no-store');
