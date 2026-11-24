@@ -622,10 +622,12 @@ const SatriaPunch = {
     return String(value).slice(0, 5);
   },
 
-  /** Sebab punch disekat hari ini: cuti/tugas rasmi guru dahulu, kemudian cuti kalendar. */
+  /** Sebab punch disekat hari ini: status aktif selain Lain-lain Urusan, kemudian cuti kalendar. */
   getBlocker(user) {
     if (!user) return null;
-    const leave = window.SatriaLeave?.getActiveFromCache(user.id);
+    const leave = window.SatriaLeave?.getActiveFromCache(
+      user.id, undefined, { excludeTypes: ['lain_lain_urusan'] }
+    );
     if (leave) {
       const name = SatriaUtils.leaveTypeLabel(leave.jenis);
       return { holiday: true, kind: 'leave', name, text: `Status hari ini: ${name}` };
@@ -655,16 +657,19 @@ const SatriaPunch = {
     const hint = document.getElementById('punch-hint');
     if (!masukBtn || !keluarBtn) return;
 
+    const leaveBlocked = state.holiday?.kind === 'leave';
     const holiday = !state.hasMasuk && state.holiday?.holiday;
-    masukBtn.disabled = state.hasMasuk || !!holiday;
+    masukBtn.disabled = state.hasMasuk || !!holiday || leaveBlocked;
     masukBtn.classList.toggle('punch-holiday', !!holiday);
-    keluarBtn.disabled = !state.hasMasuk || state.hasKeluar;
+    keluarBtn.disabled = !state.hasMasuk || state.hasKeluar || leaveBlocked;
     masukBtn.classList.toggle('punch-done', state.hasMasuk);
     keluarBtn.classList.toggle('punch-done', state.hasKeluar);
 
     if (hint) {
       if (state.hasMasuk && state.hasKeluar) {
         hint.textContent = 'Kehadiran hari ini selesai';
+      } else if (leaveBlocked) {
+        hint.textContent = `${state.holiday.text}. Punch tidak dibenarkan`;
       } else if (state.hasMasuk) {
         hint.textContent = 'Sila punch keluar sebelum tamat waktu bekerja';
         this.getExitTimeForUser().then((exit) => {

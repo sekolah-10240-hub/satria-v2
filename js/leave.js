@@ -193,10 +193,13 @@ const SatriaLeave = {
     return records;
   },
 
-  getActiveFromCache(userId, today = SatriaUtils.getToday()) {
+  getActiveFromCache(userId, today = SatriaUtils.getToday(), { excludeTypes = [] } = {}) {
     try {
       const list = JSON.parse(localStorage.getItem(this.cacheKey(userId)) || '[]');
-      return list.find((r) => r.tarikh_mula <= today && r.tarikh_tamat >= today) || null;
+      const excludedTypes = new Set(excludeTypes);
+      return list.find((r) =>
+        r.tarikh_mula <= today && r.tarikh_tamat >= today && !excludedTypes.has(r.jenis)
+      ) || null;
     } catch {
       return null;
     }
