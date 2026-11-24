@@ -6,7 +6,14 @@ const vm = require('node:vm');
 
 const code = fs.readFileSync(path.join(__dirname, '../js/punch.js'), 'utf8');
 
-function loadPunch({ online = true, contextError = null, cacheError = null, createError = null } = {}) {
+function loadPunch({
+  online = true,
+  contextError = null,
+  cacheError = null,
+  createError = null,
+  credentialError = null,
+  credentialPending = false,
+} = {}) {
   const pending = [];
   const attendanceWrites = [];
   let contextReads = 0;
@@ -40,7 +47,11 @@ function loadPunch({ online = true, contextError = null, cacheError = null, crea
       punchTypeLabel: () => 'Punch',
     },
     SatriaWebAuthn: {
-      prefetchCredentials: async () => [],
+      prefetchCredentials: () => {
+        if (credentialPending) return new Promise(() => {});
+        if (credentialError) return Promise.reject(new Error(credentialError));
+        return Promise.resolve([]);
+      },
       isPlatformAuthenticatorAvailable: async () => false,
       getCachedCredentials: () => [],
     },
@@ -102,6 +113,22 @@ test('online punch is saved normally when offline cache storage fails', async ()
   await state.punch.execute('masuk_sekolah');
   assert.equal(state.attendanceWrites.length, 1);
   assert.equal(Object.hasOwn(state.attendanceWrites[0], 'is_offline'), false);
+  assert.equal(state.pending.length, 0);
+});
+
+test('online punch does not depend on biometric credential prefetch when biometrics are not required', async () => {
+  const state = loadPunch({ online: true, credentialPending: true });
+
+  await state.punch.execute('masuk_sekolah');
+  assert.equal(state.attendanceWrites.length, 1);
+  assert.equal(state.pending.length, 0);
+});
+
+test('online punch continues when optional biometric credential lookup fails', async () => {
+  const state = loadPunch({ online: true, credentialError: 'Failed to fetch' });
+
+  await state.punch.execute('masuk_sekolah');
+  assert.equal(state.attendanceWrites.length, 1);
   assert.equal(state.pending.length, 0);
 });
 

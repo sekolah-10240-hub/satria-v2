@@ -119,6 +119,7 @@ const SatriaPunch = {
       let settings;
       let deviceOk;
       let credentials = [];
+      let credentialPrefetch = null;
       let userDetails;
       let offlineMode = false;
       let cachedLocations = null;
@@ -128,19 +129,21 @@ const SatriaPunch = {
         // masih dalam tempoh sentuhan pengguna (iOS membatalkannya jika terlalu lama).
         if (navigator.onLine === false) throw new Error('OFFLINE_NO_NETWORK');
 
+        credentialPrefetch = SatriaWebAuthn.prefetchCredentials(user.id).catch((error) => {
+          console.warn('Kelayakan biometrik gagal dimuatkan:', error);
+          return SatriaWebAuthn.getCachedCredentials(user.id) || [];
+        });
         const onlineContext = await withTimeout(Promise.all([
           satriaDB.getSettingsForOfflinePunch(),
           satriaDB.checkDeviceForOfflinePunch(user.id, deviceId),
-          SatriaWebAuthn.prefetchCredentials(user.id),
           satriaDB.getUserByIdForOfflinePunch(user.id),
           satriaDB.getActiveLocationsForOfflinePunch()
         ]), PUNCH_CONTEXT_TIMEOUT_MS, 'OFFLINE_CONTEXT_TIMEOUT');
 
         const settingsCheck = onlineContext[0];
         const deviceCheck = onlineContext[1];
-        credentials = onlineContext[2];
-        const userCheck = onlineContext[3];
-        const locationCheck = onlineContext[4];
+        const userCheck = onlineContext[2];
+        const locationCheck = onlineContext[3];
 
         if (settingsCheck.error) {
           throw new Error('OFFLINE_SETTINGS_CHECK_FAILED');
@@ -161,6 +164,7 @@ const SatriaPunch = {
         settings = settingsCheck.data;
         userDetails = userCheck.data;
         cachedLocations = locationCheck.data;
+        credentials = SatriaWebAuthn.getCachedCredentials(user.id) || [];
 
         if (!settings || !userDetails || !cachedLocations.length) {
           throw new Error('OFFLINE_CONTEXT_INCOMPLETE');
@@ -228,6 +232,20 @@ const SatriaPunch = {
     if (requireBiometric && platformAuthAvailable) {
       SatriaUtils.updateLoading('Sahkan skrin kunci / Face ID / Fingerprint...');
       try {
+        if (credentialPrefetch) {
+          try {
+            credentials = await withTimeout(
+              credentialPrefetch,
+              PUNCH_CONTEXT_TIMEOUT_MS,
+              'BIOMETRIC_CREDENTIALS_TIMEOUT'
+            );
+          } catch {
+            credentials = SatriaWebAuthn.getCachedCredentials(user.id) || [];
+            if (!credentials.length) {
+              throw new Error('Pengesahan biometrik/PIN belum dapat disemak. Sila cuba semula.');
+            }
+          }
+        }
         await SatriaWebAuthn.authenticate(user, credentials);
       } catch (err) {
         SatriaUtils.hideLoading();
