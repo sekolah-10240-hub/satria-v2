@@ -18,6 +18,16 @@ function isPunchNetworkError(error) {
   ].some((text) => message.includes(text));
 }
 
+function getOnlinePunchContextError(error) {
+  if (error?.message === 'OFFLINE_CONTEXT_TIMEOUT') {
+    return new Error('Semakan server mengambil masa terlalu lama. Punch belum dihantar; sila cuba semula.');
+  }
+  if (error?.message?.startsWith('OFFLINE_') || isPunchNetworkError(error)) {
+    return new Error('Semakan online gagal. Punch belum dihantar; sila cuba semula.');
+  }
+  return error;
+}
+
 const PUNCH_CONTEXT_TIMEOUT_MS = 3000;
 
 function withTimeout(promise, ms, code) {
@@ -164,16 +174,24 @@ const SatriaPunch = {
           throw err;
         }
 
-        await SatriaOfflinePunch.cachePunchContext(user.id, {
-          settings,
-          deviceOk: true,
-          deviceId,
-          userDetails,
-          locations: cachedLocations
-        });
+        try {
+          await SatriaOfflinePunch.cachePunchContext(user.id, {
+            settings,
+            deviceOk: true,
+            deviceId,
+            userDetails,
+            locations: cachedLocations
+          });
+        } catch (cacheError) {
+          console.warn('Konteks offline gagal disimpan; punch online diteruskan:', cacheError);
+        }
       } catch (err) {
         if (err?.code === 'DEVICE_NOT_REGISTERED') {
           throw err;
+        }
+
+        if (navigator.onLine !== false) {
+          throw getOnlinePunchContextError(err);
         }
 
         const cached = await SatriaOfflinePunch.getPunchContext(user.id);
@@ -359,6 +377,10 @@ const SatriaPunch = {
     }
 
     if (error && isPunchNetworkError(error)) {
+      if (navigator.onLine !== false) {
+        throw new Error('Sambungan ke server gagal semasa menyimpan. Status punch tidak dapat dipastikan; semak rekod sebelum mencuba semula.');
+      }
+
       await SatriaOfflinePunch.savePending({ record });
 
       SatriaUtils.hideLoading();
