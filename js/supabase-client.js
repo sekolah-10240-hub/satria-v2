@@ -502,7 +502,7 @@ class SatriaDB {
   async getEmergencyRequests(status) {
     let query = this.db
       .from('emergency_requests')
-      .select('*, users(nama, no_kp, jawatan)')
+      .select('*, users!emergency_requests_user_id_fkey(nama, no_kp, jawatan)')
       .order('created_at', { ascending: false });
     if (status) query = query.eq('status', status);
     const { data } = await query;

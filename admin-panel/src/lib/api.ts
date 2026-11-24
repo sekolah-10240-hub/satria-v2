@@ -39,7 +39,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 export async function getTodayAttendance() {
   const { data, error } = await supabase
     .from('attendance')
-    .select('*, users(nama, no_kp, jawatan, kategori, bahagian)')
+    .select('*, users!attendance_user_id_fkey(nama, no_kp, jawatan, kategori, bahagian)')
     .eq('tarikh', getToday())
     .order('masa', { ascending: false });
   if (error) throw new Error(error.message);
@@ -58,7 +58,7 @@ export async function getRecentActivity(limit = 10) {
 export async function getPendingEmergencies() {
   const { data } = await supabase
     .from('emergency_requests')
-    .select('*, users(nama, no_kp, jawatan)')
+    .select('*, users!emergency_requests_user_id_fkey(nama, no_kp, jawatan)')
     .eq('status', 'menunggu_pengesahan')
     .order('created_at', { ascending: false });
   return (data || []) as EmergencyRequest[];
@@ -92,7 +92,7 @@ export async function getAttendanceTrend() {
   const months = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
   const year = new Date().getFullYear();
   const byMonth = Array.from({ length: 12 }, () => ({ guru: 0, akp: 0 }));
-  const { data } = await supabase.from('attendance').select('tarikh, users!inner(kategori)')
+  const { data } = await supabase.from('attendance').select('tarikh, users!attendance_user_id_fkey!inner(kategori)')
     .gte('tarikh', `${year}-01-01`).lte('tarikh', `${year}-12-31`)
     .eq('punch_type', 'masuk_sekolah');
   for (const row of data || []) {
