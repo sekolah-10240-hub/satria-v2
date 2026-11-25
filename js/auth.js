@@ -127,15 +127,6 @@
 
     const isRegistered = await satriaDB.isDeviceRegistered(currentUser.id, deviceId);
     if (!isRegistered) {
-      const [settings, devices] = await Promise.all([
-        satriaDB.getSettings(currentUser.school_id),
-        satriaDB.getDevicesByUser(currentUser.id)
-      ]);
-      const activeDevices = devices.filter((d) => d.status === 'aktif');
-      // Admin account should not be locked out by device quota.
-      if (currentUser.role !== 'admin' && activeDevices.length >= (settings?.max_devices_per_user || 1)) {
-        throw new Error('Had peranti maksimum dicapai. Sila hubungi pentadbir.');
-      }
       await satriaDB.registerDevice(
         currentUser.id,
         deviceId,

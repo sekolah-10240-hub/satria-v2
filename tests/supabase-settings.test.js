@@ -47,10 +47,8 @@ test('settings are fetched and cached separately for each logged-in school', asy
   assert.deepEqual(requests.map(request => request.schoolId), ['school-semop', 'school-semop', 'school-tar']);
 });
 
-test('login checks device quota using the user school settings after clearing session', async () => {
-  const schoolId = 'school-semop';
-  const requestedSchoolIds = [];
-  let registered = false;
+test('login registers a new device without enforcing a device quota', async () => {
+  const calls = [];
   const storage = new Map();
   const context = {
     window: { location: {} },
@@ -67,13 +65,10 @@ test('login checks device quota using the user school settings after clearing se
     },
     satriaDB: {
       async isDeviceRegistered() { return false; },
-      async getSettings(requestedSchoolId) {
-        requestedSchoolIds.push(requestedSchoolId);
-        return { max_devices_per_user: requestedSchoolId ? 20 : 1 };
-      },
-      async getDevicesByUser() { return [{ status: 'aktif' }]; },
-      async registerDevice() { registered = true; },
-      async createSession() { return 'session-token'; },
+      async getSettings() { throw new Error('device quota must not be checked'); },
+      async getDevicesByUser() { throw new Error('device quota must not be checked'); },
+      async registerDevice(...args) { calls.push(['register', ...args]); },
+      async createSession(...args) { calls.push(['session', ...args]); return 'session-token'; },
       refreshSessionClient() {},
       logAudit() {},
       createNotification() {},
@@ -90,6 +85,8 @@ test('login checks device quota using the user school settings after clearing se
     nama: 'Guru Ujian'
   })`, context);
 
-  assert.deepEqual(requestedSchoolIds, [schoolId]);
-  assert.equal(registered, true);
+  assert.deepEqual(calls, [
+    ['register', 'teacher-1', 'new-device', 'iPhone', 'Safari'],
+    ['session', 'teacher-1', 'new-device'],
+  ]);
 });
