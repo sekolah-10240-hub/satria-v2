@@ -304,7 +304,108 @@ async function handleOfflineOutageSync(req, res) {
   return json(res, 200, { approved: Boolean(approved?.length), data: approved?.[0] || null });
 }
 
+function isSystemAdminAccount(user) {
+  return user.role === 'system_admin'
+    || user.role === 'school_admin'
+    || (user.school_admin_access === true && !['admin_school', 'super_admin'].includes(user.role));
+}
+
+async function handleSystemAdminManagement(req, res) {
+  const admin = await requireAdmin(req);
+  if (admin.role !== 'super_admin') fail('Akses Super Admin diperlukan.', 403);
+
+  if (req.method === 'GET') {
+    const users = await supabaseRequest(
+      'users?select=id,nama,no_kp,role,status,school_id,school_admin_access,created_at&or=(role.eq.system_admin,role.eq.school_admin,school_admin_access.eq.true)&order=nama.asc&limit=1000'
+    );
+    return json(res, 200, { data: (users || []).filter(isSystemAdminAccount) });
+  }
+  if (req.method !== 'POST') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
+
+  const input = body(req);
+  const name = typeof input.nama === 'string' ? input.nama.trim() : '';
+  const noKp = typeof input.no_kp === 'string' ? input.no_kp : '';
+  const schoolId = typeof input.school_id === 'string' ? input.school_id : '';
+  if (!name || name.length > 255 || !/^\d{12}$/.test(noKp)
+    || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId)) {
+    fail('Nama, No. KP atau sekolah tidak sah.');
+  }
+
+  const optionalText = (value, maxLength, label) => {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'string' || value.trim().length > maxLength) fail(`${label} tidak sah.`);
+    return value.trim() || null;
+  };
+  const jawatan = optionalText(input.jawatan, 255, 'Jawatan');
+  const telefon = optionalText(input.telefon, 20, 'Telefon');
+  const emel = optionalText(input.emel, 255, 'E-mel');
+  if (emel && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emel)) fail('E-mel tidak sah.');
+
+  const schools = await supabaseRequest(
+    `schools?select=id,status&id=eq.${encodeURIComponent(schoolId)}&limit=1`
+  );
+  if (!schools?.length) fail('Sekolah tidak ditemui.', 404);
+  if (schools[0].status !== 'active') fail('Akaun System Admin hanya boleh dicipta untuk sekolah aktif.', 409);
+
+  const duplicate = await supabaseRequest(
+    `users?select=id&no_kp=eq.${encodeURIComponent(noKp)}&limit=1`
+  );
+  if (duplicate?.length) fail('No. KP ini sudah mempunyai akaun pengguna.', 409);
+
+  let created;
+  try {
+    const result = await supabaseRequest('users', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        nama: name,
+        no_kp: noKp,
+        jawatan,
+        telefon,
+        emel,
+        role: 'system_admin',
+        status: 'aktif',
+        kategori: 'guru',
+        school_id: schoolId,
+        school_admin_access: true,
+      }),
+    });
+    created = result?.[0];
+  } catch (error) {
+    if (error.status === 409 || /duplicate key/i.test(error.message || '')) {
+      fail('No. KP ini sudah mempunyai akaun pengguna.', 409);
+    }
+    throw error;
+  }
+  if (!created) fail('Akaun System Admin gagal dicipta.');
+
+  try {
+    await supabaseRequest('audit_logs', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        user_id: admin.id,
+        aktiviti: 'Mencipta akaun System Admin',
+        metadata: { target_user_id: created.id, school_id: schoolId },
+      }),
+    });
+  } catch (error) {
+    console.error('Akaun System Admin dicipta tetapi log audit gagal disimpan:', error);
+  }
+  return json(res, 201, { data: created });
+}
+
 module.exports = async (req, res) => {
+  if (req.query?.action === 'system-admins') {
+    cors(req, res);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    try {
+      return await handleSystemAdminManagement(req, res);
+    } catch (error) {
+      return errorResponse(res, error);
+    }
+  }
   if (req.query?.action === 'attendance-approval') {
     cors(req, res);
     res.setHeader('Cache-Control', 'no-store');
