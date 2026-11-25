@@ -13,7 +13,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getAttendanceReport, getLeaveRecords, getAllUsers } from '@/lib/api';
 import { exportTableToPdf } from '@/lib/export-pdf';
-import { buildPdfReportRows, pdfRowsToTable } from '@/lib/attendance-report';
+import { buildPdfReportRows, pdfRowsToTable, type PdfReportRow } from '@/lib/attendance-report';
 import { buildMatrixData, matrixToPdfData, matrixToExcelData, type MatrixData } from '@/lib/matrix-report';
 import { MonthlyMatrixTable } from '@/components/reports/monthly-matrix-table';
 import { formatDate, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/utils';
@@ -21,6 +21,7 @@ import type { Attendance } from '@/types';
 
 export default function ReportsPage() {
   const [records, setRecords] = useState<Attendance[]>([]);
+  const [dailyReportRows, setDailyReportRows] = useState<PdfReportRow[]>([]);
   const [matrixData, setMatrixData] = useState<MatrixData | null>(null);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -40,13 +41,18 @@ export default function ReportsPage() {
   const loadReport = async () => {
     setLoading(true);
     try {
-      const data = await getAttendanceReport({
-        tarikh: filters.tarikh || undefined,
-        bulan: !filters.tarikh ? filters.bulan : undefined,
-        kategori: filters.kategori || undefined,
-        status: filters.status || undefined,
-      });
+      const [data, leaves, allUsers] = await Promise.all([
+        getAttendanceReport({
+          tarikh: filters.tarikh || undefined,
+          bulan: !filters.tarikh ? filters.bulan : undefined,
+          kategori: filters.kategori || undefined,
+          status: filters.status || undefined,
+        }),
+        getLeaveRecords(),
+        getAllUsers(filters.kategori || undefined),
+      ]);
       setRecords(data);
+      setDailyReportRows(buildPdfReportRows(data, leaves, reportFilters(), allUsers));
     } finally {
       setLoading(false);
     }
@@ -80,6 +86,7 @@ export default function ReportsPage() {
   });
 
   const buildExportRows = async () => {
+    if (dailyReportRows.length > 0) return dailyReportRows;
     const leaves = await getLeaveRecords();
     const allUsers = await getAllUsers(filters.kategori || undefined);
     const rows = buildPdfReportRows(filtered, leaves, reportFilters(), allUsers);
@@ -399,9 +406,9 @@ export default function ReportsPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-4">
-                  <Button onClick={loadReport} disabled={loading}>{loading ? 'Memuatkan...' : 'Jana Laporan'}</Button>
-                  <Button variant="outline" onClick={exportPDF} disabled={!filtered.length}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
-                  <Button variant="outline" onClick={exportExcel} disabled={!filtered.length}><Download className="h-4 w-4" /> Eksport Excel</Button>
+                  <Button onClick={loadReport} disabled={loading}>{loading ? 'Memuatkan...' : filters.tarikh ? 'Jana Laporan Harian' : 'Jana Senarai Sebulan'}</Button>
+                  <Button variant="outline" onClick={exportPDF} disabled={!dailyReportRows.length && !filtered.length}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
+                  <Button variant="outline" onClick={exportExcel} disabled={!dailyReportRows.length && !filtered.length}><Download className="h-4 w-4" /> Eksport Excel</Button>
                 </div>
               </TabsContent>
 
@@ -421,11 +428,12 @@ export default function ReportsPage() {
                   </div>
                   <div className="flex items-end">
                     <Button onClick={loadMatrixReport} disabled={loading} className="w-full">
-                      {loading ? 'Memuatkan...' : 'Jana Matrix'}
+                      {loading ? 'Memuatkan...' : 'Jana Laporan Sebulan'}
                     </Button>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-4">
+                  <Button variant="outline" onClick={exportMatrixPDF} disabled={!matrixData}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
                   <Button variant="outline" onClick={exportMatrixExcel} disabled={!matrixData}><Download className="h-4 w-4" /> Eksport Excel</Button>
                 </div>
               </TabsContent>
@@ -433,14 +441,14 @@ export default function ReportsPage() {
           </CardContent>
         </Card>
 
-        {activeTab === 'senarai' && records.length > 0 && (
+        {activeTab === 'senarai' && dailyReportRows.length > 0 && (
           <>
             <div className="relative max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <Input placeholder="Cari dalam laporan..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
             </div>
             <Card>
-              <CardHeader><CardTitle>Hasil Laporan ({filtered.length} rekod)</CardTitle></CardHeader>
+              <CardHeader><CardTitle>Hasil Senarai Kehadiran Harian ({dailyReportRows.filter(row => !search || row.Nama.toLowerCase().includes(search.toLowerCase()) || row.Kategori.toLowerCase().includes(search.toLowerCase())).length} baris)</CardTitle></CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
@@ -449,20 +457,22 @@ export default function ReportsPage() {
                         <th className="pb-3 font-medium">Tarikh</th>
                         <th className="pb-3 font-medium">Nama</th>
                         <th className="pb-3 font-medium">Kategori</th>
-                        <th className="pb-3 font-medium">Masa</th>
+                        <th className="pb-3 font-medium">Punch Masuk</th>
+                        <th className="pb-3 font-medium">Punch Keluar</th>
                         <th className="pb-3 font-medium">Status</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filtered.map(r => (
-                        <tr key={r.id} className="border-b last:border-0 hover:bg-gray-50">
-                          <td className="py-3">{formatDate(r.tarikh)}</td>
-                          <td className="py-3 font-medium">{r.users?.nama}</td>
-                          <td className="py-3"><Badge variant="info">{KATEGORI_LABELS[r.users?.kategori || ''] || '-'}</Badge></td>
-                          <td className="py-3">{r.masa?.slice(0, 5)}</td>
+                      {dailyReportRows.filter(row => !search || row.Nama.toLowerCase().includes(search.toLowerCase()) || row.Kategori.toLowerCase().includes(search.toLowerCase())).map((row, index) => (
+                        <tr key={`${row.Tarikh}-${row.Nama}-${index}`} className="border-b last:border-0 hover:bg-gray-50">
+                          <td className="py-3">{row.Tarikh}</td>
+                          <td className="py-3 font-medium">{row.Nama}</td>
+                          <td className="py-3"><Badge variant="info">{row.Kategori}</Badge></td>
+                          <td className="py-3">{row['Punch Masuk']}</td>
+                          <td className="py-3">{row['Punch Keluar']}</td>
                           <td className="py-3">
-                            <Badge variant={r.status === 'hadir' ? 'success' : r.status === 'lewat' ? 'warning' : 'danger'}>
-                              {STATUS_LABELS[r.status]}
+                            <Badge variant={row.Status.includes('Hadir') ? 'success' : row.Status.includes('Lewat') ? 'warning' : row.Status === '-' ? 'info' : 'danger'}>
+                              {row.Status}
                             </Badge>
                           </td>
                         </tr>

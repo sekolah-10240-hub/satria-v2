@@ -279,6 +279,11 @@ Peringatan akan muncul sebagai:
 - Mesyuarat
 - Tugas Rasmi
 - Aktiviti Luar
+- Lain-lain Urusan
+
+Status tugas atau urusan rasmi tidak menyekat punch masuk dan keluar. Peraturan
+lain seperti cuti sekolah, lokasi dan turutan punch masuk sebelum keluar masih
+terpakai.
 
 ### 6.2 Cara Hantar Permohonan
 

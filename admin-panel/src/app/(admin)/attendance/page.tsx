@@ -11,13 +11,20 @@ import {
   getTodayAttendance,
   getAttendanceReport,
   getAllUsers,
+  getPendingAttendanceApprovals,
+  approveAttendanceRecord,
+  getAttendanceNetworkOutages,
+  declareAttendanceNetworkOutage,
+  bulkApproveOfflineAttendance,
+  type AttendanceNetworkOutage,
+  createSuperAdminAttendanceRecord,
   saveAttendanceRecord,
   deleteAttendanceRecord,
   type AttendanceFormPayload,
 } from '@/lib/api';
 import { formatDate, getToday, KATEGORI_LABELS, PUNCH_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { Attendance, User } from '@/types';
-import { getAdminUser, isRestrictedSchoolAdminUser } from '@/lib/auth';
+import { getAdminSchoolContext, getAdminUser, isRestrictedSchoolAdminUser } from '@/lib/auth';
 
 const EMPTY_FORM: AttendanceFormPayload = {
   user_id: '',
@@ -31,7 +38,21 @@ const EMPTY_FORM: AttendanceFormPayload = {
 export default function AttendancePage() {
   const currentAdmin = getAdminUser();
   const isSchoolAdmin = isRestrictedSchoolAdminUser(currentAdmin);
+  const isSuperAdmin = currentAdmin?.role === 'super_admin';
+  const hasOutageSchool = Boolean(isSuperAdmin
+    ? getAdminSchoolContext()?.id
+    : currentAdmin?.school_id);
   const [records, setRecords] = useState<Attendance[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState<Attendance[]>([]);
+  const [approvalError, setApprovalError] = useState('');
+  const [outages, setOutages] = useState<AttendanceNetworkOutage[]>([]);
+  const [outageDate, setOutageDate] = useState(getToday());
+  const [outageMode, setOutageMode] = useState<AttendanceNetworkOutage['handling_mode']>('auto_approve');
+  const [outageError, setOutageError] = useState('');
+  const [outageMessage, setOutageMessage] = useState('');
+  const [savingOutage, setSavingOutage] = useState(false);
+  const [approvingId, setApprovingId] = useState('');
+  const [showAllPending, setShowAllPending] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -51,6 +72,26 @@ export default function AttendancePage() {
     try {
       const allUsers = await getAllUsers();
       setUsers(allUsers.filter((u) => u.kategori === 'guru' || u.kategori === 'akp'));
+      try {
+        setPendingApprovals(await getPendingAttendanceApprovals());
+        setApprovalError('');
+      } catch (approvalLoadError) {
+        setPendingApprovals([]);
+        setApprovalError(approvalLoadError instanceof Error
+          ? approvalLoadError.message
+          : 'Gagal memuatkan senarai pengesahan.');
+      }
+      if (hasOutageSchool) {
+        try {
+          setOutages(await getAttendanceNetworkOutages());
+          setOutageError('');
+        } catch (outageLoadError) {
+          setOutages([]);
+          setOutageError(outageLoadError instanceof Error
+            ? outageLoadError.message
+            : 'Gagal memuatkan rekod gangguan rangkaian.');
+        }
+      }
       if (viewMode === 'today') {
         setRecords(await getTodayAttendance());
       } else {
@@ -67,7 +108,7 @@ export default function AttendancePage() {
     }
   };
 
-  useEffect(() => { load(); }, [viewMode, reportDate]);
+  useEffect(() => { load(); }, [viewMode, reportDate, hasOutageSchool]);
 
   const filtered = records.filter((a) => {
     const matchSearch = !search ||
@@ -77,6 +118,10 @@ export default function AttendancePage() {
     const matchKategori = !kategoriFilter || a.users?.kategori === kategoriFilter;
     return matchSearch && matchStatus && matchKategori;
   });
+  const today = getToday();
+  const visiblePendingApprovals = showAllPending
+    ? pendingApprovals
+    : pendingApprovals.filter((record) => record.tarikh === today);
 
   const stats = {
     hadir: filtered.filter((a) => a.status === 'hadir').length,
@@ -112,7 +157,11 @@ export default function AttendancePage() {
     setSaving(true);
     setError('');
     try {
-      await saveAttendanceRecord(form, editing?.id);
+      if (isSuperAdmin && !editing) {
+        await createSuperAdminAttendanceRecord(form);
+      } else {
+        await saveAttendanceRecord(form, editing?.id);
+      }
       setShowForm(false);
       setEditing(null);
       setForm(EMPTY_FORM);
@@ -135,10 +184,173 @@ export default function AttendancePage() {
     }
   };
 
+  const handleApprove = async (attendanceId: string) => {
+    setApprovingId(attendanceId);
+    setError('');
+    try {
+      await approveAttendanceRecord(attendanceId);
+      setPendingApprovals((current) => current.filter((record) => record.id !== attendanceId));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengesahkan punch.');
+    } finally {
+      setApprovingId('');
+    }
+  };
+
+  const handleDeclareOutage = async () => {
+    if (!outageDate) return;
+    if (outageMode === 'auto_approve' &&
+      !confirm(`Semua punch offline bagi sekolah ini pada ${formatDate(outageDate)} akan diluluskan automatik. Teruskan?`)) {
+      return;
+    }
+    setSavingOutage(true);
+    setOutageError('');
+    setOutageMessage('');
+    try {
+      const result = await declareAttendanceNetworkOutage(outageDate, outageMode);
+      setOutageMessage(outageMode === 'auto_approve'
+        ? `Gangguan didaftarkan. ${result.approved_count} punch offline sedia ada diluluskan; punch yang sync kemudian pada tarikh ini juga akan diluluskan automatik.`
+        : `Gangguan didaftarkan. ${result.pending_count || 0} punch offline dimasukkan ke senarai pending untuk pengesahan pukal.`);
+      await load();
+    } catch (err) {
+      setOutageError(err instanceof Error ? err.message : 'Gagal mendaftarkan gangguan rangkaian.');
+    } finally {
+      setSavingOutage(false);
+    }
+  };
+
+  const handleBulkApproveOutage = async (date: string) => {
+    if (!confirm(`Sahkan semua punch offline yang masih pending pada ${formatDate(date)}?`)) return;
+    setSavingOutage(true);
+    setOutageError('');
+    setOutageMessage('');
+    try {
+      const result = await bulkApproveOfflineAttendance(date);
+      setOutageMessage(`${result.approved_count} punch offline pada ${formatDate(date)} telah disahkan.`);
+      await load();
+    } catch (err) {
+      setOutageError(err instanceof Error ? err.message : 'Gagal mengesahkan punch secara pukal.');
+    } finally {
+      setSavingOutage(false);
+    }
+  };
+
+  const approvalLabel = (record: Attendance) => {
+    if (!record.approval_status) return null;
+    const typeLabel = record.approval_type === 'luar_kawasan'
+      ? 'Luar kawasan'
+      : record.approval_type === 'offline_luar_kawasan'
+        ? 'Offline · luar kawasan'
+        : 'Offline';
+    return `${typeLabel} (${record.approval_status === 'approved' ? 'disahkan' : 'perlu pengesahan'})`;
+  };
+
   return (
     <div>
       <Header title="Kehadiran" subtitle="Senarai kehadiran harian — tambah, edit atau padam rekod punch" />
       <div className="p-4 lg:p-8 space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Punch Menunggu Pengesahan ({visiblePendingApprovals.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {approvalError ? (
+              <p role="alert" className="text-sm text-red-600">{approvalError}</p>
+            ) : visiblePendingApprovals.length === 0 ? (
+              <p className="text-sm text-gray-500">Tiada punch menunggu pengesahan hari ini.</p>
+            ) : (
+              <div className="space-y-3">
+                {visiblePendingApprovals.map((record) => (
+                  <div key={record.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-0 last:pb-0">
+                    <div>
+                      <p className="font-medium">{record.users?.nama || '-'}</p>
+                      <p className="text-sm text-gray-500">
+                        {PUNCH_LABELS[record.punch_type]} · {formatDate(record.tarikh)} {record.masa?.slice(0, 5)} · {approvalLabel(record)}
+                      </p>
+                    </div>
+                    <Button size="sm" onClick={() => handleApprove(record.id)} disabled={approvingId === record.id}>
+                      {approvingId === record.id ? 'Mengesahkan...' : 'Sahkan punch'}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {pendingApprovals.some((record) => record.tarikh !== today) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-3"
+                onClick={() => setShowAllPending((current) => !current)}
+              >
+                {showAllPending ? 'Tunjukkan rekod hari ini sahaja' : 'Lihat semua rekod'}
+              </Button>
+            )}
+            {hasOutageSchool ? (
+              <div className="mt-5 border-t pt-5 space-y-4">
+                <div>
+                  <h3 className="font-semibold">Hari gangguan rangkaian</h3>
+                  <p className="text-sm text-gray-500">
+                    Daftarkan gangguan bagi sekolah dan tarikh. Hanya punch offline pada tarikh tersebut terlibat.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label className="text-sm font-medium">Tarikh gangguan</label>
+                    <Input type="date" value={outageDate} onChange={(event) => setOutageDate(event.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Kaedah pengesahan</label>
+                    <select
+                      className="mt-1 h-10 rounded-lg border px-3 text-sm"
+                      value={outageMode}
+                      onChange={(event) => setOutageMode(event.target.value as AttendanceNetworkOutage['handling_mode'])}
+                    >
+                      <option value="bulk_approve">Semak dan sahkan secara pukal</option>
+                      <option value="auto_approve">Lulus automatik semua punch offline</option>
+                    </select>
+                  </div>
+                  <Button onClick={handleDeclareOutage} disabled={savingOutage || !outageDate}>
+                    {savingOutage ? 'Menyimpan...' : 'Daftar gangguan'}
+                  </Button>
+                </div>
+                {outageError && <p role="alert" className="text-sm text-red-600">{outageError}</p>}
+                {outageMessage && <p role="status" className="text-sm text-green-700">{outageMessage}</p>}
+                {outages.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Gangguan didaftarkan</p>
+                    {outages.map((outage) => {
+                      const waiting = pendingApprovals.filter(
+                        (record) => record.tarikh === outage.outage_date && record.is_offline,
+                      ).length;
+                      return (
+                        <div key={outage.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                          <div>
+                            <p className="font-medium">{formatDate(outage.outage_date)}</p>
+                            <p className="text-sm text-gray-500">
+                              {outage.handling_mode === 'auto_approve'
+                                ? 'Lulus automatik'
+                                : `Pengesahan pukal · ${waiting} punch masih menunggu`}
+                            </p>
+                          </div>
+                          {outage.handling_mode === 'bulk_approve' && waiting > 0 && (
+                            <Button size="sm" onClick={() => handleBulkApproveOutage(outage.outage_date)} disabled={savingOutage}>
+                              Sahkan {waiting} punch offline
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : isSuperAdmin ? (
+              <p className="mt-5 border-t pt-5 text-sm text-gray-500">Pilih konteks sekolah dahulu untuk mengurus hari gangguan rangkaian.</p>
+            ) : null}
+          </CardContent>
+        </Card>
+
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <div className="flex flex-wrap gap-3 flex-1">
             <div className="relative flex-1 min-w-[200px] max-w-sm">
@@ -162,7 +374,7 @@ export default function AttendancePage() {
             )}
           </div>
           <div className="flex gap-2">
-            {!isSchoolAdmin && <Button onClick={openCreate} size="sm"><Plus className="h-4 w-4" /> Tambah Rekod</Button>}
+            {!isSchoolAdmin && <Button onClick={openCreate} size="sm"><Plus className="h-4 w-4" /> {isSuperAdmin ? 'Tambah Punch' : 'Tambah Rekod'}</Button>}
             <Button variant={viewMode === 'today' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('today')}>Hari Ini</Button>
             <Button variant={viewMode === 'report' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('report')}>Laporan</Button>
             <Button variant="outline" size="sm" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" /> Muat Semula</Button>
@@ -237,9 +449,11 @@ export default function AttendancePage() {
                   <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditing(null); setError(''); }}>Batal</Button>
                 </div>
               </form>
-              <p className="mt-3 text-xs text-gray-500">
-                Rekod manual ditandakan sebagai <code>admin_manual</code>. Satu guru hanya boleh ada satu punch masuk dan satu punch keluar sehari.
-              </p>
+              {!isSuperAdmin && (
+                <p className="mt-3 text-xs text-gray-500">
+                  Rekod manual ditandakan sebagai <code>admin_manual</code>. Satu guru hanya boleh ada satu punch masuk dan satu punch keluar sehari.
+                </p>
+              )}
             </CardContent>
           </Card>
         )}
@@ -293,6 +507,11 @@ export default function AttendancePage() {
                           )}
                           {a.is_offline && (
                             <span className="ml-1 text-xs text-amber-600">(offline)</span>
+                          )}
+                          {approvalLabel(a) && (
+                            <span className={`ml-1 text-xs ${a.approval_status === 'approved' ? 'text-green-700' : 'font-semibold text-amber-700'}`}>
+                              ({approvalLabel(a)})
+                            </span>
                           )}
                         </td>
                         {!isSchoolAdmin && <td className="py-3 text-right">

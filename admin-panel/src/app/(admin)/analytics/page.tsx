@@ -38,7 +38,7 @@ export default function AnalyticsPage() {
         const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
         const { data: lateData } = await supabase
           .from('attendance')
-          .select('user_id, users(nama, kategori)')
+          .select('user_id, users!attendance_user_id_fkey(nama, kategori)')
           .eq('status', 'lewat')
           .eq('punch_type', 'masuk_sekolah')
           .gte('tarikh', start);

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Search, Download, Upload, Pencil, Archive, RotateCcw, Trash2 } from 'lucide-react';
 import { getAllUsers, getArchivedUsers, createUser, updateUser, archiveUser, restoreUser, deleteUser } from '@/lib/api';
+import { adminRequest } from '@/lib/account-requests-api';
 import { formatIC, formatDateTime, getInitials, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/utils';
 import type { User, UserKategori } from '@/types';
 import * as XLSX from 'xlsx';
@@ -20,6 +21,8 @@ export default function UsersPage() {
   const router = useRouter();
   const currentAdmin = getAdminUser();
   const isSchoolAdmin = isRestrictedSchoolAdminUser(currentAdmin);
+  const isSuperAdmin = currentAdmin?.role === 'super_admin';
+  const canAppointSchoolAdmin = ['system_admin', 'super_admin'].includes(currentAdmin?.role || '');
   const [users, setUsers] = useState<User[]>([]);
   const [tab, setTab] = useState<Tab>('aktif');
   const [search, setSearch] = useState('');
@@ -66,18 +69,35 @@ export default function UsersPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     if (isSchoolAdmin) return;
     e.preventDefault();
-
+    if (editing && editing.id === currentAdmin?.id) {
+      if (form.role !== editing.role) {
+        alert('Anda tidak boleh mengubah peranan anda sendiri.');
+        return;
+      }
+    }
+    const updates: Partial<User> = { ...form };
+    delete updates.school_admin_access;
+    delete updates.no_kp;
+    const wantsSchoolAdmin = editing && form.role === 'system_admin';
+    if (editing && updates.role === editing.role) updates.role = undefined;
+    if (wantsSchoolAdmin) updates.role = undefined;
     const result = editing
-      ? await updateUser(editing.id, form)
+      ? await updateUser(editing.id, updates)
       : await createUser({ ...form, no_kp: form.no_kp.replace(/\D/g, '') });
 
     if (result.error) {
       alert(`Kemaskini pengguna gagal: ${result.error.message}`);
       return;
     }
-
-      if (editing) {
+    if (wantsSchoolAdmin && !editing.school_admin_access && editing.role !== 'system_admin') {
+      if (!isSuperAdmin && !confirm(`Lantik ${editing.nama} sebagai System Admin untuk sekolah ini?`)) return;
+      try {
+        await adminRequest('/api/admin/users?action=appoint-system-admin', { user_id: editing.id });
+      } catch (error) {
+        alert(error instanceof Error ? error.message : 'Lantikan System Admin gagal.');
+        return;
       }
+    }
 
     setShowForm(false);
     setEditing(null);
@@ -204,6 +224,13 @@ export default function UsersPage() {
             </div>
           )}
         </div>
+        {canAppointSchoolAdmin && (
+          <p className="text-sm text-gray-500">
+            {isSuperAdmin
+              ? 'Super Admin boleh melantik System Admin tanpa had selepas memilih sekolah.'
+              : 'System Admin sekolah ini boleh melantik maksimum 3 System Admin aktif bagi sekolah.'}
+          </p>
+        )}
 
         {loadError && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
@@ -227,13 +254,31 @@ export default function UsersPage() {
                   <div><label className="text-sm font-medium">Bahagian/Unit</label><Input value={form.bahagian} onChange={e => setForm({ ...form, bahagian: e.target.value })} /></div>
                   <div><label className="text-sm font-medium">Telefon</label><Input value={form.telefon} onChange={e => setForm({ ...form, telefon: e.target.value })} /></div>
                   <div><label className="text-sm font-medium">Emel</label><Input type="email" value={form.emel} onChange={e => setForm({ ...form, emel: e.target.value })} /></div>
+                  {editing && editing.role !== 'super_admin' && (isSuperAdmin || canAppointSchoolAdmin) && (
+                    <div>
+                      <label className="text-sm font-medium">Peranan</label>
+                      <select
+                        value={form.role}
+                        onChange={e => setForm({ ...form, role: e.target.value as User['role'] })}
+                        className="flex h-10 w-full rounded-lg border px-3 text-sm"
+                      >
+                        <option value="guru">Pengguna</option>
+                        <option value="admin_school">Pentadbir Sekolah</option>
+                        <option
+                          value="system_admin"
+                          disabled={editing.status !== 'aktif' ||
+                            !(editing.role === 'guru' || editing.role === 'system_admin' ||
+                              (isSuperAdmin && editing.role === 'admin'))}
+                        >
+                          System Admin
+                        </option>
+                      </select>
+                      <p className="mt-1 text-xs text-gray-500">Pilih System Admin untuk melantik pengguna ini sebagai pentadbir sistem sekolah.</p>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     <input type="checkbox" id="biometric_exemption" checked={form.biometric_exemption} onChange={e => setForm({ ...form, biometric_exemption: e.target.checked })} />
                     <label htmlFor="biometric_exemption" className="text-sm font-medium">Exempt Biometrik</label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input type="checkbox" id="school_admin_access" checked={form.school_admin_access} onChange={e => setForm({ ...form, school_admin_access: e.target.checked })} />
-                    <label htmlFor="school_admin_access" className="text-sm font-medium">Pentadbir Sekolah</label>
                   </div>
                   <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
                     <Button type="submit">{editing ? 'Kemaskini' : 'Simpan'}</Button>
@@ -279,18 +324,19 @@ export default function UsersPage() {
                     <th className="pb-3 font-medium">No KP</th>
                     <th className="pb-3 font-medium">Jawatan</th>
                     <th className="pb-3 font-medium">Kategori</th>
+                    <th className="pb-3 font-medium">Peranan</th>
                     <th className="pb-3 font-medium">Bahagian</th>
                     <th className="pb-3 font-medium">Status</th>
                     {tab === 'arkib' && <th className="pb-3 font-medium">Arkib Pada</th>}
                     {tab === 'arkib' && <th className="pb-3 font-medium">Sebab</th>}
-                    {!isSchoolAdmin && <th className="pb-3 font-medium">Tindakan</th>}
+                    {(!isSchoolAdmin || canAppointSchoolAdmin) && <th className="pb-3 font-medium">Tindakan</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {loadError ? (
-                    <tr><td colSpan={tab === 'arkib' ? 9 : 7} className="py-8 text-center text-red-600">Senarai tidak dapat dimuatkan. Sila cuba semula.</td></tr>
+                    <tr><td colSpan={tab === 'arkib' ? (isSchoolAdmin ? 9 : 10) : (isSchoolAdmin ? 7 : 8)} className="py-8 text-center text-red-600">Senarai tidak dapat dimuatkan. Sila cuba semula.</td></tr>
                   ) : filtered.length === 0 ? (
-                    <tr><td colSpan={tab === 'arkib' ? 9 : 7} className="py-8 text-center text-gray-400">
+                    <tr><td colSpan={tab === 'arkib' ? (isSchoolAdmin ? 9 : 10) : (isSchoolAdmin ? 7 : 8)} className="py-8 text-center text-gray-400">
                       {tab === 'arkib' ? 'Tiada pengguna diarkib' : 'Tiada pengguna'}
                     </td></tr>
                   ) : filtered.map(u => (
@@ -300,8 +346,8 @@ export default function UsersPage() {
                           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary">{getInitials(u.nama)}</div>
                           <div className="flex flex-wrap items-center gap-2">
                             <span>{u.nama}</span>
-                            {u.school_admin_access && (
-                              <Badge variant="info">Pentadbir Sekolah</Badge>
+                            {(u.role === 'system_admin' || u.school_admin_access) && (
+                              <Badge variant="info">System Admin</Badge>
                             )}
                           </div>
                         </div>
@@ -309,13 +355,14 @@ export default function UsersPage() {
                       <td className="py-3">{formatIC(u.no_kp)}</td>
                       <td className="py-3">{u.jawatan || '-'}</td>
                       <td className="py-3"><Badge variant="info">{KATEGORI_LABELS[u.kategori]}</Badge></td>
+                      <td className="py-3">{u.role === 'system_admin' || u.school_admin_access ? 'System Admin' : u.role === 'super_admin' ? 'Super Admin' : u.role === 'admin_school' ? 'Pentadbir Sekolah' : u.role === 'admin' ? 'Admin' : 'Pengguna'}</td>
                       <td className="py-3">{u.bahagian || '-'}</td>
                       <td className="py-3">{statusBadge(u)}</td>
                       {tab === 'arkib' && <td className="py-3 text-gray-500">{u.arkib_pada ? formatDateTime(u.arkib_pada) : '-'}</td>}
                       {tab === 'arkib' && <td className="py-3 text-gray-600 max-w-[200px] truncate" title={u.sebab_arkib || ''}>{u.sebab_arkib || '-'}</td>}
-                      {!isSchoolAdmin && <td className="py-3">
+                      {(!isSchoolAdmin || canAppointSchoolAdmin) && <td className="py-3">
                         <div className="flex gap-1">
-                          {tab === 'aktif' && (
+                          {!isSchoolAdmin && tab === 'aktif' && (
                             <>
                               <Button variant="ghost" size="sm" onClick={() => handleEdit(u)}><Pencil className="h-4 w-4" /></Button>
                               {u.role !== 'admin' && (
@@ -330,7 +377,7 @@ export default function UsersPage() {
                               )}
                             </>
                           )}
-                          {tab === 'arkib' && u.role !== 'admin' && (
+                          {!isSchoolAdmin && tab === 'arkib' && u.role !== 'admin' && (
                             <>
                               <Button variant="ghost" size="sm" onClick={() => handleRestore(u)} title="Pulihkan">
                                 <RotateCcw className="h-4 w-4 text-green-600" />

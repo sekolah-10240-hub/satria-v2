@@ -213,7 +213,7 @@ WebAuthn memerlukan **HTTPS** dan domain yang konsisten.
 
 - HTTPS wajib (Vercel auto SSL)
 - WebAuthn untuk autentikasi biometrik
-- Pendaftaran peranti (1 peranti/guru default)
+- Pendaftaran peranti tanpa had bilangan untuk log masuk
 - Geofencing radius
 - Selfie verification
 - Audit log semua aktiviti
@@ -232,7 +232,7 @@ WebAuthn memerlukan **HTTPS** dan domain yang konsisten.
 | GPS ditolak | Benarkan lokasi di tetapan browser |
 | Punch luar radius | Admin kemaskini koordinat lokasi |
 | No KP tidak dijumpai | Admin tambah guru di panel admin |
-| Had peranti dicapai | Admin nyahaktifkan peranti lama |
+| Pendaftaran peranti gagal | Semak sambungan internet dan cuba log masuk semula |
 
 ---
 

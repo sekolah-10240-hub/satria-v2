@@ -31,40 +31,56 @@ export default function WorkHoursPage() {
   const [tab, setTab] = useState<Tab>('guru');
   const [settings, setSettings] = useState<Settings | null>(null);
   const [defaultGuru, setDefaultGuru] = useState({
-    guru_masa_masuk: '07:30',
-    guru_masa_keluar: '13:45',
+    guru_masa_masuk: '',
+    guru_masa_keluar: '',
     guru_masa_keluar_jumaat: '',
-    guru_hari_bekerja: ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'] as string[],
-    guru_start_time: '07:00',
+    guru_hari_bekerja: [] as string[],
+    guru_start_time: '',
   });
   const [defaultAkp, setDefaultAkp] = useState({
-    akp_masa_masuk: '08:00',
-    akp_masa_keluar: '17:00',
+    akp_masa_masuk: '',
+    akp_masa_keluar: '',
     akp_masa_keluar_jumaat: '',
-    akp_hari_bekerja: ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'] as string[],
-    akp_start_time: '08:00',
+    akp_hari_bekerja: [] as string[],
+    akp_start_time: '',
   });
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  const applySettings = (s: Settings) => {
+    setSettings(s);
+    setDefaultGuru({
+      guru_masa_masuk: s.guru_masa_masuk?.slice(0, 5) || '07:30',
+      guru_masa_keluar: s.guru_masa_keluar?.slice(0, 5) || '13:45',
+      guru_masa_keluar_jumaat: s.guru_masa_keluar_jumaat?.slice(0, 5) || '',
+      guru_hari_bekerja: s.guru_hari_bekerja || ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
+      guru_start_time: s.guru_start_time?.slice(0, 5) || '07:00',
+    });
+    setDefaultAkp({
+      akp_masa_masuk: s.akp_masa_masuk?.slice(0, 5) || '08:00',
+      akp_masa_keluar: s.akp_masa_keluar?.slice(0, 5) || '17:00',
+      akp_masa_keluar_jumaat: s.akp_masa_keluar_jumaat?.slice(0, 5) || '',
+      akp_hari_bekerja: s.akp_hari_bekerja || ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
+      akp_start_time: s.akp_start_time?.slice(0, 5) || '08:00',
+    });
+  };
 
   const load = async () => {
-    const settingsData = await getSettings();
-    if (settingsData) {
-      const s = settingsData as Settings;
-      setSettings(s);
-      setDefaultGuru({
-        guru_masa_masuk: s.guru_masa_masuk?.slice(0, 5) || '07:30',
-        guru_masa_keluar: s.guru_masa_keluar?.slice(0, 5) || '13:45',
-        guru_masa_keluar_jumaat: s.guru_masa_keluar_jumaat?.slice(0, 5) || '',
-        guru_hari_bekerja: s.guru_hari_bekerja || ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
-        guru_start_time: s.guru_start_time?.slice(0, 5) || '07:00',
-      });
-      setDefaultAkp({
-        akp_masa_masuk: s.akp_masa_masuk?.slice(0, 5) || '08:00',
-        akp_masa_keluar: s.akp_masa_keluar?.slice(0, 5) || '17:00',
-        akp_masa_keluar_jumaat: s.akp_masa_keluar_jumaat?.slice(0, 5) || '',
-        akp_hari_bekerja: (s as any).akp_hari_bekerja || ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'],
-        akp_start_time: s.akp_start_time?.slice(0, 5) || '08:00',
-      });
+    setLoading(true);
+    setLoadError('');
+    try {
+      const settingsData = await getSettings();
+      if (!settingsData) {
+        throw new Error('Tetapan sekolah tidak ditemui. Pilih sekolah yang betul dan cuba muat semula.');
+      }
+      applySettings(settingsData as Settings);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Tetapan waktu bekerja gagal dimuatkan.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -94,20 +110,32 @@ export default function WorkHoursPage() {
     if (isSchoolAdmin) return;
     if (!settings?.id) return;
     setSaving(true);
-    await updateSettings(settings.id, {
-      guru_masa_masuk: defaultGuru.guru_masa_masuk,
-      guru_masa_keluar: defaultGuru.guru_masa_keluar,
-      guru_masa_keluar_jumaat: defaultGuru.guru_masa_keluar_jumaat || null,
-      guru_hari_bekerja: defaultGuru.guru_hari_bekerja,
-      guru_start_time: defaultGuru.guru_start_time,
-      akp_masa_masuk: defaultAkp.akp_masa_masuk,
-      akp_masa_keluar: defaultAkp.akp_masa_keluar,
-      akp_masa_keluar_jumaat: defaultAkp.akp_masa_keluar_jumaat || null,
-      akp_hari_bekerja: defaultAkp.akp_hari_bekerja,
-      akp_start_time: defaultAkp.akp_start_time,
-    });
-    setSaving(false);
-    load();
+    setSaveError('');
+    setSaved(false);
+    const updates = tab === 'guru'
+      ? {
+          guru_masa_masuk: defaultGuru.guru_masa_masuk,
+          guru_masa_keluar: defaultGuru.guru_masa_keluar,
+          guru_masa_keluar_jumaat: defaultGuru.guru_masa_keluar_jumaat || null,
+          guru_hari_bekerja: defaultGuru.guru_hari_bekerja,
+          guru_start_time: defaultGuru.guru_start_time,
+        }
+      : {
+          akp_masa_masuk: defaultAkp.akp_masa_masuk,
+          akp_masa_keluar: defaultAkp.akp_masa_keluar,
+          akp_masa_keluar_jumaat: defaultAkp.akp_masa_keluar_jumaat || null,
+          akp_hari_bekerja: defaultAkp.akp_hari_bekerja,
+          akp_start_time: defaultAkp.akp_start_time,
+        };
+    try {
+      const updatedSettings = await updateSettings(settings.id, updates);
+      applySettings(updatedSettings as Settings);
+      setSaved(true);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Tetapan waktu bekerja gagal disimpan.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const currentDefault = tab === 'guru' ? defaultGuru : defaultAkp;
@@ -154,6 +182,10 @@ export default function WorkHoursPage() {
       <Header title="Waktu Bekerja" subtitle="Tetapan waktu bekerja lalai Guru dan AKP" />
       <div className="p-4 lg:p-8 space-y-6">
         {isSchoolAdmin && <p className="text-sm text-gray-500">Akses lihat sahaja untuk pentadbir sekolah.</p>}
+        {loading && <p role="status" className="text-sm text-gray-600">Memuatkan tetapan waktu bekerja...</p>}
+        {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
+        {saveError && <p role="alert" className="text-sm text-red-700">{saveError}</p>}
+        {saved && <p role="status" className="text-sm text-green-700">Tetapan waktu bekerja berjaya disimpan dan disahkan.</p>}
         <div className="flex gap-2">
           {(['guru', 'akp'] as Tab[]).map((t) => (
             <button
@@ -169,7 +201,7 @@ export default function WorkHoursPage() {
           ))}
         </div>
 
-        <Card className="border-primary/20 bg-primary-50">
+        {settings && <Card className="border-primary/20 bg-primary-50">
           <CardHeader>
             <CardTitle className="text-primary-800 text-base">
               Waktu Bekerja Lalai {KATEGORI_LABELS[tab]}
@@ -260,7 +292,7 @@ export default function WorkHoursPage() {
               </div>
             </div>
           </CardContent>
-        </Card>
+        </Card>}
       </div>
     </div>
   );
