@@ -208,7 +208,7 @@ function handleError(res, error) {
 }
 
 function isRestrictedSchoolAdmin(user) {
-  return Boolean(user && !['admin', 'school_admin', 'super_admin'].includes(user.role)
+  return Boolean(user && !['admin', 'school_admin', 'system_admin', 'super_admin'].includes(user.role)
     && (user.role === 'admin_school' || user.school_admin_access === true));
 }
 

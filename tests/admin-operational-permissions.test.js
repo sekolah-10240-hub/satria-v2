@@ -15,6 +15,49 @@ function response() {
   };
 }
 
+test('system admin with school-admin flag can read devices within its own school', async t => {
+  const schoolId = '12345678-1234-1234-1234-123456789012';
+  const requestedUrls = [];
+  t.mock.method(global, 'fetch', async url => {
+    const requestUrl = String(url);
+    requestedUrls.push(requestUrl);
+    if (requestUrl.includes('/sessions?')) {
+      return new Response(JSON.stringify([{ user_id: 'admin-1', expires_at: new Date(Date.now() + 60_000).toISOString() }]), { status: 200 });
+    }
+    if (requestUrl.includes('/users?select=id&school_id=')) {
+      return new Response(JSON.stringify([{ id: 'teacher-1' }]), { status: 200 });
+    }
+    if (requestUrl.includes('/users?')) {
+      return new Response(JSON.stringify([{
+        id: 'admin-1',
+        role: 'system_admin',
+        status: 'aktif',
+        school_id: schoolId,
+        school_admin_access: true,
+      }]), { status: 200 });
+    }
+    if (requestUrl.includes('/schools?')) {
+      return new Response(JSON.stringify([{ id: schoolId, status: 'active' }]), { status: 200 });
+    }
+    return new Response(JSON.stringify([{ id: 'device-1' }]), { status: 200 });
+  });
+
+  const res = response();
+  await handler({
+    method: 'GET',
+    query: { data_path: 'devices?select=*,users(nama)' },
+    headers: { 'x-satria-admin-session': 'valid-session' },
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(JSON.parse(res.body), [{ id: 'device-1' }]);
+  const devicesUrl = requestedUrls.find(url => url.includes('/rest/v1/devices?'));
+  assert.ok(devicesUrl);
+  const params = new URL(devicesUrl).searchParams;
+  assert.equal(params.get('user_id'), 'in.(teacher-1)');
+  assert.equal(params.has('school_id'), false);
+});
+
 test('school system admin can manage locations and devices only within its school', async t => {
   const schoolId = '12345678-1234-1234-1234-123456789012';
   const requests = [];
