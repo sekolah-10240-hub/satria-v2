@@ -19,4 +19,4 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 export const getAdminLeaveRecords = () => request<{ data: unknown[] }>('/api/admin/leave');
 export const saveAdminLeave = (payload: Record<string, unknown>) => request<{ data: unknown }>('/api/admin/leave', { method: 'POST', body: JSON.stringify(payload) });
 export const updateAdminLeave = (id: string, payload: Record<string, unknown>) => request<{ data: unknown }>('/api/admin/leave', { method: 'PATCH', body: JSON.stringify({ id, ...payload }) });
-export const deleteAdminLeave = (id: string) => request<{ ok: boolean }>('/api/admin/leave', { method: 'DELETE', body: JSON.stringify({ id }) });
+export const deleteAdminLeave = (id: string, leaveGroupId?: string | null) => request<{ ok: boolean }>('/api/admin/leave', { method: 'DELETE', body: JSON.stringify({ id, ...(leaveGroupId ? { leave_group_id: leaveGroupId } : {}) }) });

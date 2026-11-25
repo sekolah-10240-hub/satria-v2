@@ -74,6 +74,8 @@ export const LEAVE_LABELS: Record<string, string> = {
   tugas_rasmi: 'Tugas Rasmi',
   aktiviti_luar: 'Aktiviti Luar Sekolah',
   lain_lain_urusan: 'Lain-lain Urusan',
+  cuti_guru_sahaja: 'Cuti Guru Sahaja',
+  cuti_peristiwa_ppd: 'Cuti Peristiwa PPD',
 };
 
 export const LOCATION_LABELS: Record<string, string> = {

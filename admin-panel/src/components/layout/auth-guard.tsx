@@ -6,7 +6,9 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { getAdminUser, setAdminUser, clearAdminSession, ADMIN_API_BASE } from '@/lib/auth';
 
-export function AuthGuard({ children, role = 'school_admin' }: { children: React.ReactNode; role?: 'school_admin' | 'super_admin' }) {
+let validatedSession: { token: string; expiresAt: number } | null = null;
+
+export function AuthGuard({ children, role = 'system_admin' }: { children: React.ReactNode; role?: 'system_admin' | 'super_admin' }) {
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
@@ -23,9 +25,23 @@ export function AuthGuard({ children, role = 'school_admin' }: { children: React
         router.replace(`/login?next=${encodeURIComponent(pathname)}`);
         return;
       }
+      if (validatedSession?.token === cached.sessionToken && validatedSession.expiresAt > Date.now()) {
+        if (role === 'super_admin' && cached.role !== 'super_admin') {
+          router.replace('/super-admin/login');
+          return;
+        }
+        if (role !== 'super_admin' && isRestrictedSchoolAdminUser(cached) && !RESTRICTED_SCHOOL_ADMIN_ROUTES.some(route => pathname === route || pathname.startsWith(route + '/'))) {
+          router.replace('/users');
+          return;
+        }
+        setReady(true);
+        return;
+      }
       try {
         const response = await fetch(`${ADMIN_API_BASE}/api/admin/users?mode=access`, {
-          headers: { 'x-satria-admin-session': cached.sessionToken }, cache: 'no-store',
+          headers: { 'x-satria-admin-session': cached.sessionToken },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(20000),
         });
         const result = await response.json();
         if (cancelled) return;
@@ -37,6 +53,7 @@ export function AuthGuard({ children, role = 'school_admin' }: { children: React
         if (!response.ok || !result.user) throw new Error('Semakan akses gagal.');
         const user = { ...cached, ...result.user };
         setAdminUser(user);
+        validatedSession = { token: cached.sessionToken, expiresAt: Date.now() + 30_000 };
         if (role === 'super_admin' && user.role !== 'super_admin') {
           router.replace('/super-admin/login');
           return;

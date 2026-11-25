@@ -1,5 +1,5 @@
 export type UserKategori = 'guru' | 'akp' | 'pentadbir';
-export type UserRole = 'admin' | 'admin_school' | 'school_admin' | 'super_admin' | 'guru';
+export type UserRole = 'admin' | 'admin_school' | 'system_admin' | 'super_admin' | 'guru';
 export type UserStatus = 'aktif' | 'tidak_aktif' | 'arkib';
 
 export interface User {
@@ -41,6 +41,10 @@ export interface Attendance {
   selfie_url: string | null;
   device_id: string | null;
   is_offline?: boolean;
+  approval_type?: 'offline' | 'luar_kawasan' | 'offline_luar_kawasan' | null;
+  approval_status?: 'pending' | 'approved' | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
   created_at: string;
   users?: Pick<User, 'nama' | 'no_kp' | 'jawatan' | 'kategori' | 'bahagian' | 'role'>;
 }
@@ -86,11 +90,13 @@ export interface WorkSchedule {
 export interface LeaveRecord {
   id: string;
   user_id: string;
-  jenis: 'cuti_rehat_khas' | 'cuti_sakit' | 'cuti_tanpa_rekod' | 'kursus' | 'mesyuarat' | 'tugas_rasmi' | 'aktiviti_luar' | 'lain_lain_urusan';
+  jenis: 'cuti_rehat_khas' | 'cuti_sakit' | 'cuti_tanpa_rekod' | 'kursus' | 'mesyuarat' | 'tugas_rasmi' | 'aktiviti_luar' | 'lain_lain_urusan' | 'cuti_guru_sahaja' | 'cuti_peristiwa_ppd';
   tarikh_mula: string;
   tarikh_tamat: string;
   sebab: string | null;
   status: 'pemakluman';
+  leave_group_id?: string | null;
+  leave_scope?: ('guru' | 'akp' | 'pentadbir')[];
   users?: Pick<User, 'nama' | 'kategori' | 'jawatan' | 'role'>;
 }
 
@@ -148,6 +154,7 @@ export interface Settings {
   guru_masa_masuk?: string;
   guru_masa_keluar?: string;
   guru_hari_bekerja?: string[];
+  akp_hari_bekerja?: string[];
   akp_masa_masuk?: string;
   akp_masa_keluar?: string;
   guru_masa_keluar_jumaat?: string | null;

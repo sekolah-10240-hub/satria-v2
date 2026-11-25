@@ -34,7 +34,7 @@ function LoginForm() {
   useEffect(() => {
     getSettings().then((s) => {
       if (s?.school_logo) setSchoolLogo(s.school_logo as string);
-    });
+    }).catch((loadError) => console.error('Gagal memuatkan logo sekolah:', loadError));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -7,6 +7,8 @@ const ALLOWED_TABLES = new Set([
   'devices', 'biometric_credentials', 'notifications', 'work_schedules', 'leave_records',
   'announcements', 'backup_logs', 'teacher_locations',
 ]);
+const READ_CACHE_TTL_MS = 15_000;
+const readCache = new Map();
 
 function send(res, response, tablePath) {
   res.statusCode = response.status;
@@ -95,6 +97,22 @@ module.exports = async (req, res) => {
       catch { res.status(400).json({ error: 'Format data tidak sah.' }); return; }
       const rows = normalizeRows(body);
       if (!rows?.length) { res.status(400).json({ error: 'Data tidak sah.' }); return; }
+      if (tablePath === 'users') {
+        for (const row of rows) {
+          if (row.role === 'system_admin') {
+            res.status(403).json({ error: 'Gunakan fungsi Lantik System Admin untuk memberikan peranan ini.' });
+            return;
+          }
+          if (row.role !== undefined && admin.role !== 'super_admin' && row.role !== 'guru') {
+            res.status(403).json({ error: 'Hanya Super Admin boleh menetapkan peranan pentadbir.' });
+            return;
+          }
+          if (row.school_admin_access === true && admin.role !== 'super_admin') {
+            res.status(403).json({ error: 'Akses pentadbir sekolah hanya boleh diberikan melalui kebenaran khusus.' });
+            return;
+          }
+        }
+      }
       if (isScopedToSchool) {
         for (const row of rows) {
           if (!row || typeof row !== 'object') { res.status(400).json({ error: 'Data tidak sah.' }); return; }
@@ -153,12 +171,47 @@ module.exports = async (req, res) => {
       if (req.headers[name]) upstreamHeaders.set(name, req.headers[name]);
     }
     const url = `${SUPABASE_URL}/rest/v1/${tablePath}${params.size ? `?${params}` : ''}`;
+    if (['GET', 'HEAD'].includes(req.method)) {
+      const cacheKey = `${req.headers['x-satria-admin-session']}:${url}`;
+      const cached = readCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30');
+        res.statusCode = cached.status;
+        for (const [name, value] of Object.entries(cached.headers)) res.setHeader(name, value);
+        let body = cached.body;
+        if (tablePath === 'users' && body) {
+          try {
+            const payload = JSON.parse(body);
+            const rows = Array.isArray(payload) ? payload : [payload];
+            for (const row of rows) if (row && typeof row === 'object') delete row.admin_password_hash;
+            body = JSON.stringify(payload);
+          } catch { /* preserve upstream error bodies */ }
+        }
+        return res.end(body);
+      }
+    }
     const upstream = await fetch(url, {
       method: req.method,
       headers: upstreamHeaders,
+      signal: AbortSignal.timeout(8000),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       cache: 'no-store',
     });
+    if (!['GET', 'HEAD'].includes(req.method)) {
+      readCache.clear();
+    }
+    if (['GET', 'HEAD'].includes(req.method) && upstream.ok) {
+      const text = await upstream.text();
+      const cacheKey = `${req.headers['x-satria-admin-session']}:${url}`;
+      const headers = {};
+      for (const name of ['content-type', 'content-range', 'content-location', 'preference-applied']) {
+        const value = upstream.headers.get(name);
+        if (value) headers[name] = value;
+      }
+      readCache.set(cacheKey, { expiresAt: Date.now() + READ_CACHE_TTL_MS, status: upstream.status, headers, body: text });
+      res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30');
+      return send(res, new Response(text, { status: upstream.status, headers }), tablePath);
+    }
     return send(res, upstream, tablePath);
   } catch (error) {
     const status = error.status || 500;

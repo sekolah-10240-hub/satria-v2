@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { adminRequest } from './account-requests-api';
 import { getToday, getMonthEndDate } from './utils';
+import { ADMIN_API_BASE, getAdminContextHeaders, getAdminUser } from './auth';
 import type { DashboardStats, User, Attendance, AuditLog, EmergencyRequest } from '@/types';
 
 export async function getDashboardStats(): Promise<DashboardStats> {
@@ -36,14 +37,89 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   };
 }
 
+function timeToMinutes(value?: string | null) {
+  if (!value) return null;
+  const [hours, minutes] = value.split(':').map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+export function recalculatePunchOutStatuses(records: Attendance[], settings: Record<string, unknown> | null): Attendance[] {
+  if (!settings) return records;
+  return records.map((record) => {
+    if (record.punch_type !== 'keluar_sekolah' || !record.masa || !record.tarikh) return record;
+    if (!['hadir', 'awal'].includes(record.status)) return record;
+
+    const date = new Date(`${record.tarikh}T12:00:00`);
+    const kategori = record.users?.kategori === 'akp' ? 'akp' : 'guru';
+    const prefix = kategori === 'akp' ? 'akp' : 'guru';
+    const fridayTime = settings[`${prefix}_masa_keluar_jumaat`];
+    const normalTime = settings[`${prefix}_masa_keluar`];
+    const fallbackTime = prefix === 'akp' ? '17:00:00' : '13:45:00';
+    const exitValue = date.getDay() === 5 && fridayTime ? fridayTime : normalTime || fallbackTime;
+    const exitMinutes = timeToMinutes(String(exitValue));
+    const punchMinutes = timeToMinutes(record.masa);
+    if (exitMinutes === null || punchMinutes === null) return record;
+
+    const recalculatedStatus: Attendance['status'] = punchMinutes < exitMinutes ? 'awal' : 'hadir';
+    return recalculatedStatus === record.status ? record : { ...record, status: recalculatedStatus };
+  });
+}
+
 export async function getTodayAttendance() {
-  const { data, error } = await supabase
-    .from('attendance')
-    .select('*, users(nama, no_kp, jawatan, kategori, bahagian)')
-    .eq('tarikh', getToday())
-    .order('masa', { ascending: false });
+  const [{ data, error }, { data: settings }] = await Promise.all([
+    supabase
+      .from('attendance')
+      .select('*, users!attendance_user_id_fkey(nama, no_kp, jawatan, kategori, bahagian)')
+      .eq('tarikh', getToday())
+      .order('masa', { ascending: false }),
+    supabase.from('settings').select('*').limit(1).single(),
+  ]);
   if (error) throw new Error(error.message);
-  return (data || []) as Attendance[];
+  return recalculatePunchOutStatuses((data || []) as Attendance[], settings);
+}
+
+export async function getPendingAttendanceApprovals(): Promise<Attendance[]> {
+  const result = await adminRequest<{ data: Attendance[] }>('/api/admin/users?action=attendance-approval');
+  return result.data || [];
+}
+
+export async function approveAttendanceRecord(attendanceId: string): Promise<void> {
+  await adminRequest('/api/admin/users?action=attendance-approval', { attendance_id: attendanceId });
+}
+
+export interface AttendanceNetworkOutage {
+  id: string;
+  school_id: string;
+  outage_date: string;
+  handling_mode: 'auto_approve' | 'bulk_approve';
+  declared_by: string;
+  created_at: string;
+  pending_count?: number;
+}
+
+export async function getAttendanceNetworkOutages(): Promise<AttendanceNetworkOutage[]> {
+  const result = await adminRequest<{ data: AttendanceNetworkOutage[] }>(
+    '/api/admin/users?action=attendance-network-outage',
+  );
+  return result.data || [];
+}
+
+export async function declareAttendanceNetworkOutage(
+  outageDate: string,
+  handlingMode: AttendanceNetworkOutage['handling_mode'],
+) {
+  return adminRequest<{ data: AttendanceNetworkOutage; approved_count: number; pending_count?: number }>(
+    '/api/admin/users?action=attendance-network-outage',
+    { operation: 'declare', outage_date: outageDate, handling_mode: handlingMode },
+  );
+}
+
+export async function bulkApproveOfflineAttendance(outageDate: string) {
+  return adminRequest<{ approved_count: number }>(
+    '/api/admin/users?action=attendance-network-outage',
+    { operation: 'bulk-approve', outage_date: outageDate, handling_mode: 'bulk_approve' },
+  );
 }
 
 export async function getRecentActivity(limit = 10) {
@@ -92,7 +168,7 @@ export async function getAttendanceTrend() {
   const months = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
   const year = new Date().getFullYear();
   const byMonth = Array.from({ length: 12 }, () => ({ guru: 0, akp: 0 }));
-  const { data } = await supabase.from('attendance').select('tarikh, users!inner(kategori)')
+  const { data } = await supabase.from('attendance').select('tarikh, users!attendance_user_id_fkey!inner(kategori)')
     .gte('tarikh', `${year}-01-01`).lte('tarikh', `${year}-12-31`)
     .eq('punch_type', 'masuk_sekolah');
   for (const row of data || []) {
@@ -204,6 +280,16 @@ export async function updateUser(id: string, updates: Partial<User>) {
   }
 }
 
+export async function appointSystemAdmin(userId: string): Promise<User> {
+  const result = await adminRequest<{ data: User }>('/api/admin/users?action=appoint-system-admin', { user_id: userId });
+  return result.data;
+}
+
+export async function createSuperAdminAttendanceRecord(payload: AttendanceFormPayload) {
+  const result = await adminRequest<{ data: Attendance }>('/api/admin/users?action=super-admin-attendance', payload);
+  return result.data;
+}
+
 export async function deleteUser(id: string) {
   return supabase.from('users').delete().eq('id', id);
 }
@@ -223,12 +309,56 @@ export async function getAllDevices() {
 }
 
 export async function getSettings() {
-  const { data } = await supabase.from('settings').select('*').limit(1).single();
+  const { data, error } = await supabase.from('settings').select('*').limit(1).single();
+  if (error) throw new Error(error.message);
   return data;
 }
 
 export async function updateSettings(id: string, updates: Record<string, unknown>) {
-  return supabase.from('settings').update(updates).eq('id', id).select().single();
+  const { data, error } = await supabase.from('settings').update(updates).eq('id', id).select().single();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('Tetapan sekolah tidak ditemui atau tidak dapat dikemas kini.');
+
+  const { data: records } = await supabase
+    .from('attendance')
+    .select('*, users!attendance_user_id_fkey(kategori)')
+    .eq('punch_type', 'keluar_sekolah')
+    .in('status', ['hadir', 'awal']);
+
+  const recalculated = recalculatePunchOutStatuses((records || []) as Attendance[], data);
+  await Promise.all(recalculated
+    .filter((record, index) => record.status !== (records?.[index]?.status))
+    .map((record) => supabase.from('attendance').update({ status: record.status }).eq('id', record.id)));
+
+  return data;
+}
+
+async function requestSchoolLogo(method: 'POST' | 'DELETE', body?: { contentType: string; data: string }) {
+  const admin = getAdminUser();
+  if (!admin?.sessionToken) throw new Error('Sesi admin telah tamat. Sila log masuk semula.');
+
+  const response = await fetch(`${ADMIN_API_BASE}/api/admin/users?action=school-logo`, {
+    method,
+    headers: {
+      ...getAdminContextHeaders(),
+      'Content-Type': 'application/json',
+      'x-satria-admin-session': admin.sessionToken,
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    cache: 'no-store',
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Logo sekolah tidak dapat dikemas kini.');
+  window.dispatchEvent(new Event('satria-school-logo-updated'));
+  return result.school_logo as string | null;
+}
+
+export function uploadSchoolLogo(contentType: string, data: string) {
+  return requestSchoolLogo('POST', { contentType, data });
+}
+
+export function removeSchoolLogo() {
+  return requestSchoolLogo('DELETE');
 }
 
 export async function getAuditLogs(limit = 100) {
@@ -273,20 +403,23 @@ export async function getAttendanceReport(filters: {
 }) {
   let query = supabase
     .from('attendance')
-    .select('*, users(nama, no_kp, jawatan, kategori, bahagian, role)');
+    .select('*, users!attendance_user_id_fkey(nama, no_kp, jawatan, kategori, bahagian, role)');
 
   if (filters.tarikh) query = query.eq('tarikh', filters.tarikh);
   if (filters.bulan) {
     const [y, m] = filters.bulan.split('-');
     query = query.gte('tarikh', `${y}-${m}-01`).lte('tarikh', getMonthEndDate(`${y}-${m}`));
   }
-  if (filters.status) query = query.eq('status', filters.status);
-
   const { data, error } = await query.order('tarikh', { ascending: false }).order('masa', { ascending: false });
   if (error) throw new Error(error.message);
   let results = data || [];
+  const { data: settings } = await supabase.from('settings').select('*').limit(1).single();
+  results = recalculatePunchOutStatuses(results as Attendance[], settings) as typeof results;
   if (filters.kategori) {
     results = results.filter((r: Attendance) => r.users?.kategori === filters.kategori);
+  }
+  if (filters.status) {
+    results = results.filter((r: Attendance) => r.status === filters.status);
   }
   return results as Attendance[];
 }

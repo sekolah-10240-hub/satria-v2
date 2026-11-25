@@ -9,22 +9,23 @@ import { getAdminUser, logoutAdmin } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 const GROUPS = [
-  { title: 'Utama', items: [{ label: 'Ringkasan', href: '/super-admin', icon: LayoutDashboard }] },
+  { title: 'Utama', items: [{ label: 'Dashboard', href: '/super-admin', icon: LayoutDashboard }] },
   {
     title: 'Sekolah',
     items: [
-      { label: 'Pengurusan Sekolah', href: '/super-admin/schools', icon: Building2 },
-      { label: 'Buka Admin Sistem', href: '/super-admin?section=sekolah', icon: School },
+      { label: 'Sekolah', href: '/super-admin/schools', icon: Building2 },
+      { label: 'Dashboard Sekolah', href: '/super-admin?section=sekolah', icon: School },
+      { label: 'Admin Sistem', href: '/super-admin/system-admins', icon: Users },
     ],
   },
   {
-    title: 'Pengguna & Pendaftaran',
+    title: 'Pengurusan',
     items: [
-      { label: 'Pengguna Mengikut Sekolah', href: '/super-admin?section=pengguna', icon: Users },
-      { label: 'Kelulusan Pendaftaran', href: '/super-admin?section=pendaftaran', icon: ClipboardCheck },
+      { label: 'Pengguna', href: '/super-admin?section=pengguna', icon: Users },
+      { label: 'Aturan', href: '/super-admin?section=pendaftaran', icon: ClipboardCheck },
     ],
   },
-  { title: 'Takwim', items: [{ label: 'Cuti Kementerian', href: '/super-admin/calendar', icon: CalendarDays }] },
+  { title: 'Takwim', items: [{ label: 'Pengurusan Cuti', href: '/super-admin/calendar', icon: CalendarDays }] },
 ];
 
 function Nav({ onNavigate }: { onNavigate: () => void }) {

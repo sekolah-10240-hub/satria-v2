@@ -12,6 +12,7 @@ async function supabaseRequest(path, options = {}) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       ...options,
+      signal: options.signal || AbortSignal.timeout(8000),
       headers: {
         apikey: SUPABASE_SERVICE_ROLE_KEY,
         Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
@@ -58,6 +59,7 @@ async function supabaseStorageRequest(path, options = {}) {
     const message = body?.message || body?.error || text || `Supabase Storage HTTP ${response.status}`;
     const error = new Error(message);
     error.status = response.status;
+    if (typeof body?.code === 'string') error.code = body.code;
     throw error;
   }
   return body;
@@ -77,9 +79,10 @@ async function requireAdmin(req) {
     error.status = 401;
     throw error;
   }
-  const users = await supabaseRequest(`users?select=id,nama,role,status,school_id&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
+  const users = await supabaseRequest(`users?select=id,nama,role,status,school_id,school_admin_access&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
   const user = users?.[0];
-  if (!user || !['admin', 'school_admin', 'super_admin'].includes(user.role) || user.status !== 'aktif') {
+  if (!user || (!['admin', 'school_admin', 'system_admin', 'super_admin'].includes(user.role)
+    && (user.role === 'admin_school' || user.school_admin_access !== true)) || user.status !== 'aktif') {
     const error = new Error('Akses admin diperlukan.');
     error.status = 403;
     throw error;
@@ -99,7 +102,9 @@ async function requireAdmin(req) {
       throw error;
     }
   }
-  return user;
+  return user.role === 'school_admin' || (user.school_admin_access === true && user.role !== 'admin_school')
+    ? { ...user, role: 'system_admin' }
+    : user;
 }
 
 
@@ -110,7 +115,6 @@ async function requireSchoolAdmin(req) {
     error.status = 401;
     throw error;
   }
-
   const sessions = await supabaseRequest(`sessions?select=user_id,expires_at&token=eq.${encodeURIComponent(token)}&limit=1`);
   const session = sessions?.[0];
 
@@ -123,7 +127,7 @@ async function requireSchoolAdmin(req) {
   const users = await supabaseRequest(`users?select=id,nama,role,status,school_id,school_admin_access&id=eq.${encodeURIComponent(session.user_id)}&limit=1`);
   const user = users?.[0];
   const allowed = user && user.status === 'aktif' && (
-    ['admin', 'admin_school', 'school_admin', 'super_admin'].includes(user.role)
+    ['admin', 'admin_school', 'school_admin', 'system_admin', 'super_admin'].includes(user.role)
     || user.school_admin_access === true
   );
   if (!allowed) {
@@ -152,7 +156,9 @@ async function requireSchoolAdmin(req) {
     }
   }
 
-  return user;
+  return user.role === 'school_admin' || (user.school_admin_access === true && user.role !== 'admin_school')
+    ? { ...user, role: 'system_admin' }
+    : user;
 }
 
 async function applySchoolContext(req, user) {
@@ -189,6 +195,7 @@ function cors(req, res) {
     if (
       (allowedOrigin && origin === allowedOrigin)
       || origin === 'https://satria-admin-panel.vercel.app'
+      || origin === 'https://satria-v2-admin-panel-smksdfirst.vercel.app'
       || origin === 'https://satria-v2-one.vercel.app'
       || origin === 'https://satria-admin-panel-beryl.vercel.app'
       || origin.endsWith('.vercel.app')
@@ -208,8 +215,7 @@ function handleError(res, error) {
 }
 
 function isRestrictedSchoolAdmin(user) {
-  return Boolean(user && !['admin', 'school_admin', 'super_admin'].includes(user.role)
-    && (user.role === 'admin_school' || user.school_admin_access === true));
+  return Boolean(user?.role === 'admin_school');
 }
 
 function isSchoolScopedAdmin(user) {
