@@ -62,7 +62,7 @@
 .auth-logo-icon .satria-login-logo {
   padding: 6px;
   border-radius: var(--radius-xl);
-  background: rgba(255, 255, 255, 0.95);
+  background: transparent;
 }
 
 .app-header-actions {
@@ -690,9 +690,13 @@
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  background: white;
+  background: transparent;
   object-fit: contain;
   padding: 2px;
+}
+
+.avatar.school-logo-avatar {
+  background: transparent;
 }
 
 .hero-top {
@@ -719,7 +723,7 @@
   height: 34px;
   flex: 0 0 34px;
   border-radius: 50%;
-  background: white;
+  background: transparent;
   object-fit: contain;
   padding: 2px;
 }

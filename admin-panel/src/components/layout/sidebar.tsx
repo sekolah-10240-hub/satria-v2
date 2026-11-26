@@ -113,7 +113,7 @@ export function Sidebar() {
   const NavContent = () => (
     <>
       <div className="flex h-16 items-center gap-3 border-b border-primary-800 px-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/10 font-bold text-white">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-transparent font-bold text-white">
           <img src="/icon.png" alt="Logo SATRIA" className="h-full w-full object-contain p-0.5" />
         </div>
         {!collapsed && (
@@ -296,12 +296,12 @@ export function Header({ title, subtitle }: { title: string; subtitle?: string }
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 rounded-lg bg-primary-50 px-3 py-1.5">
-            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-bold text-white">
+            <div className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white ${schoolLogo ? 'bg-transparent' : 'bg-primary'}`}>
               {schoolLogo ? (
                 <img
                   src={schoolLogo}
                   alt="Logo Sekolah"
-                  className="h-full w-full bg-white object-contain p-0.5"
+                  className="h-full w-full bg-transparent object-contain p-0.5"
                   onError={() => setSchoolLogo(null)}
                 />
               ) : (

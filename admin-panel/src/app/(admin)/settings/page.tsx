@@ -93,11 +93,11 @@ export default function SettingsPage() {
               <div><label className="text-sm font-medium">Nama Sekolah</label><Input value={form.school_name} onChange={e => setForm({ ...form, school_name: e.target.value })} /></div>
               <div><label className="text-sm font-medium">URL Logo</label><Input value={form.school_logo} onChange={e => setForm({ ...form, school_logo: e.target.value })} placeholder="https://..." /></div>
               {form.school_logo && (
-                <div className="sm:col-span-2 flex items-center gap-3 rounded-lg border p-3 bg-gray-50">
+                <div className="sm:col-span-2 flex items-center gap-3 rounded-lg border bg-transparent p-3">
                   <img
                     src={form.school_logo}
                     alt="Pratonton logo"
-                    className="h-14 w-14 object-contain rounded bg-white border"
+                    className="h-14 w-14 rounded border bg-transparent object-contain"
                     onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                   />
                   <p className="text-xs text-gray-500">Pratonton logo — dipaparkan di log masuk, dashboard, admin panel, dan ikon skrin utama (Add to Home Screen). URL mesti pautan imej terus (.png/.jpg).</p>

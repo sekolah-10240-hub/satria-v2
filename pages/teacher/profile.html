@@ -114,12 +114,15 @@
         image.className = 'school-avatar-image';
         image.alt = 'Logo Sekolah';
         image.onerror = () => {
+          avatar.classList.remove('school-logo-avatar');
           avatar.replaceChildren();
           avatar.textContent = initials;
         };
         image.src = schoolLogo;
+        avatar.classList.add('school-logo-avatar');
         avatar.replaceChildren(image);
       } else {
+        avatar.classList.remove('school-logo-avatar');
         avatar.textContent = initials;
       }
 
