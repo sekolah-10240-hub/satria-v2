@@ -18,6 +18,10 @@ export function AuthGuard({ children, role = 'school_admin' }: { children: React
     setReady(false);
     setError('');
     async function validate() {
+      if (pathname === '/super-admin/login') {
+        setReady(true);
+        return;
+      }
       const cached = getAdminUser();
       if (!cached?.sessionToken) {
         router.replace(`/login?next=${encodeURIComponent(pathname)}`);

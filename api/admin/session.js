@@ -20,11 +20,11 @@ module.exports = async (req, res) => {
       ['admin', 'admin_school', 'system_admin'].includes(user.role)
       || user.school_admin_access === true
     );
-    if (!roles.includes(user.role) && user.school_admin_access !== true) {
-      return json(res, 403, { error: 'Akaun ini bukan akaun pentadbir.' });
-    }
     if (portal === 'super_admin' && !isSuperAdmin) {
       return json(res, 403, { error: 'Akaun ini bukan Super Admin.' });
+    }
+    if (!roles.includes(user.role) && user.school_admin_access !== true) {
+      return json(res, 403, { error: 'Akaun ini bukan akaun pentadbir.' });
     }
     if (['school_admin', 'system_admin'].includes(portal) && !isSchoolAdmin) {
       return json(res, 403, { error: 'Akaun ini bukan Admin Sistem Sekolah.' });

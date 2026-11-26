@@ -15,6 +15,7 @@ const GROUPS = [
     items: [
       { label: 'Pengurusan Sekolah', href: '/super-admin/schools', icon: Building2 },
       { label: 'Buka Admin Sistem', href: '/super-admin?section=sekolah', icon: School },
+      { label: 'Admin Sistem', href: '/super-admin/system-admins', icon: Users },
     ],
   },
   {
