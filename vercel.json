@@ -72,6 +72,10 @@
       "dest": "/api/push.js?push_route=reminders"
     },
     {
+      "src": "/api/attendance",
+      "dest": "/api/leave-record.js?route=attendance"
+    },
+    {
       "src": "/api/admin/push-notification",
       "dest": "/api/admin-push.js?admin_push_route=notification"
     },
