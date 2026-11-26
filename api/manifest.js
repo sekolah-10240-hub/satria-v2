@@ -50,10 +50,10 @@ module.exports = async (req, res) => {
 
   const icon192 = absIcon(origin, schoolLogo) || `${origin}/assets/icons/icon-192.png`;
   const icon512 = absIcon(origin, schoolLogo) || `${origin}/assets/icons/icon-512.png`;
-  const shortName = schoolName ? schoolName.slice(0, 12) : 'SATRIA';
+  const shortName = 'SATRIA';
 
   const manifest = {
-    name: schoolName ? `SATRIA - ${schoolName}` : 'SATRIA - Sistem Kehadiran',
+    name: 'SATRIA',
     short_name: shortName,
     description: 'Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran',
     start_url: '/index.html',

@@ -45,7 +45,7 @@ test('Super Admin context is validated and scopes school operations', async t =>
 });
 
 test('School selection cannot be requested by a school admin', async t => {
-  mockSession(t, 'school_admin');
+  mockSession(t, 'system_admin');
   await assert.rejects(
     requireAdmin({
       headers: {
@@ -55,6 +55,53 @@ test('School selection cannot be requested by a school admin', async t => {
     }),
     { message: 'Hanya Super Admin boleh memilih konteks sekolah.', status: 403 },
   );
+});
+
+test('special school admin receives full system-admin access within its own school', async t => {
+  const requests = [];
+  t.mock.method(global, 'fetch', async url => {
+    const requestUrl = String(url);
+    requests.push(requestUrl);
+    if (requestUrl.includes('/sessions?')) {
+      return new Response(JSON.stringify([{ user_id: 'admin-1', expires_at: new Date(Date.now() + 60_000).toISOString() }]), { status: 200 });
+    }
+    if (requestUrl.includes('/users?')) {
+      return new Response(JSON.stringify([{
+        id: 'admin-1',
+        role: 'guru',
+        status: 'aktif',
+        school_id: schoolId,
+        school_admin_access: true,
+      }]), { status: 200 });
+    }
+    if (requestUrl.includes('/schools?')) {
+      return new Response(JSON.stringify([{ id: schoolId, status: 'active' }]), { status: 200 });
+    }
+    if (requestUrl.includes('/school_calendar?')) {
+      return new Response('[]', { status: 200 });
+    }
+    throw new Error(`Unexpected upstream request: ${requestUrl}`);
+  });
+
+  const admin = await requireAdmin({ headers: { 'x-satria-admin-session': 'valid-session' } });
+  assert.equal(admin.role, 'system_admin');
+  assert.equal(admin.school_id, schoolId);
+  assert.equal(isSchoolScopedAdmin(admin), true);
+
+  const calendarResponse = {
+    setHeader() {},
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; return this; },
+  };
+  const handleCalendar = require('../api/admin/calendar');
+  await handleCalendar({
+    method: 'GET',
+    query: { year: '2026' },
+    headers: { 'x-satria-admin-session': 'valid-session' },
+  }, calendarResponse);
+
+  assert.equal(calendarResponse.statusCode, 200);
+  assert.ok(requests.some(url => url.includes(`school_id.eq.${schoolId}`)));
 });
 
 test('An invalid school-context identifier is rejected', async t => {

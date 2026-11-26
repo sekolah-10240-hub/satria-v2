@@ -169,7 +169,7 @@ test('Archived schools must be restored before deletion', async t => {
 
 test('School admins cannot create, edit, or delete schools', async t => {
   const writes = [];
-  adminFetch(t, 'school_admin', async (url, options) => {
+  adminFetch(t, 'system_admin', async (url, options) => {
     if (String(url).includes('/rest/v1/schools') && (!options.method || options.method === 'GET')) {
       return new Response(JSON.stringify([{ id: 'school-1', status: 'active' }]), { status: 200 });
     }
@@ -256,7 +256,7 @@ test('Super Admin permanently deletes rejected school data through the guarded R
 
 test('School admins cannot invoke rejected-school deletion', async t => {
   let rpcCalled = false;
-  adminFetch(t, 'school_admin', async (url, options) => {
+  adminFetch(t, 'system_admin', async (url, options) => {
     if (String(url).includes('/rpc/delete_rejected_school')) rpcCalled = true;
     return new Response(JSON.stringify([]), { status: 200 });
   });

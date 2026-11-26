@@ -35,9 +35,19 @@ const SatriaTeacherDashboard = {
   },
 
   async loadBranding() {
-    await SatriaBranding.apply({
-      logoContainers: ['#header-brand-logo'],
-    });
+    const settings = await SatriaBranding.apply();
+    const logoContainer = document.getElementById('dashboard-school-logo');
+    if (!logoContainer || !settings?.school_logo) return;
+
+    const image = document.createElement('img');
+    image.src = settings.school_logo;
+    image.alt = 'Logo sekolah';
+    image.onerror = () => {
+      logoContainer.replaceChildren();
+      logoContainer.hidden = true;
+    };
+    logoContainer.replaceChildren(image);
+    logoContainer.hidden = false;
   },
 
   startClock() {
@@ -115,7 +125,10 @@ const SatriaTeacherDashboard = {
           <strong>${SatriaUtils.punchTypeLabel(r.punch_type)}</strong>
           <p class="record-meta">${SatriaUtils.formatMasa(r.masa)} · ${r.lokasi || '-'}</p>
         </div>
-        ${SatriaUtils.punchRecordBadge(r.punch_type, r.status)}
+        <div class="record-badges">
+          ${SatriaUtils.punchRecordBadge(r.punch_type, r.status)}
+          ${SatriaUtils.attendanceApprovalBadge(r)}
+        </div>
       </div>
     `).join('');
   },
@@ -138,6 +151,105 @@ const SatriaTeacherDashboard = {
       console.warn('Gagal membaca status punch offline:', err);
       el.textContent = '';
       el.style.display = 'none';
+    }
+  },
+
+  canApproveAttendance(user) {
+    return ['admin', 'admin_school', 'system_admin'].includes(user?.role)
+      || user?.school_admin_access === true;
+  },
+
+  async loadAttendanceApprovals(user) {
+    const section = document.getElementById('attendance-approval-section');
+    const list = document.getElementById('attendance-approval-list');
+    const showAllButton = document.getElementById('attendance-approval-show-all');
+    if (!section || !list) return;
+    if (!this.canApproveAttendance(user)) {
+      section.hidden = true;
+      list.replaceChildren();
+      return;
+    }
+    section.hidden = false;
+    list.innerHTML = '<p class="record-meta">Memuatkan rekod...</p>';
+    if (showAllButton) showAllButton.style.display = 'none';
+
+    try {
+      const session = SatriaAuth.getSession();
+      const response = await fetch(`${window.location.origin}/api/admin/users?action=attendance-approval`, {
+        cache: 'no-store',
+        headers: { 'x-satria-session': session?.token || '' }
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Gagal memuatkan rekod pengesahan.');
+      const records = result.data || [];
+      const today = SatriaUtils.getToday();
+      const todayRecords = records.filter((record) => record.tarikh === today);
+      const renderRecords = this._showAllAttendanceApprovals ? records : todayRecords;
+      if (!records.length) {
+        list.innerHTML = '<p class="record-meta">Tiada punch menunggu pengesahan.</p>';
+        return;
+      }
+      if (!renderRecords.length) {
+        list.innerHTML = '<p class="record-meta">Tiada punch menunggu pengesahan hari ini.</p>';
+      } else {
+        list.innerHTML = renderRecords.map((record) => {
+          const type = record.approval_type === 'luar_kawasan'
+            ? 'Luar kawasan'
+            : record.approval_type === 'offline_luar_kawasan'
+              ? 'Offline · luar kawasan'
+              : 'Offline';
+          return `<div class="record-approval-item">
+            <div>
+              <strong>${SatriaUtils.escapeHtml(record.users?.nama || 'Pengguna')}</strong>
+              <p class="record-meta">${SatriaUtils.escapeHtml(SatriaUtils.punchTypeLabel(record.punch_type))} · ${SatriaUtils.escapeHtml(record.tarikh)} ${SatriaUtils.escapeHtml(record.masa?.slice(0, 5) || '')} · ${type}</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" data-approve-attendance="${SatriaUtils.escapeHtml(record.id)}">Sahkan</button>
+          </div>`;
+        }).join('');
+      }
+
+      if (showAllButton && records.some((record) => record.tarikh !== today)) {
+        showAllButton.style.display = '';
+        showAllButton.textContent = this._showAllAttendanceApprovals
+          ? 'Tunjukkan rekod hari ini sahaja →'
+          : 'Lihat semua rekod →';
+        showAllButton.onclick = () => {
+          this._showAllAttendanceApprovals = !this._showAllAttendanceApprovals;
+          this.loadAttendanceApprovals(user);
+        };
+      } else if (showAllButton) {
+        showAllButton.style.display = 'none';
+      }
+
+      list.querySelectorAll('[data-approve-attendance]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try {
+            const approveResponse = await fetch(`${window.location.origin}/api/admin/users?action=attendance-approval`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-satria-session': session?.token || ''
+              },
+              body: JSON.stringify({ attendance_id: button.dataset.approveAttendance })
+            });
+            const approveResult = await approveResponse.json().catch(() => ({}));
+            if (!approveResponse.ok) throw new Error(approveResult.error || 'Gagal mengesahkan punch.');
+            SatriaUtils.showToast('Punch berjaya disahkan.', 'success');
+            await this.loadAttendanceApprovals(user);
+          } catch (error) {
+            button.disabled = false;
+            SatriaUtils.showToast(error.message || 'Gagal mengesahkan punch.', 'error');
+          }
+        });
+      });
+    } catch (error) {
+      // A transient or stale session response should not look like an action
+      // error on a page that the user only opened. Keep the approval section
+      // out of the way and leave diagnostics in the console.
+      console.warn('Gagal memuatkan senarai pengesahan punch:', error);
+      section.hidden = true;
+      list.replaceChildren();
     }
   },
 
@@ -168,6 +280,7 @@ const SatriaTeacherDashboard = {
 
     this.renderTodayRecords(status.records);
     await this.updateOfflineStatus(user.id);
+    if (!cacheOnly) await this.loadAttendanceApprovals(user);
     SatriaPunch.applyPunchButtons(status);
     SatriaPunch.maybeRemindPunchIn(user.id, status);
     SatriaPunch.maybeRemindPunchOut(user.id, status);
@@ -175,7 +288,7 @@ const SatriaTeacherDashboard = {
   },
 
   async init() {
-    if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
+    if (!SatriaAuth.requireAuth(['guru', 'admin', 'admin_school', 'system_admin'])) return;
 
     const db = satriaDB.init();
     if (!db) {
@@ -243,8 +356,8 @@ const SatriaTeacherDashboard = {
     SatriaGeofencing.getCurrentPosition().then(onPosition).catch(() => {
       const statusEl = document.getElementById('location-status');
       if (statusEl && !lastPos) {
-        statusEl.className = 'location-status luar';
-        statusEl.innerHTML = `${SatriaIcons.alertTriangle(18)} GPS tidak tersedia`;
+        statusEl.className = 'location-status neutral';
+        statusEl.innerHTML = `${SatriaIcons.mapPin(18)} Mengesan lokasi GPS...`;
       }
     });
     await this.safe(() => this.refresh(user, { cacheOnly: true }), 4000);

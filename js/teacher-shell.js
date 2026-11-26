@@ -10,7 +10,7 @@ const SatriaTeacherShell = {
       { id: 'profile', href: 'profile.html', label: 'Profil', icon: 'user' },
     ];
     const user = SatriaAuth.getUser();
-    if (user?.school_admin_access === true && user.status === 'aktif') {
+    if ((user?.role === 'system_admin' || user?.school_admin_access === true) && user?.status === 'aktif') {
       items.splice(items.length - 1, 0, {
         id: 'management', href: `${SatriaAuth.getAdminPanelUrl()}/login?next=/users`,
         label: 'Pengurusan', icon: 'school',
@@ -56,7 +56,7 @@ const SatriaTeacherShell = {
       { id: 'profile', href: 'profile.html', label: 'Profil', icon: 'user' },
     ];
     const user = SatriaAuth.getUser();
-    if (user?.school_admin_access === true && user.status === 'aktif') {
+    if ((user?.role === 'system_admin' || user?.school_admin_access === true) && user?.status === 'aktif') {
       items.splice(items.length - 1, 0, {
         id: 'management', href: `${SatriaAuth.getAdminPanelUrl()}/login?next=/users`,
         label: 'Pengurusan', icon: 'school',

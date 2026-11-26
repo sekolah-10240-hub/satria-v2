@@ -16,8 +16,14 @@
   getUser() {
     try {
       const user = localStorage.getItem(this.USER_KEY);
-      return user ? JSON.parse(user) : null;
+      return user ? this.normalizeUser(JSON.parse(user)) : null;
     } catch { return null; }
+  },
+
+  normalizeUser(user) {
+    return user?.role === 'school_admin'
+      ? { ...user, role: 'system_admin' }
+      : user;
   },
 
   getLastUser() {
@@ -39,6 +45,7 @@
   },
 
   setSession(user, token, deviceId) {
+    user = this.normalizeUser(user);
     localStorage.setItem(this.USER_KEY, JSON.stringify(user));
     localStorage.setItem(this.SESSION_KEY, JSON.stringify({
       token,
@@ -114,7 +121,7 @@
   },
 
   async completeSession(user) {
-    const currentUser = user;
+    const currentUser = this.normalizeUser(user);
     if (!currentUser?.id || currentUser.status !== 'aktif') {
       console.error('Sesi dibatalkan: users.id tidak wujud atau tidak aktif.', {
         userId: user?.id,
@@ -127,21 +134,16 @@
 
     const isRegistered = await satriaDB.isDeviceRegistered(currentUser.id, deviceId);
     if (!isRegistered) {
-      const [settings, devices] = await Promise.all([
-        satriaDB.getSettings(currentUser.school_id),
-        satriaDB.getDevicesByUser(currentUser.id)
-      ]);
-      const activeDevices = devices.filter((d) => d.status === 'aktif');
-      // Admin account should not be locked out by device quota.
-      if (currentUser.role !== 'admin' && activeDevices.length >= (settings?.max_devices_per_user || 1)) {
-        throw new Error('Had peranti maksimum dicapai. Sila hubungi pentadbir.');
-      }
-      await satriaDB.registerDevice(
+      const { error } = await satriaDB.registerDevice(
         currentUser.id,
         deviceId,
         SatriaUtils.getDeviceName(),
         SatriaUtils.getBrowserInfo()
       );
+      if (error) {
+        console.error('Pendaftaran peranti gagal:', error);
+        throw new Error('Pendaftaran peranti gagal. Sila cuba lagi.');
+      }
     }
 
     SatriaUtils.updateLoading('Menyimpan sesi...');
@@ -227,12 +229,17 @@
   },
 
   isAdminRole(role) {
-    return role === 'admin' || role === 'school_admin' || role === 'super_admin';
+    return role === 'admin' || role === 'admin_school' || role === 'school_admin'
+      || role === 'system_admin' || role === 'super_admin';
   },
 
   redirectByRole() {
     const user = this.getUser();
     if (!user) { window.location.href = '/index.html'; return; }
+    if (user.role === 'system_admin' || user.role === 'admin_school') {
+      window.location.href = '/pages/teacher/dashboard.html';
+      return;
+    }
     if (this.isAdminRole(user.role)) {
       this.redirectToAdminPanel();
       return;

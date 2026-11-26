@@ -11,27 +11,45 @@ const SatriaGeofencing = {
         reject(new Error('GPS tidak disokong pada peranti ini.'));
         return;
       }
+      const acceptPosition = (pos, source) => {
+        this.currentPosition = {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          timestamp: pos.timestamp
+        };
+        this._debugLogPosition(`getCurrentPosition_${source}`, this.currentPosition);
+        resolve(this.currentPosition);
+      };
+
+      const messages = {
+        1: 'Akses GPS ditolak. Sila benarkan lokasi.',
+        2: 'GPS tidak tersedia. Sila aktifkan GPS.',
+        3: 'GPS tamat masa. Sila cuba lagi.'
+      };
+      const rejectWithMessage = (err, source) => {
+        this._debugLogPosition('getCurrentPosition_error', {
+          errorCode: err.code,
+          errorMessage: err.message,
+          source
+        });
+        reject(new Error(messages[err.code] || 'Ralat GPS.'));
+      };
+
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          this.currentPosition = {
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-            timestamp: pos.timestamp
-          };
-          this._debugLogPosition('getCurrentPosition', this.currentPosition);
-          resolve(this.currentPosition);
+        (pos) => acceptPosition(pos, 'high_accuracy'),
+        (highAccuracyError) => {
+          if (highAccuracyError.code === 1) {
+            rejectWithMessage(highAccuracyError, 'high_accuracy');
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(
+            (pos) => acceptPosition(pos, 'low_accuracy_fallback'),
+            (fallbackError) => rejectWithMessage(fallbackError, 'low_accuracy_fallback'),
+            { enableHighAccuracy: false, timeout: 15000, maximumAge: 30000 }
+          );
         },
-        (err) => {
-          const messages = {
-            1: 'Akses GPS ditolak. Sila benarkan lokasi.',
-            2: 'GPS tidak tersedia. Sila aktifkan GPS.',
-            3: 'GPS tamat masa. Sila cuba lagi.'
-          };
-          this._debugLogPosition('getCurrentPosition_error', { errorCode: err.code, errorMessage: err.message });
-          reject(new Error(messages[err.code] || 'Ralat GPS.'));
-        },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
       );
     });
   },

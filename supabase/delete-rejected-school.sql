@@ -91,7 +91,7 @@ BEGIN
         WHERE fk.conrelid = c.oid
           AND fk.confrelid IN (
             'public.users'::regclass,
-            'public.school_admin_requests'::regclass
+            'public.system_admin_requests'::regclass
           )
           AND fk.contype = 'f'
           AND referenced_col.attname = 'id'
@@ -131,7 +131,7 @@ BEGIN
         WHEN 'public.users'::regclass THEN
           format('%I IN (SELECT id FROM public.users WHERE school_id = $1)', local_col.attname)
         ELSE
-          format('%I IN (SELECT id FROM public.school_admin_requests WHERE school_id = $1)', local_col.attname)
+          format('%I IN (SELECT id FROM public.system_admin_requests WHERE school_id = $1)', local_col.attname)
       END,
       ' OR '
     )
@@ -149,7 +149,7 @@ BEGIN
     WHERE fk.conrelid = v_leaf
       AND fk.confrelid IN (
         'public.users'::regclass,
-        'public.school_admin_requests'::regclass
+        'public.system_admin_requests'::regclass
       )
       AND fk.contype = 'f'
       AND referenced_col.attname = 'id';

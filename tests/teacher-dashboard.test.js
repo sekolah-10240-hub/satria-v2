@@ -8,6 +8,7 @@ const code = fs.readFileSync(path.join(__dirname, '../js/teacher-dashboard.js'),
 function dashboard(openForm) {
   const nodes = new Map();
   const toasts = [];
+  let requiredRoles = [];
   const context = {
     window: { addEventListener() {} }, console, setTimeout, clearTimeout, clearInterval, setInterval: (fn, ms) => setInterval(fn, ms).unref(), navigator: { onLine: false },
     SatriaOfflinePunch: { getCache: async () => null, setCache: async () => {}, syncPending: async () => ({ synced: 0 }), countPending: async () => 0, getPunchContext: async () => ({ locations: [{ id: 'cached' }] }) },
@@ -17,7 +18,7 @@ function dashboard(openForm) {
     SatriaLocationTracker: { start() {} },
     SatriaTeacherShell: { initChrome() {}, updateLocationSummary() {}, setupPullRefresh() {} },
     SatriaNotifications: { requestPermission() {} },
-    SatriaAuth: { requireAuth: () => true, getUser: () => ({ id: 'test-user', nama: 'Test' }) },
+    SatriaAuth: { requireAuth: (roles) => { requiredRoles = roles; return true; }, getUser: () => ({ id: 'test-user', nama: 'Test' }) },
     satriaDB: { init: () => ({}), getNotifications: async () => [], getActiveLocations: async () => [] },
     SatriaPunch: { primeOfflineContext: async () => true },
     SatriaUtils: { skeletonLines: () => '', formatTime: () => '08:15', formatDateShort: () => 'Jum', titleCase: x => x, getInitials: () => 'T', showToast: text => toasts.push(text) },
@@ -38,8 +39,13 @@ function dashboard(openForm) {
   let refreshes = 0;
   app.refresh = async () => { refreshes++; };
   app.init();
-  return { app, context, nodes, button: nodes.get('btn-maklum-status'), toasts, refreshes: () => refreshes };
+  return { app, context, nodes, button: nodes.get('btn-maklum-status'), toasts, refreshes: () => refreshes, requiredRoles };
 }
+
+test('appointed school admins are allowed through the punch dashboard auth gate', () => {
+  const state = dashboard(async () => true);
+  assert.deepEqual(Array.from(state.requiredRoles), ['guru', 'admin', 'admin_school', 'system_admin']);
+});
 
 test('leave form opens while dashboard loading is stalled; cancellation enables button', async () => {
   let openedFor;

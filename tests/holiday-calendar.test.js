@@ -83,6 +83,13 @@ test('missing settings never mark an exit as early', () => {
   assert.equal(punch.isEarlyExit(null, 'guru', new Date(2026, 9, 22, 8, 0)), false);
 });
 
+test('1.30 pm is not early when punch out time is 1.20 pm', () => {
+  assert.equal(
+    punch.isEarlyExit({ guru_masa_keluar: '13:20:00' }, 'guru', new Date(2026, 10, 3, 13, 30)),
+    false,
+  );
+});
+
 test('punch in is rejected on a cached holiday before any network call', async () => {
   const holidayEnv = load('js/holiday.js');
   holidayEnv.store['satria:holidays:school-1'] = JSON.stringify(entries);
@@ -105,7 +112,7 @@ test('holiday without punch shows "Hari Cuti" instead of "Belum Punch"', async (
   assert.equal(state.heroLabel, 'Hari Cuti');
 });
 
-test('active leave or official duty replaces "Belum Punch" and blocks both punches', async () => {
+test('active personal leave replaces "Belum Punch" and blocks both punches', async () => {
   const leaveEnv = load('js/leave.js');
   leaveEnv.store['satria:leave:u1'] = JSON.stringify([
     { jenis: 'cuti_sakit', tarikh_mula: '2026-10-24', tarikh_tamat: '2026-10-26' },

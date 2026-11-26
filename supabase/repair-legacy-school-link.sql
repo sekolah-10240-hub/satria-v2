@@ -7,7 +7,7 @@
 SELECT id, name, normalized_name, status FROM public.schools ORDER BY created_at;
 SELECT id, school_name, school_id, created_at FROM public.settings ORDER BY created_at;
 SELECT id, nama, no_kp, role, status, school_id FROM public.users
- WHERE role IN ('admin', 'school_admin', 'super_admin') ORDER BY created_at;
+ WHERE role IN ('admin', 'system_admin', 'super_admin') ORDER BY created_at;
 
 -- 2) TARGETED REPAIR for the IDs visible in the owner's screenshot.
 -- School UUID f69a... is the existing SATRIA tenant; user UUID 387d... is
@@ -25,10 +25,10 @@ BEGIN
     RAISE EXCEPTION 'Sekolah SATRIA tidak ditemui atau bukan active. Semak UUID sekolah sebelum meneruskan.';
   END IF;
   UPDATE public.users
-     SET role='school_admin', school_id=satria_school_id
+     SET role='system_admin', school_id=satria_school_id
    WHERE id=satria_admin_id
      AND no_kp='800101015432'
-     AND role IN ('admin','school_admin');
+     AND role IN ('admin','system_admin');
   GET DIAGNOSTICS changed = ROW_COUNT;
   IF changed <> 1 THEN
     RAISE EXCEPTION 'Akaun sasaran tidak sepadan dengan UUID/No. KP yang disemak; tiada pembaikan diteruskan.';

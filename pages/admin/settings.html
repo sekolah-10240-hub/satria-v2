@@ -38,10 +38,7 @@
               <label class="form-label">Warna Utama</label>
               <input class="form-input" id="primary_color" type="color" value="${settings?.primary_color || '#184D47'}">
             </div>
-            <div class="form-group">
-              <label class="form-label">Had Peranti Setiap Guru</label>
-              <input class="form-input" id="max_devices" type="number" min="1" max="5" value="${settings?.max_devices_per_user || 1}">
-            </div>
+            <p>Tiada had bilangan peranti untuk log masuk.</p>
             <div class="form-group">
               <label class="form-label">Waktu Mula Guru (Mula Lewat & Peringatan)</label>
               <input class="form-input" id="guru_start_time" type="time" value="${settings?.guru_start_time ? String(settings.guru_start_time).slice(0, 5) : '07:00'}">
@@ -78,7 +75,6 @@
           primary_color: document.getElementById('primary_color').value,
           guru_start_time: document.getElementById('guru_start_time').value,
           akp_start_time: document.getElementById('akp_start_time').value,
-          max_devices_per_user: parseInt(document.getElementById('max_devices').value),
           late_threshold_minutes: parseInt(document.getElementById('late_threshold').value),
           gps_required: document.getElementById('gps_required').checked,
           selfie_required: document.getElementById('selfie_required').checked

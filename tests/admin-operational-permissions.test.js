@@ -45,7 +45,7 @@ test('school system admin can manage locations and devices only within its schoo
     { method: 'DELETE', path: 'devices?id=eq.device-1&status=eq.tidak_aktif' },
   ];
 
-  for (role of ['admin', 'school_admin']) {
+  for (role of ['admin', 'system_admin']) {
     for (const operation of operations) {
       const res = response();
       await handler({

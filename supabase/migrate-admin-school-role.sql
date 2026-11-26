@@ -5,7 +5,7 @@ BEGIN;
 
 ALTER TABLE public.users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE public.users ADD CONSTRAINT users_role_check
-  CHECK (role IN ('admin', 'admin_school', 'guru', 'school_admin', 'super_admin'));
+  CHECK (role IN ('admin', 'admin_school', 'guru', 'system_admin', 'super_admin'));
 
 ALTER TABLE public.account_requests
   ADD COLUMN IF NOT EXISTS school_id uuid REFERENCES public.schools(id);
@@ -37,7 +37,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_tem
 DECLARE request public.account_requests%ROWTYPE; reviewer public.users%ROWTYPE; new_user uuid;
 BEGIN
   SELECT * INTO reviewer FROM public.users WHERE id=p_admin AND status='aktif'
-    AND role IN ('admin','admin_school','school_admin','super_admin');
+    AND role IN ('admin','system_admin','super_admin');
   IF NOT FOUND THEN RAISE EXCEPTION 'Admin required'; END IF;
   IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected') OR length(coalesce(p_note,'')) > 1000
     OR (p_decision = 'rejected' AND length(trim(coalesce(p_note,''))) = 0) THEN RAISE EXCEPTION 'Invalid decision'; END IF;

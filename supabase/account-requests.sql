@@ -43,7 +43,12 @@ CREATE OR REPLACE FUNCTION public.review_account_request(p_id uuid, p_admin uuid
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE request public.account_requests%ROWTYPE; new_user uuid;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_admin AND role = 'admin' AND status = 'aktif') THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users
+    WHERE id = p_admin
+      AND role IN ('admin', 'system_admin', 'super_admin')
+      AND status = 'aktif'
+  ) THEN
     RAISE EXCEPTION 'Admin required';
   END IF;
   IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected') OR length(coalesce(p_note,'')) > 1000

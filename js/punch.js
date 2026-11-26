@@ -251,6 +251,7 @@ const SatriaPunch = {
     let matchedLocation = null;
     let distance = 0;
     let status = 'hadir';
+    let approvalType = null;
 
     for (const loc of relevantLocations) {
       const check = SatriaGeofencing.isWithinRadius(position, loc);
@@ -267,19 +268,27 @@ const SatriaPunch = {
 
     if (!matchedLocation || distance > matchedLocation.radius_meter) {
       SatriaUtils.hideLoading();
-      await satriaDB.createNotification(user.id, 'Luar Radius',
-        `Anda berada ${SatriaGeofencing.formatDistance(distance)} dari ${matchedLocation?.nama_lokasi || 'lokasi'}.`, 'outside_radius');
-
-      const useEmergency = await SatriaUtils.showModal(
-        'Luar Radius',
-        `<p>Anda berada <strong>${SatriaGeofencing.formatDistance(distance)}</strong> dari lokasi sasaran (radius: ${matchedLocation?.radius_meter || 0}m).</p>
-         <p>Punch ditolak. Hantar permohonan kecemasan?</p>`,
-        [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Permohonan Kecemasan', class: 'btn-danger' }]
-      );
-      if (useEmergency === 1) {
-        return this.submitEmergency(punchType, `Luar radius: ${SatriaGeofencing.formatDistance(distance)}`);
+      try {
+        await satriaDB.createNotification(user.id, 'Luar Radius',
+          `Anda berada ${SatriaGeofencing.formatDistance(distance)} dari ${matchedLocation?.nama_lokasi || 'lokasi'}.`, 'outside_radius');
+      } catch (error) {
+        console.warn('Gagal menghantar notifikasi luar kawasan:', error);
       }
-      throw new Error('Punch ditolak. Anda berada di luar radius lokasi.');
+
+      if (punchType === 'keluar_sekolah') {
+        approvalType = 'luar_kawasan';
+      } else {
+        const useEmergency = await SatriaUtils.showModal(
+          'Luar Radius',
+          `<p>Anda berada <strong>${SatriaGeofencing.formatDistance(distance)}</strong> dari lokasi sasaran (radius: ${matchedLocation?.radius_meter || 0}m).</p>
+           <p>Punch ditolak. Hantar permohonan kecemasan?</p>`,
+          [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Permohonan Kecemasan', class: 'btn-danger' }]
+        );
+        if (useEmergency === 1) {
+          return this.submitEmergency(punchType, `Luar radius: ${SatriaGeofencing.formatDistance(distance)}`);
+        }
+        throw new Error('Punch ditolak. Anda berada di luar radius lokasi.');
+      }
     }
 
     // 5. Check late
@@ -318,6 +327,7 @@ const SatriaPunch = {
       location_id: matchedLocation.id,
       punch_type: punchType,
       status,
+      ...(approvalType ? { approval_type: approvalType, approval_status: 'pending' } : {}),
       selfie_url: null,
       device_id: deviceId
     };
@@ -334,6 +344,9 @@ const SatriaPunch = {
     });
 
     if (offlineMode) {
+      record.is_offline = true;
+      record.approval_type = approvalType === 'luar_kawasan' ? 'offline_luar_kawasan' : 'offline';
+      record.approval_status = 'pending';
       await SatriaOfflinePunch.savePending({
         record
       });
@@ -359,6 +372,9 @@ const SatriaPunch = {
     }
 
     if (error && isPunchNetworkError(error)) {
+      record.is_offline = true;
+      record.approval_type = approvalType === 'luar_kawasan' ? 'offline_luar_kawasan' : 'offline';
+      record.approval_status = 'pending';
       await SatriaOfflinePunch.savePending({ record });
 
       SatriaUtils.hideLoading();
@@ -388,7 +404,12 @@ const SatriaPunch = {
       `${SatriaUtils.punchTypeLabel(punchType)} berjaya direkod.`, 'punch_success');
 
     SatriaUtils.haptic(50);
-    SatriaUtils.showToast(`${SatriaUtils.punchTypeLabel(punchType)} berjaya!`, 'success');
+    SatriaUtils.showToast(
+      approvalType
+        ? 'Punch keluar direkod dan menunggu pengesahan pentadbir kerana anda berada di luar kawasan.'
+        : `${SatriaUtils.punchTypeLabel(punchType)} berjaya!`,
+      approvalType ? 'info' : 'success'
+    );
     return data;
   },
 
@@ -582,10 +603,10 @@ const SatriaPunch = {
     return String(value).slice(0, 5);
   },
 
-  /** Sebab punch disekat hari ini: cuti/tugas rasmi guru dahulu, kemudian cuti kalendar. */
+  /** Sebab punch disekat hari ini: cuti guru dahulu, kemudian cuti kalendar. */
   getBlocker(user) {
     if (!user) return null;
-    const leave = window.SatriaLeave?.getActiveFromCache(user.id);
+    const leave = window.SatriaLeave?.getActiveFromCache(user.id, undefined, { excludeUrusan: true });
     if (leave) {
       const name = SatriaUtils.leaveTypeLabel(leave.jenis);
       return { holiday: true, kind: 'leave', name, text: `Status hari ini: ${name}` };

@@ -22,7 +22,7 @@ BEGIN
     SELECT id,crypt(target_password,gen_salt('bf',12))
       FROM public.users
      WHERE no_kp=target_no_kp AND status='aktif'
-       AND role IN ('admin','admin_school','school_admin','super_admin')
+       AND role IN ('admin','admin_school','system_admin','super_admin')
     ON CONFLICT (user_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=now();
   GET DIAGNOSTICS changed=ROW_COUNT;
   IF changed <> 1 THEN RAISE EXCEPTION 'Akaun admin aktif tidak ditemui atau No. KP bukan unik; tiada perubahan dibuat.'; END IF;

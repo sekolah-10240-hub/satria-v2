@@ -1,5 +1,6 @@
 const webpush = require('web-push');
 const { supabaseRequest, json, cors, handleError } = require('./_lib/supabase-admin');
+const { getActiveLeaveUserIds, isReminderWorkingDay } = require('./_lib/reminder-exclusions');
 
 const TIME_ZONE = 'Asia/Kuala_Lumpur';
 
@@ -43,16 +44,11 @@ async function handleReminders(req, res) {
     webpush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
 
     const now = malaysiaNow();
-    const [settings, weekly, calendar, nationalHoliday] = await Promise.all([
+    const [settings, weekly, calendar] = await Promise.all([
       supabaseRequest('notification_settings?select=*&notification_type=eq.scheduled_reminder&enabled=eq.true'),
       supabaseRequest(`notification_weekly_schedule?select=*&day_of_week=eq.${now.day}&limit=1`),
-      supabaseRequest(`school_calendar?select=*&calendar_date=eq.${now.date}&school_id=not.is.null&limit=1`),
-      supabaseRequest(`school_calendar?select=id&calendar_date=eq.${now.date}&school_id=is.null&is_working_day=eq.false&limit=1`),
+      supabaseRequest(`school_calendar?select=*&calendar_date=eq.${now.date}`),
     ]);
-    if (nationalHoliday?.length) return json(res, 200, { ok: true, sent: 0, skipped: 'public_holiday', date: now.date });
-
-    const dayIsWorking = calendar?.[0] ? calendar[0].is_working_day : Boolean(weekly?.[0]?.enabled);
-    if (!dayIsWorking) return json(res, 200, { ok: true, sent: 0, skipped: 'non_working_day', date: now.date });
 
     const currentMinutes = Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3, 5));
     const activeSettings = settings.filter((item) => {
@@ -62,10 +58,11 @@ async function handleReminders(req, res) {
     });
     if (!activeSettings.length) return json(res, 200, { ok: true, sent: 0, skipped: 'no_schedule', date: now.date });
 
-    const users = await supabaseRequest('users?select=id,nama,role,kategori,status&status=eq.aktif');
+    const users = await supabaseRequest('users?select=id,nama,role,kategori,status,school_id&status=eq.aktif');
     const targetMap = new Map();
     for (const setting of activeSettings) {
       for (const user of users) {
+        if (setting.school_id && setting.school_id !== user.school_id) continue;
         const matches = setting.recipient_mode === 'semua'
           || (setting.recipient_mode === 'individu' && user.id === setting.recipient_user_id)
           || (setting.recipient_mode === 'guru' && (user.kategori || user.role) === 'guru')
@@ -73,15 +70,20 @@ async function handleReminders(req, res) {
         if (matches) targetMap.set(`${setting.id}:${user.id}`, { setting, user });
       }
     }
-    const targets = [...targetMap.values()];
+    const workingTargets = [...targetMap.values()].filter(({ user }) =>
+      isReminderWorkingDay(user, calendar || [], now.date, Boolean(weekly?.[0]?.enabled))
+    );
+    const targets = workingTargets;
     if (!targets.length) return json(res, 200, { ok: true, sent: 0, skipped: 'no_users', date: now.date });
 
     const userIds = [...new Set(targets.map(({ user }) => user.id))];
-    const [attendance, subscriptions] = await Promise.all([
+    const [attendance, subscriptions, leaveRecords] = await Promise.all([
       supabaseRequest(`attendance?select=user_id&tarikh=eq.${now.date}&punch_type=eq.masuk_sekolah&user_id=in.(${userIds.join(',')})`),
       supabaseRequest(`push_subscriptions?select=*&enabled=eq.true&user_id=in.(${userIds.join(',')})`),
+      supabaseRequest(`leave_records?select=user_id,jenis,status,tarikh_mula,tarikh_tamat&user_id=in.(${userIds.join(',')})&tarikh_mula=lte.${now.date}&tarikh_tamat=gte.${now.date}`),
     ]);
     const punched = new Set((attendance || []).map((item) => item.user_id));
+    const onLeaveOrDuty = getActiveLeaveUserIds(leaveRecords || [], now.date);
     const subscriptionsByUser = new Map();
     for (const subscription of subscriptions || []) {
       const list = subscriptionsByUser.get(subscription.user_id) || [];
@@ -96,13 +98,18 @@ async function handleReminders(req, res) {
         date: now.date,
         time: now.time,
         recipient_modes: activeSettings.map((item) => item.recipient_mode),
-        eligible_users: targets.filter(({ user }) => !punched.has(user.id) && (subscriptionsByUser.get(user.id) || []).length).length,
+        eligible_users: targets.filter(({ user }) =>
+          !punched.has(user.id)
+          && !onLeaveOrDuty.has(user.id)
+          && (subscriptionsByUser.get(user.id) || []).length
+        ).length,
       });
     }
 
     let sent = 0;
     for (const { setting, user } of targets) {
       if (punched.has(user.id)) continue;
+      if (onLeaveOrDuty.has(user.id)) continue;
       const userSubscriptions = subscriptionsByUser.get(user.id) || [];
       if (!userSubscriptions.length) continue;
       const claimed = await supabaseRequest('reminder_deliveries?on_conflict=user_id,reminder_date,notification_type', {

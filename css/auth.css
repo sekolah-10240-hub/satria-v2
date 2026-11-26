@@ -52,15 +52,11 @@
 .auth-logo-icon {
   width: 80px;
   height: 80px;
-  background: var(--color-glass);
-  backdrop-filter: blur(12px);
   border-radius: var(--radius-xl);
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto var(--space-md);
-  border: 1px solid var(--color-glass-border);
-  box-shadow: var(--shadow-lg);
 }
 
 .auth-logo-icon svg {
@@ -69,8 +65,15 @@
   fill: var(--color-white);
 }
 
+.auth-logo-icon img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
 .auth-logo h1 {
-  font-size: var(--font-size-4xl);
+  font-family: var(--font-family);
+  font-size: 1rem;
   font-weight: 800;
   color: var(--color-white);
   letter-spacing: 4px;
@@ -226,6 +229,16 @@
   justify-content: center;
 }
 
+.splash-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.splash-title {
+  font-family: var(--font-family);
+}
+
 .splash-logo .school-logo-img {
   width: 100%;
   height: 100%;
@@ -247,7 +260,7 @@
 }
 
 .splash-title {
-  font-size: var(--font-size-3xl);
+  font-size: 0.8rem;
   font-weight: 800;
   color: var(--color-white);
   letter-spacing: 6px;

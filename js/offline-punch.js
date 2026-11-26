@@ -231,7 +231,10 @@ try {
       return {
         ...record,
         distance,
-        status: outside ? 'luar_radius' : record.status
+        status: outside ? 'luar_radius' : record.status,
+        approval_type: outside && record.punch_type === 'keluar_sekolah'
+          ? 'offline_luar_kawasan'
+          : 'offline'
       };
     } catch (err) {
       console.warn('Semakan semula rekod offline dilangkau:', err);
@@ -295,9 +298,11 @@ try {
 
           const verified = await revalidateRecord(item.record);
 
-          const { error } = await satriaDB.createAttendance({
+          const { data: syncedRecord, error } = await satriaDB.createAttendance({
             ...verified,
             is_offline: true,
+            approval_type: verified.approval_type || 'offline',
+            approval_status: 'pending',
             selfie_url: selfieUrl
           });
 
@@ -307,6 +312,26 @@ try {
 
           await removePending(item.offline_id);
           synced++;
+          if (syncedRecord?.id) {
+            try {
+              const session = SatriaAuth.getSession();
+              const response = await fetch(`${window.location.origin}/api/admin/users?action=offline-outage-sync`, {
+                method: 'POST',
+                cache: 'no-store',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-satria-session': session?.token || ''
+                },
+                body: JSON.stringify({ attendance_id: syncedRecord.id })
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok) {
+                throw new Error(result.error || 'Gagal menyemak pengisytiharan gangguan rangkaian.');
+              }
+            } catch (error) {
+              console.warn('Punch offline telah diselaraskan tetapi status gangguan automatik gagal disemak:', error);
+            }
+          }
         } catch (error) {
           failed++;
           await markError(item.offline_id, error);

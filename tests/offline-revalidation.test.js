@@ -22,14 +22,16 @@ const school = { id: 'loc1', latitude: 2.412, longitude: 111.396, radius_meter: 
 
 test('offline record inside the radius keeps its status', async () => {
   const offline = load([school]);
-  const out = await offline.revalidateRecord({ location_id: 'loc1', latitude: 2.4121, longitude: 111.3961, status: 'hadir', distance: 0 });
+  const out = await offline.revalidateRecord({ location_id: 'loc1', latitude: 2.4121, longitude: 111.3961, status: 'hadir', distance: 0, punch_type: 'masuk_sekolah' });
   assert.equal(out.status, 'hadir');
+  assert.equal(out.approval_type, 'offline');
 });
 
 test('offline record outside the radius is forced to luar_radius', async () => {
   const offline = load([school]);
-  const out = await offline.revalidateRecord({ location_id: 'loc1', latitude: 2.5, longitude: 111.5, status: 'hadir', distance: 0 });
+  const out = await offline.revalidateRecord({ location_id: 'loc1', latitude: 2.5, longitude: 111.5, status: 'hadir', distance: 0, punch_type: 'keluar_sekolah' });
   assert.equal(out.status, 'luar_radius');
+  assert.equal(out.approval_type, 'offline_luar_kawasan');
   assert.ok(out.distance > 84);
 });
 

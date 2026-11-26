@@ -1,0 +1,8 @@
+/backup-*.json
+/backup-push-merge/
+/backups/
+/admin-panel/.next-local/
+/SATRIA-Template-Sekolah.zip
+/satria-session-server.patch
+/supabase/
+/tests/

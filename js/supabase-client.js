@@ -462,7 +462,22 @@ class SatriaDB {
     if (filters.status) query = query.eq('status', filters.status);
     if (filters.user_id) query = query.eq('user_id', filters.user_id);
 
-    const { data, error } = await query.order('tarikh', { ascending: false }).order('masa', { ascending: false });
+    let result = await query.order('tarikh', { ascending: false }).order('masa', { ascending: false });
+    let { data, error } = result;
+    if (error) {
+      let fallback = this.db.from('attendance').select('*');
+      if (filters.tarikh) fallback = fallback.eq('tarikh', filters.tarikh);
+      if (filters.bulan) {
+        const start = `${filters.bulan}-01`;
+        const end = SatriaUtils.getMonthEndDate(filters.bulan);
+        fallback = fallback.gte('tarikh', start).lte('tarikh', end);
+      }
+      if (filters.status) fallback = fallback.eq('status', filters.status);
+      if (filters.user_id) fallback = fallback.eq('user_id', filters.user_id);
+      result = await fallback.order('tarikh', { ascending: false }).order('masa', { ascending: false });
+      data = result.data;
+      error = result.error;
+    }
     if (error) console.error('getAttendanceFiltered:', error.message);
     return data || [];
   }
@@ -662,6 +677,12 @@ class SatriaDB {
       .eq('id', settings.id)
       .select()
       .single();
+    if (!error && data) {
+      const scope = window.SatriaAuth?.getUser?.()?.school_id || 'global';
+      this._cache.settings = data;
+      this._cache.settingsAt = Date.now();
+      this._cache.settingsScope = scope;
+    }
     return { data, error };
   }
 

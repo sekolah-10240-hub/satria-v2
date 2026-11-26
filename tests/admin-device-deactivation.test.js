@@ -33,7 +33,7 @@ test('school system admin can deactivate a device within its own school', async 
     if (requestUrl.includes('/users?')) {
       return new Response(JSON.stringify([{
         id: 'admin-1',
-        role: 'school_admin',
+        role: 'system_admin',
         status: 'aktif',
         school_id: schoolId,
         school_admin_access: false,

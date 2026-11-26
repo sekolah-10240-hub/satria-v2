@@ -182,7 +182,7 @@ const SatriaLeave = {
     return `satria:leave:${userId}`;
   },
 
-  /** Simpan rekod cuti/tugas rasmi dalam peranti supaya sekatan punch berfungsi tanpa internet. */
+  /** Simpan status dalam peranti supaya semakan cuti berfungsi tanpa internet. */
   async syncCache(userId) {
     const records = await satriaDB.getLeaveRecordsByUser(userId);
     try {
@@ -193,10 +193,13 @@ const SatriaLeave = {
     return records;
   },
 
-  getActiveFromCache(userId, today = SatriaUtils.getToday()) {
+  getActiveFromCache(userId, today = SatriaUtils.getToday(), { excludeUrusan = false } = {}) {
     try {
       const list = JSON.parse(localStorage.getItem(this.cacheKey(userId)) || '[]');
-      return list.find((r) => r.tarikh_mula <= today && r.tarikh_tamat >= today) || null;
+      return list.find((r) =>
+        r.tarikh_mula <= today && r.tarikh_tamat >= today &&
+        (!excludeUrusan || !this.URUSAN_TYPES.has(r.jenis))
+      ) || null;
     } catch {
       return null;
     }

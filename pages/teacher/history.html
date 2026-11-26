@@ -54,7 +54,7 @@
   <script src="/js/teacher-shell.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
-      if (!SatriaAuth.requireAuth(['guru', 'admin'])) return;
+      if (!SatriaAuth.requireAuth(['guru', 'admin', 'admin_school', 'system_admin'])) return;
       
       const db = satriaDB.init();
       if (!db) {

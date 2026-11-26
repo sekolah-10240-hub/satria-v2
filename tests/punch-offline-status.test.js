@@ -12,6 +12,7 @@ function load({ online, serverRecords, pending = [] }) {
     window: {}, console, setTimeout, clearTimeout,
     navigator: { onLine: online },
     SatriaUtils: { getToday: () => '2026-10-23', hideLoading() {}, formatMasa: (t) => t },
+    SatriaAuth: { getUser: () => ({ id: 'u1', school_id: 'school-1' }) },
     satriaDB: {
       getAttendanceForOfflineSync: async () => (
         serverRecords ? { data: serverRecords, error: null } : { data: [], error: new Error('network') }

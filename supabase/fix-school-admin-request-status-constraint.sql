@@ -2,11 +2,11 @@
 -- Manual approvals and all rejections still require a reviewer.
 BEGIN;
 
-ALTER TABLE public.school_admin_requests
-  DROP CONSTRAINT IF EXISTS school_admin_request_status_check;
+ALTER TABLE public.system_admin_requests
+  DROP CONSTRAINT IF EXISTS system_admin_request_status_check;
 
-ALTER TABLE public.school_admin_requests
-  ADD CONSTRAINT school_admin_request_status_check CHECK (
+ALTER TABLE public.system_admin_requests
+  ADD CONSTRAINT system_admin_request_status_check CHECK (
     (status = 'pending' AND reviewed_at IS NULL AND reviewed_by IS NULL)
     OR (
       status IN ('approved', 'rejected')

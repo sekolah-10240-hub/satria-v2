@@ -47,10 +47,8 @@ test('settings are fetched and cached separately for each logged-in school', asy
   assert.deepEqual(requests.map(request => request.schoolId), ['school-semop', 'school-semop', 'school-tar']);
 });
 
-test('login checks device quota using the user school settings after clearing session', async () => {
-  const schoolId = 'school-semop';
-  const requestedSchoolIds = [];
-  let registered = false;
+async function loginWithDevice({ registered, registrationError = null }) {
+  const calls = [];
   const storage = new Map();
   const context = {
     window: { location: {} },
@@ -66,30 +64,45 @@ test('login checks device quota using the user school settings after clearing se
       getBrowserInfo: () => 'Safari',
     },
     satriaDB: {
-      async isDeviceRegistered() { return false; },
-      async getSettings(requestedSchoolId) {
-        requestedSchoolIds.push(requestedSchoolId);
-        return { max_devices_per_user: requestedSchoolId ? 20 : 1 };
-      },
-      async getDevicesByUser() { return [{ status: 'aktif' }]; },
-      async registerDevice() { registered = true; },
-      async createSession() { return 'session-token'; },
+      async isDeviceRegistered() { return registered; },
+      async getSettings() { throw new Error('device quota must not be checked'); },
+      async getDevicesByUser() { throw new Error('device quota must not be checked'); },
+      async registerDevice(...args) { calls.push(['register', ...args]); return { error: registrationError }; },
+      async createSession(...args) { calls.push(['session', ...args]); return 'session-token'; },
       refreshSessionClient() {},
       logAudit() {},
       createNotification() {},
     },
-    console,
+    console: { ...console, error() {} },
   };
   vm.runInNewContext(authCode, context);
-
-  await vm.runInNewContext(`SatriaAuth.completeSession({
+  const login = vm.runInNewContext(`SatriaAuth.completeSession({
     id: 'teacher-1',
-    school_id: '${schoolId}',
+    school_id: 'school-semop',
     status: 'aktif',
     role: 'guru',
     nama: 'Guru Ujian'
   })`, context);
+  return { login, calls };
+}
 
-  assert.deepEqual(requestedSchoolIds, [schoolId]);
-  assert.equal(registered, true);
+test('login registers a new device without checking a device quota', async () => {
+  const { login, calls } = await loginWithDevice({ registered: false });
+  await login;
+  assert.deepEqual(calls, [
+    ['register', 'teacher-1', 'new-device', 'iPhone', 'Safari'],
+    ['session', 'teacher-1', 'new-device'],
+  ]);
+});
+
+test('login retains existing registered devices', async () => {
+  const { login, calls } = await loginWithDevice({ registered: true });
+  await login;
+  assert.deepEqual(calls, [['session', 'teacher-1', 'new-device']]);
+});
+
+test('login reports device registration errors without creating a session', async () => {
+  const { login, calls } = await loginWithDevice({ registered: false, registrationError: new Error('database unavailable') });
+  await assert.rejects(login, /Pendaftaran peranti gagal/);
+  assert.deepEqual(calls, [['register', 'teacher-1', 'new-device', 'iPhone', 'Safari']]);
 });

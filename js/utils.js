@@ -301,6 +301,18 @@ const SatriaUtils = {
     return this.statusBadge(status);
   },
 
+  attendanceApprovalBadge(record) {
+    if (!record?.approval_status) return '';
+    const typeLabels = {
+      offline: 'Offline',
+      luar_kawasan: 'Luar kawasan',
+      offline_luar_kawasan: 'Offline · luar kawasan'
+    };
+    const label = typeLabels[record.approval_type] || 'Punch';
+    const approved = record.approval_status === 'approved';
+    return `<span class="badge ${approved ? 'badge-success' : 'badge-warning'}">${label} (${approved ? 'disahkan' : 'perlu pengesahan'})</span>`;
+  },
+
   skeletonLines(count = 2) {
     return Array.from({ length: count }, () =>
       '<div class="skeleton-line"></div>'
@@ -320,7 +332,9 @@ const SatriaUtils = {
       mesyuarat: 'Mesyuarat',
       tugas_rasmi: 'Tugas Rasmi',
       aktiviti_luar: 'Aktiviti Luar Sekolah',
-      lain_lain_urusan: 'Lain-lain Urusan'
+      lain_lain_urusan: 'Lain-lain Urusan',
+      cuti_guru_sahaja: 'Cuti Guru Sahaja',
+      cuti_peristiwa_ppd: 'Cuti Peristiwa PPD'
     };
     return labels[jenis] || jenis;
   },

@@ -7,6 +7,8 @@
   <meta name="description" content="SATRIA - Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SATRIA">
+  <meta name="application-name" content="SATRIA">
   <title>SATRIA - Log Masuk</title>
   <link rel="manifest" href="/api/manifest">
   <link rel="icon" type="image/png" href="/assets/icons/icon-192.png">
@@ -18,10 +20,7 @@
 <body>
   <div class="splash-screen" id="splash">
     <div class="splash-logo" id="splash-logo">
-      <svg class="logo-fallback" viewBox="0 0 100 100" width="120" height="120">
-        <rect width="100" height="100" rx="20" fill="rgba(255,255,255,0.15)"/>
-        <text x="50" y="58" text-anchor="middle" fill="white" font-size="28" font-weight="800" font-family="Inter,sans-serif">S</text>
-      </svg>
+      <img src="/assets/icons/icon-192.png" alt="Logo SATRIA" width="120" height="120">
     </div>
     <div class="splash-title">SATRIA</div>
     <div class="splash-subtitle">Sistem Kehadiran Moden</div>
@@ -32,7 +31,7 @@
     <div class="auth-container">
       <div class="auth-logo">
         <div class="auth-logo-icon" id="auth-logo-icon">
-          <svg class="logo-fallback" viewBox="0 0 48 48"><path d="M24 4L4 14v20l20 10 20-10V14L24 4zm0 4.5l14 7v17l-14 7-14-7v-17l14-7z" fill="white"/><circle cx="24" cy="24" r="6" fill="white"/></svg>
+          <img src="/assets/icons/icon-192.png" alt="Logo SATRIA" width="64" height="64">
         </div>
         <h1>SATRIA</h1>
         <p>Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran</p>
@@ -105,9 +104,6 @@
       }
 
       satriaDB.init();
-      SatriaBranding.apply({
-        logoContainers: ['#auth-logo-icon', '#splash-logo'],
-      });
 
       const icInput = document.getElementById('no-kp');
       const btnBackBio = document.getElementById('btn-back-bio');
