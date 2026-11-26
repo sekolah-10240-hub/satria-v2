@@ -1,4 +1,4 @@
-const { supabaseRequest, json, cors, handleError } = require('./_lib/supabase-admin');
+const { supabaseRequest, json, cors, handleError } = require('./supabase-admin');
 
 const ATTENDANCE_FIELDS = [
   'tarikh',

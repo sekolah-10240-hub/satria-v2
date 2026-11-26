@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 process.env.SUPABASE_SERVICE_ROLE_KEY ||= 'test-service-role-key';
-const handler = require('../api/attendance');
+const handler = require('../api/_lib/attendance');
+const leaveRecordHandler = require('../api/leave-record');
 
 const USER_ID = 'teacher-1';
 const SCHOOL_ID = 'school-1';
@@ -24,7 +25,7 @@ function responseRecorder() {
   };
 }
 
-async function invoke(req, fixtures = {}) {
+async function invoke(req, fixtures = {}, endpoint = handler) {
   const originalFetch = global.fetch;
   const requests = [];
   global.fetch = async (input, options = {}) => {
@@ -47,7 +48,7 @@ async function invoke(req, fixtures = {}) {
 
   const res = responseRecorder();
   try {
-    await handler(req, res);
+    await endpoint(req, res);
   } finally {
     global.fetch = originalFetch;
   }
@@ -129,4 +130,23 @@ test('rejects invalid punch fields before writing to Supabase', async () => {
   }));
   assert.equal(result.res.statusCode, 400);
   assert.equal(result.requests.some(({ url }) => url.pathname.endsWith('/attendance')), false);
+});
+
+test('routes attendance requests through an existing Vercel function', () => {
+  const config = require('../vercel.json');
+  assert.equal(config.builds.some(({ src }) => src === 'api/attendance.js'), false);
+  assert.ok(config.routes.some(({ src, dest }) => (
+    src === '/api/attendance' && dest === '/api/leave-record.js?route=attendance'
+  )));
+  assert.equal(config.builds.filter(({ use }) => use === '@vercel/node').length, 12);
+});
+
+test('the existing leave-record function dispatches the attendance route', async () => {
+  const result = await invoke(
+    request('GET', { query: { route: 'attendance', date: '2026-11-26' } }),
+    {},
+    leaveRecordHandler,
+  );
+  assert.equal(result.res.statusCode, 200);
+  assert.equal(result.requests.some(({ url }) => url.pathname.endsWith('/attendance')), true);
 });
