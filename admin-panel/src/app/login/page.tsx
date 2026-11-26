@@ -51,7 +51,7 @@ function LoginForm() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary-900 via-primary-800 to-primary-700 p-4">
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-primary text-white">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-transparent">
             <img src="/icon.png" alt="Logo SATRIA" className="h-full w-full object-contain p-1" />
           </div>
           <CardTitle className="text-2xl">SATRIA Admin</CardTitle>

@@ -52,15 +52,15 @@
 .auth-logo-icon {
   width: 80px;
   height: 80px;
-  background: var(--color-glass);
-  backdrop-filter: blur(12px);
+  background: transparent;
+  backdrop-filter: none;
   border-radius: var(--radius-xl);
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto var(--space-md);
-  border: 1px solid var(--color-glass-border);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid transparent;
+  box-shadow: none;
 }
 
 .auth-logo-icon svg {
@@ -239,7 +239,7 @@
   object-fit: contain;
   border-radius: var(--radius-xl);
   padding: 6px;
-  background: rgba(255, 255, 255, 0.95);
+  background: transparent;
 }
 
 .school-logo-img.hidden {
