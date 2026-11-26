@@ -8,8 +8,9 @@ const code = fs.readFileSync(path.join(__dirname, '../js/punch.js'), 'utf8');
 
 function load({ online, serverRecords, pending = [] }) {
   const store = new Map();
+  const auth = { getUser: () => ({ id: 'u1' }) };
   const context = {
-    window: {}, console, setTimeout, clearTimeout,
+    window: { SatriaAuth: auth }, SatriaAuth: auth, console, setTimeout, clearTimeout,
     navigator: { onLine: online },
     SatriaUtils: { getToday: () => '2026-10-23', hideLoading() {}, formatMasa: (t) => t },
     satriaDB: {

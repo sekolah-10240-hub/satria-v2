@@ -409,34 +409,78 @@ class SatriaDB {
   }
 
   // Attendance
+  async requestOwnAttendance(path, { method = 'GET', body } = {}) {
+    const session = window.SatriaAuth?.getSession?.();
+    if (!session?.token) {
+      return { data: null, error: new Error('Sesi SATRIA diperlukan.') };
+    }
+
+    const headers = { 'x-satria-session': session.token };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+    try {
+      const response = await fetch(`/api/attendance${path}`, {
+        method,
+        cache: 'no-store',
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(result.error || `Permintaan rekod kehadiran gagal (HTTP ${response.status}).`);
+        error.status = response.status;
+        return { data: null, error };
+      }
+      return { data: result.data ?? null, error: null };
+    } catch (error) {
+      return { data: null, error };
+    }
+  }
+
   async createAttendance(record) {
-    const { data, error } = await this.db
-      .from('attendance')
-      .insert(record)
-      .select()
-      .single();
-    return { data, error };
+    const user = window.SatriaAuth?.getUser?.();
+    if (!user?.id || record?.user_id !== user.id) {
+      return { data: null, error: new Error('Sesi pengguna tidak sepadan dengan rekod punch.') };
+    }
+    return this.requestOwnAttendance('', { method: 'POST', body: record });
   }
 
   async getAttendanceByUser(userId, date) {
-    const { data } = await this.db
-      .from('attendance')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('tarikh', date)
-      .order('masa');
-    return data || [];
+    const result = await this.getAttendanceForOfflineSync(userId, date);
+    if (result.error) {
+      console.error('getAttendanceByUser:', result.error.message);
+      return [];
+    }
+    return result.data;
   }
 
   async getAttendanceForOfflineSync(userId, date) {
-    const { data, error } = await this.db
-      .from('attendance')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('tarikh', date)
-      .order('masa');
+    const user = window.SatriaAuth?.getUser?.();
+    if (!user?.id || user.id !== userId) {
+      return { data: [], error: new Error('Sesi pengguna tidak sepadan dengan rekod kehadiran.') };
+    }
+    const result = await this.requestOwnAttendance(`?date=${encodeURIComponent(date)}`);
+    return { data: result.data || [], error: result.error };
+  }
 
-    return { data: data || [], error };
+  async getMyAttendanceFiltered(filters = {}) {
+    const user = window.SatriaAuth?.getUser?.();
+    if (!user?.id || (filters.user_id && filters.user_id !== user.id)) {
+      throw new Error('Sesi pengguna tidak sepadan dengan rekod kehadiran.');
+    }
+    if (filters.tarikh && filters.bulan) {
+      throw new Error('Pilih tarikh atau bulan rekod, bukan kedua-duanya.');
+    }
+    const query = filters.tarikh
+      ? `?date=${encodeURIComponent(filters.tarikh)}`
+      : filters.bulan
+        ? `?month=${encodeURIComponent(filters.bulan)}`
+        : null;
+    if (!query) throw new Error('Tarikh atau bulan rekod diperlukan.');
+
+    const result = await this.requestOwnAttendance(query);
+    if (result.error) throw result.error;
+    return result.data || [];
   }
 
   async getAttendanceByDate(date) {

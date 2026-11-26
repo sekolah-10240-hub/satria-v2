@@ -9,7 +9,7 @@ import { getSettings } from '@/lib/api';
 import { clearAdminSchoolContext, getAdminSchoolContext, getAdminUser, isRestrictedSchoolAdminUser, logoutAdmin, type AdminSchoolContext, type AdminUser } from '@/lib/auth';
 import {
   LayoutDashboard, Users, Clock, MapPin, CalendarOff, Smartphone,
-  FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText,
+  FileText, BarChart3, Bell, Megaphone, Upload, Database, ScrollText, AlertTriangle,
   Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Menu, X, LogOut, CalendarDays, BellRing,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -28,6 +28,7 @@ const menuItems = [
       { label: 'GPS & Geofencing', href: '/locations', icon: MapPin },
       { label: 'Lokasi Guru', href: '/teacher-locations', icon: MapPin },
       { label: 'Cuti & Tugas Rasmi', href: '/leave', icon: CalendarOff },
+      { label: 'Permohonan Kecemasan', href: '/emergency-requests', icon: AlertTriangle },
       { label: 'Peranti', href: '/devices', icon: Smartphone },
     ],
   },

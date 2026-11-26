@@ -1,8 +1,11 @@
 const { supabaseRequest, json, cors, handleError } = require('./_lib/supabase-admin');
+const handleAttendance = require('./_lib/attendance');
 
 const ALLOWED_FIELDS = ['jenis', 'tarikh_mula', 'tarikh_tamat', 'sebab'];
 
 module.exports = async (req, res) => {
+  if (req.query?.route === 'attendance') return handleAttendance(req, res);
+
   try {
     cors(req, res);
     if (req.method === 'OPTIONS') return res.status(204).end();

@@ -100,23 +100,29 @@ Kedua-dua guna **database Supabase yang sama**.
 
 ---
 
-## Menu Admin Panel (15 modul)
+## Menu Admin Panel (21 modul)
 
-- Dashboard (statistik + 4 carta)
-- Pengguna (Guru, AKP, Pentadbir)
+- Dashboard
+- Pengguna
+- Permohonan Akaun
 - Kehadiran
-- Waktu Bekerja AKP
-- GPS & Geofencing (peta interaktif)
+- Waktu Bekerja
+- GPS & Geofencing
+- Lokasi Guru
 - Cuti & Tugas Rasmi
+- Permohonan Kecemasan
 - Peranti
-- Laporan (CSV, Excel)
+- Laporan
 - Analisis
 - Notifikasi
+- Pengurusan Reminder
 - Pengumuman
-- Import Data Excel
-- Backup & Restore
+- Import Data
+- Backup
+- Pengurusan Data
 - Log Aktiviti
-- Tetapan Sistem
+- Tetapan
+- Pengurusan Takwim
 
 ---
 
