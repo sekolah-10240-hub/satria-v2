@@ -35,9 +35,13 @@ const SatriaTeacherDashboard = {
   },
 
   async loadBranding() {
-    await SatriaBranding.apply({
-      logoContainers: ['#header-brand-logo'],
-    });
+    const settings = await SatriaBranding.apply();
+    const logo = settings?.school_logo?.trim();
+    const schoolLogo = document.getElementById('school-profile-logo');
+    if (!logo || !schoolLogo) return;
+    schoolLogo.onload = () => { schoolLogo.hidden = false; };
+    schoolLogo.onerror = () => { schoolLogo.hidden = true; };
+    schoolLogo.src = logo;
   },
 
   startClock() {
