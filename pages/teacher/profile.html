@@ -82,7 +82,7 @@
         return;
       }
       
-      SatriaBranding.apply();
+      const schoolSettings = await SatriaBranding.apply();
       const user = SatriaAuth.getUser();
       
       if (!user) {
@@ -106,7 +106,22 @@
       document.getElementById('profile-name').textContent = user.nama || '-';
       document.getElementById('profile-role').textContent = user.jawatan || user.role || '-';
       document.getElementById('profile-ic').textContent = SatriaUtils.formatIC(user.no_kp) || '-';
-      document.getElementById('profile-avatar').textContent = SatriaUtils.getInitials(user.nama) || '?';
+      const avatar = document.getElementById('profile-avatar');
+      const initials = SatriaUtils.getInitials(user.nama) || '?';
+      const schoolLogo = user.role === 'admin' ? schoolSettings?.school_logo?.trim() : '';
+      if (schoolLogo) {
+        const image = document.createElement('img');
+        image.className = 'school-avatar-image';
+        image.alt = 'Logo Sekolah';
+        image.onerror = () => {
+          avatar.replaceChildren();
+          avatar.textContent = initials;
+        };
+        image.src = schoolLogo;
+        avatar.replaceChildren(image);
+      } else {
+        avatar.textContent = initials;
+      }
 
       async function refreshBioStatus() {
         const el = document.getElementById('bio-status');

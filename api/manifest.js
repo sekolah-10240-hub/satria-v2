@@ -3,30 +3,16 @@ const SUPABASE_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL || 'https://n
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY
   || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im53dGVhc21xcGNsYWVxdXV6ZGJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyNjMxNDQsImV4cCI6MjEwNDgzOTE0NH0.Kn87CpLXSjCkq5S5eSY7_WrLkmR0tAm7uLeUOW1wjHs';
 
-function iconType(url) {
-  if (url.endsWith('.svg')) return 'image/svg+xml';
-  if (url.endsWith('.webp')) return 'image/webp';
-  if (url.endsWith('.jpg') || url.endsWith('.jpeg')) return 'image/jpeg';
-  return 'image/png';
-}
-
-function absIcon(origin, url) {
-  if (!url) return null;
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  return `${origin}${url.startsWith('/') ? '' : '/'}${url}`;
-}
-
 module.exports = async (req, res) => {
   const origin = req.headers['x-forwarded-proto']
     ? `${req.headers['x-forwarded-proto']}://${req.headers.host}`
     : `https://${req.headers.host}`;
 
-  let schoolLogo = null;
   let primaryColor = '#184D47';
 
   try {
     const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/settings?select=school_logo,primary_color&limit=1`,
+      `${SUPABASE_URL}/rest/v1/settings?select=primary_color&limit=1`,
       {
         headers: {
           apikey: SUPABASE_ANON_KEY,
@@ -38,7 +24,6 @@ module.exports = async (req, res) => {
       const rows = await response.json();
       const s = rows[0];
       if (s) {
-        schoolLogo = s.school_logo;
         primaryColor = s.primary_color || primaryColor;
       }
     }
@@ -46,8 +31,8 @@ module.exports = async (req, res) => {
     /* fallback ke lalai */
   }
 
-  const icon192 = absIcon(origin, schoolLogo) || `${origin}/assets/icons/icon-192.png`;
-  const icon512 = absIcon(origin, schoolLogo) || `${origin}/assets/icons/icon-512.png`;
+  const icon192 = `${origin}/assets/icons/icon-192.png`;
+  const icon512 = `${origin}/assets/icons/icon-512.png`;
   const manifest = {
     name: 'SATRIA - Sistem Kehadiran',
     short_name: 'SATRIA',
@@ -61,9 +46,9 @@ module.exports = async (req, res) => {
     scope: '/',
     categories: ['education', 'productivity'],
     icons: [
-      { src: icon192, sizes: '192x192', type: iconType(icon192), purpose: 'any' },
-      { src: icon512, sizes: '512x512', type: iconType(icon512), purpose: 'any' },
-      { src: icon512, sizes: '512x512', type: iconType(icon512), purpose: 'maskable' },
+      { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
       {

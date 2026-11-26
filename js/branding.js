@@ -48,19 +48,9 @@ const SatriaBranding = {
     link.href = href;
   },
 
-  _guessIconType(url) {
-    if (url.endsWith('.svg')) return 'image/svg+xml';
-    if (url.endsWith('.webp')) return 'image/webp';
-    if (/\.jpe?g$/i.test(url)) return 'image/jpeg';
-    return 'image/png';
-  },
-
   applyPwaIcons(settings) {
-    const logo = settings?.school_logo?.trim();
-    const iconHref = logo || '/assets/icons/icon-192.png?v=20260918';
-
-    this._setHeadLink('icon', iconHref);
-    this._setHeadLink('apple-touch-icon', iconHref);
+    this._setHeadLink('icon', '/assets/icons/icon-192.png?v=20260918');
+    this._setHeadLink('apple-touch-icon', '/assets/icons/icon-192.png?v=20260918');
 
     if (settings?.primary_color) {
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', settings.primary_color);
@@ -69,37 +59,6 @@ const SatriaBranding = {
     const manifestLink = document.querySelector('link[rel="manifest"]');
     if (manifestLink && !manifestLink.getAttribute('href')?.includes('/api/manifest')) {
       manifestLink.setAttribute('href', '/api/manifest');
-    }
-
-    if (!logo) return;
-
-    const manifest = {
-      name: 'SATRIA - Sistem Kehadiran',
-      short_name: 'SATRIA',
-      description: 'Sistem Automasi dan Teknologi Rekod Integrasi Kehadiran',
-      start_url: '/index.html',
-      display: 'standalone',
-      orientation: 'portrait-primary',
-      background_color: settings.primary_color || '#184D47',
-      theme_color: settings.primary_color || '#184D47',
-      lang: 'ms',
-      scope: '/',
-      icons: [
-        { src: logo, sizes: '192x192', type: this._guessIconType(logo), purpose: 'any' },
-        { src: logo, sizes: '512x512', type: this._guessIconType(logo), purpose: 'any' },
-        { src: logo, sizes: '512x512', type: this._guessIconType(logo), purpose: 'maskable' },
-      ],
-    };
-
-    if (manifestLink?._satriaBlob) {
-      URL.revokeObjectURL(manifestLink._satriaBlob);
-    }
-
-    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-    const blobUrl = URL.createObjectURL(blob);
-    if (manifestLink) {
-      manifestLink.href = blobUrl;
-      manifestLink._satriaBlob = blobUrl;
     }
   },
 
@@ -114,10 +73,11 @@ const SatriaBranding = {
     this.applySchoolName(schoolName, opts.schoolNameId || 'school-name');
 
     const schoolLogo = settings.school_logo?.trim() || '/assets/satria-logo.jpg';
+    const logoUrl = typeof opts.logoUrl === 'string' ? opts.logoUrl : schoolLogo;
     const containers = opts.logoContainers || [];
     containers.forEach((sel) => {
       const el = typeof sel === 'string' ? document.querySelector(sel) : sel;
-      this.applyLogo(schoolLogo, el, opts.fallbackSelector || '.logo-fallback');
+      this.applyLogo(logoUrl, el, opts.fallbackSelector || '.logo-fallback');
     });
 
     this.applyPwaIcons(settings);

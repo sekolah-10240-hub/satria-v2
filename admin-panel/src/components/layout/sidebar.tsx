@@ -67,7 +67,6 @@ export function Sidebar() {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [schoolContext, setSchoolContext] = useState<AdminSchoolContext | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
@@ -90,9 +89,6 @@ export function Sidebar() {
   useEffect(() => {
     setAdmin(getAdminUser());
     setSchoolContext(getAdminSchoolContext());
-    getSettings().then((s) => {
-      if (s?.school_logo) setSchoolLogo(s.school_logo as string);
-    });
   }, []);
 
   const isSchoolAdmin = isRestrictedSchoolAdminUser(admin);
@@ -118,16 +114,7 @@ export function Sidebar() {
     <>
       <div className="flex h-16 items-center gap-3 border-b border-primary-800 px-4">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/10 font-bold text-white">
-          {schoolLogo ? (
-            <img
-              src={schoolLogo}
-              alt="Logo Sekolah"
-              className="h-full w-full object-contain p-0.5"
-              onError={() => setSchoolLogo(null)}
-            />
-          ) : (
-            'S'
-          )}
+          <img src="/satria-logo.jpg" alt="Logo SATRIA" className="h-full w-full object-contain p-0.5" />
         </div>
         {!collapsed && (
           <div>
@@ -281,9 +268,18 @@ export function Sidebar() {
 export function Header({ title, subtitle }: { title: string; subtitle?: string }) {
   const router = useRouter();
   const [admin, setAdmin] = useState<AdminUser | null>(null);
+  const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
 
   useEffect(() => {
-    setAdmin(getAdminUser());
+    const currentAdmin = getAdminUser();
+    setAdmin(currentAdmin);
+    if (!currentAdmin || currentAdmin.role === 'super_admin' || !currentAdmin.school_id) return;
+    getSettings(currentAdmin.school_id)
+      .then((settings) => {
+        const logo = typeof settings?.school_logo === 'string' ? settings.school_logo.trim() : '';
+        setSchoolLogo(logo || null);
+      })
+      .catch((error) => console.error('Gagal memuatkan logo sekolah pentadbir:', error));
   }, []);
 
   const handleLogout = () => {
@@ -300,8 +296,17 @@ export function Header({ title, subtitle }: { title: string; subtitle?: string }
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 rounded-lg bg-primary-50 px-3 py-1.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
-              {admin ? getInitials(admin.nama) : 'A'}
+            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-bold text-white">
+              {schoolLogo ? (
+                <img
+                  src={schoolLogo}
+                  alt="Logo Sekolah"
+                  className="h-full w-full bg-white object-contain p-0.5"
+                  onError={() => setSchoolLogo(null)}
+                />
+              ) : (
+                admin ? getInitials(admin.nama) : 'A'
+              )}
             </div>
             <div className="hidden sm:block">
               <p className="text-sm font-semibold text-gray-900">{admin?.nama || 'Admin'}</p>

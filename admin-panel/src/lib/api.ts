@@ -222,8 +222,10 @@ export async function getAllDevices() {
   return data || [];
 }
 
-export async function getSettings() {
-  const { data } = await supabase.from('settings').select('*').limit(1).single();
+export async function getSettings(schoolId?: string | null) {
+  let query = supabase.from('settings').select('*');
+  if (schoolId) query = query.eq('school_id', schoolId);
+  const { data } = await query.limit(1).single();
   return data;
 }
 

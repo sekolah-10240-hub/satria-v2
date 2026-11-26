@@ -6,8 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { loginWithIC, getAdminUser, isRestrictedSchoolAdminUser } from '@/lib/auth';
-import { getSettings } from '@/lib/api';
-import { Shield } from 'lucide-react';
 
 function LoginForm() {
   const router = useRouter();
@@ -16,7 +14,6 @@ function LoginForm() {
   const [noKp, setNoKp] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
 
   useEffect(() => {
     const user = getAdminUser();
@@ -30,12 +27,6 @@ function LoginForm() {
 
     router.replace(destination);
   }, [router, next]);
-
-  useEffect(() => {
-    getSettings().then((s) => {
-      if (s?.school_logo) setSchoolLogo(s.school_logo as string);
-    });
-  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,16 +52,7 @@ function LoginForm() {
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader className="text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-primary text-white">
-            {schoolLogo ? (
-              <img
-                src={schoolLogo}
-                alt="Logo Sekolah"
-                className="h-full w-full object-contain bg-white p-1"
-                onError={() => setSchoolLogo(null)}
-              />
-            ) : (
-              <Shield className="h-7 w-7" />
-            )}
+            <img src="/satria-logo.jpg" alt="Logo SATRIA" className="h-full w-full bg-white object-contain p-1" />
           </div>
           <CardTitle className="text-2xl">SATRIA Admin</CardTitle>
           <p className="text-sm text-gray-500">Log masuk dengan nombor kad pengenalan pentadbir</p>
