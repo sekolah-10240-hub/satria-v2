@@ -52,7 +52,7 @@ function LoginForm() {
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader className="text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-primary text-white">
-            <img src="/satria-logo.jpg" alt="Logo SATRIA" className="h-full w-full bg-white object-contain p-1" />
+            <img src="/icon.png" alt="Logo SATRIA" className="h-full w-full object-contain p-1" />
           </div>
           <CardTitle className="text-2xl">SATRIA Admin</CardTitle>
           <p className="text-sm text-gray-500">Log masuk dengan nombor kad pengenalan pentadbir</p>

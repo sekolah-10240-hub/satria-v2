@@ -114,7 +114,7 @@ export function Sidebar() {
     <>
       <div className="flex h-16 items-center gap-3 border-b border-primary-800 px-4">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/10 font-bold text-white">
-          <img src="/satria-logo.jpg" alt="Logo SATRIA" className="h-full w-full object-contain p-0.5" />
+          <img src="/icon.png" alt="Logo SATRIA" className="h-full w-full object-contain p-0.5" />
         </div>
         {!collapsed && (
           <div>
