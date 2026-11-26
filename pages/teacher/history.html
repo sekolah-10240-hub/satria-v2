@@ -81,7 +81,7 @@
         const container = document.getElementById('history-list');
         container.innerHTML = '<div class="empty-state"><p>Memuatkan...</p></div>';
         try {
-          const records = await satriaDB.getAttendanceFiltered({
+          const records = await satriaDB.getMyAttendanceFiltered({
             user_id: user.id,
             bulan: bulanInput.value,
           });
