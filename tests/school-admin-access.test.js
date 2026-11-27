@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('../admin-panel/node_modules/typescript');
 
-test('only main admins can write through the admin panel database client', () => {
+test('System Admin can write through the school-scoped admin data proxy', () => {
   const source = fs.readFileSync('admin-panel/src/lib/permissions.ts', 'utf8');
   const context = { exports: {} };
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, context);
@@ -15,6 +15,7 @@ test('only main admins can write through the admin panel database client', () =>
     assert.equal(allow(null, method), false);
     assert.equal(allow({ role: 'admin' }, method), true);
     assert.equal(allow({ role: 'school_admin' }, method), true);
+    assert.equal(allow({ role: 'system_admin' }, method), true);
     assert.equal(allow({ role: 'super_admin' }, method), true);
   }
   assert.equal(allow({ role: 'guru' }, 'GET'), true);
