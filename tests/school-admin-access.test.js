@@ -91,3 +91,67 @@ test('access endpoint validates the stored role and denies school-admin user mut
   assert.equal((await run('GET', {mode:'access'})).code, 200);
   assert.equal(writes, 0);
 });
+
+test('System Admin can edit a user name only within its own school', async (t) => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key';
+  const schoolId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const targetId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const requests = [];
+  let targetInSchool = true;
+  t.mock.method(global, 'fetch', async (url, options = {}) => {
+    const requestUrl = String(url);
+    requests.push({ url: requestUrl, options });
+    if (requestUrl.includes('/sessions?')) {
+      return new Response(JSON.stringify([{ user_id: 'admin-1', expires_at: '2099-01-01' }]), { status: 200 });
+    }
+    if (requestUrl.includes('/schools?')) {
+      return new Response(JSON.stringify([{ id: schoolId, status: 'active' }]), { status: 200 });
+    }
+    if (requestUrl.includes('users?select=id,nama,role,status,school_id')) {
+      return new Response(JSON.stringify([{ id: 'admin-1', role: 'system_admin', status: 'aktif', school_id: schoolId }]), { status: 200 });
+    }
+    if (requestUrl.includes(`users?select=id,role,school_id&id=eq.${targetId}`)) {
+      return new Response(JSON.stringify(targetInSchool ? [{ id: targetId, role: 'guru', school_id: schoolId }] : []), { status: 200 });
+    }
+    if (options.method === 'PATCH') {
+      return new Response(JSON.stringify([{ id: targetId, nama: 'Nama Baharu', role: 'guru', status: 'aktif', school_id: schoolId }]), { status: 200 });
+    }
+    throw new Error(`Unexpected request: ${requestUrl}`);
+  });
+
+  const handler = require('../api/admin/users');
+  const res = {
+    setHeader() {},
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  await handler({
+    method: 'POST',
+    query: { action: 'update-user' },
+    headers: { 'x-satria-admin-session': 'valid-session' },
+    body: { id: targetId, user: { nama: 'Nama Baharu' } },
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.data.nama, 'Nama Baharu');
+  const update = requests.find(({ options }) => options.method === 'PATCH');
+  assert.ok(update);
+  assert.match(update.url, new RegExp(`school_id=eq\\.${schoolId}`));
+  assert.deepEqual(JSON.parse(update.options.body), { nama: 'Nama Baharu' });
+
+  targetInSchool = false;
+  const outsideSchoolResponse = {
+    setHeader() {},
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  await handler({
+    method: 'POST',
+    query: { action: 'update-user' },
+    headers: { 'x-satria-admin-session': 'valid-session' },
+    body: { id: targetId, user: { nama: 'Nama Tidak Dibenarkan' } },
+  }, outsideSchoolResponse);
+
+  assert.equal(outsideSchoolResponse.statusCode, 404);
+  assert.equal(requests.filter(({ options }) => options.method === 'PATCH').length, 1);
+});
