@@ -195,7 +195,9 @@ export async function createUser(user: Partial<User>) {
   }
 }
 
-export async function updateUser(id: string, updates: Partial<User>) {
+type UserUpdate = Pick<User, 'nama' | 'jawatan' | 'kategori' | 'bahagian' | 'telefon' | 'emel' | 'role' | 'status' | 'biometric_exemption' | 'school_admin_access'>;
+
+export async function updateUser(id: string, updates: Partial<UserUpdate>) {
   try {
     const result = await adminRequest<{ data: User }>('/api/admin/users?action=update-user', { id, user: updates });
     return { data: result.data, error: null };

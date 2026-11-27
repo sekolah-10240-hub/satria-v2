@@ -68,7 +68,18 @@ export default function UsersPage() {
     e.preventDefault();
 
     const result = editing
-      ? await updateUser(editing.id, form)
+      ? await updateUser(editing.id, {
+        nama: form.nama,
+        jawatan: form.jawatan,
+        kategori: form.kategori,
+        bahagian: form.bahagian,
+        telefon: form.telefon,
+        emel: form.emel,
+        role: form.role,
+        status: form.status,
+        biometric_exemption: form.biometric_exemption,
+        school_admin_access: form.school_admin_access,
+      })
       : await createUser({ ...form, no_kp: form.no_kp.replace(/\D/g, '') });
 
     if (result.error) {
