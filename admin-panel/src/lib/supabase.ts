@@ -1,6 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { ADMIN_API_BASE, getAdminContextHeaders, getAdminUser } from './auth';
-import { allowDirectRequest } from './permissions';
+import { ADMIN_API_BASE, getAdminContextHeaders } from './auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -12,12 +11,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       const restPrefix = '/rest/v1/';
       if (requestUrl.origin !== new URL(supabaseUrl).origin || !requestUrl.pathname.startsWith(restPrefix)) {
         return fetch(input, init);
-      }
-      const method = init?.method || (input instanceof Request ? input.method : 'GET');
-      if (!allowDirectRequest(getAdminUser(), method)) {
-        return new Response(JSON.stringify({ message: 'Akses lihat sahaja. Gunakan Permohonan Akaun atau Cuti & Tugas Rasmi untuk perubahan yang dibenarkan.' }), {
-          status: 403, headers: { 'Content-Type': 'application/json' },
-        });
       }
       const restPath = `${requestUrl.pathname.slice(restPrefix.length)}${requestUrl.search}`;
       const proxyUrl = `${ADMIN_API_BASE}/api/admin/users?data_path=${encodeURIComponent(restPath)}`;

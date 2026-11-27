@@ -104,6 +104,14 @@ export function isRestrictedSchoolAdminUser(user = getAdminUser()): boolean {
   return user?.role === 'admin_school';
 }
 
+export function isSystemAdminUser(user: Pick<AdminUser, 'role' | 'school_admin_access'> | null | undefined): boolean {
+  return Boolean(user && (
+    user.role === 'system_admin' ||
+    user.role === 'school_admin' ||
+    (user.school_admin_access === true && !['admin_school', 'super_admin'].includes(user.role))
+  ));
+}
+
 export const RESTRICTED_SCHOOL_ADMIN_ROUTES = [
   '/users', '/account-requests', '/attendance', '/work-hours',
   '/teacher-locations', '/leave',

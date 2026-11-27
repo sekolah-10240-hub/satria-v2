@@ -13,7 +13,7 @@ import { formatIC, formatDateTime, getInitials, KATEGORI_LABELS, STATUS_LABELS }
 import type { User, UserKategori } from '@/types';
 import * as XLSX from 'xlsx';
 import { useRouter } from 'next/navigation';
-import { getAdminUser, isRestrictedSchoolAdminUser } from '@/lib/auth';
+import { getAdminUser, isRestrictedSchoolAdminUser, isSystemAdminUser } from '@/lib/auth';
 
 type Tab = 'aktif' | 'arkib';
 
@@ -346,7 +346,7 @@ export default function UsersPage() {
                           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary">{getInitials(u.nama)}</div>
                           <div className="flex flex-wrap items-center gap-2">
                             <span>{u.nama}</span>
-                            {(u.role === 'system_admin' || u.school_admin_access) && (
+                            {isSystemAdminUser(u) && (
                               <Badge variant="info">System Admin</Badge>
                             )}
                           </div>
@@ -355,7 +355,7 @@ export default function UsersPage() {
                       <td className="py-3">{formatIC(u.no_kp)}</td>
                       <td className="py-3">{u.jawatan || '-'}</td>
                       <td className="py-3"><Badge variant="info">{KATEGORI_LABELS[u.kategori]}</Badge></td>
-                      <td className="py-3">{u.role === 'system_admin' || u.school_admin_access ? 'System Admin' : u.role === 'super_admin' ? 'Super Admin' : u.role === 'admin_school' ? 'Pentadbir Sekolah' : u.role === 'admin' ? 'Admin' : 'Pengguna'}</td>
+                      <td className="py-3">{u.role === 'super_admin' ? 'Super Admin' : isSystemAdminUser(u) ? 'System Admin' : u.role === 'admin_school' ? 'Pentadbir Sekolah' : u.role === 'admin' ? 'Admin' : 'Pengguna'}</td>
                       <td className="py-3">{u.bahagian || '-'}</td>
                       <td className="py-3">{statusBadge(u)}</td>
                       {tab === 'arkib' && <td className="py-3 text-gray-500">{u.arkib_pada ? formatDateTime(u.arkib_pada) : '-'}</td>}

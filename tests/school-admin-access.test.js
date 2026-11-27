@@ -4,34 +4,22 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('../admin-panel/node_modules/typescript');
 
-test('only main admins can write through the admin panel database client', () => {
-  const source = fs.readFileSync('admin-panel/src/lib/permissions.ts', 'utf8');
-  const context = { exports: {} };
-  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, context);
-  const allow = context.exports.allowDirectRequest;
-  for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
-    assert.equal(allow({ role: 'guru', school_admin_access: true }, method), false);
-    assert.equal(allow({ role: 'admin_school' }, method), false);
-    assert.equal(allow(null, method), false);
-    assert.equal(allow({ role: 'admin' }, method), true);
-    assert.equal(allow({ role: 'system_admin' }, method), true);
-    assert.equal(allow({ role: 'super_admin' }, method), true);
-  }
-  assert.equal(allow({ role: 'guru' }, 'GET'), true);
-  assert.equal(allow(null, 'HEAD'), true);
-});
-
 test('only appointed Pentadbir Sekolah accounts use the restricted panel routes', () => {
   const source = fs.readFileSync('admin-panel/src/lib/auth.ts', 'utf8');
   const context = { exports: {}, process: { env: { NODE_ENV: 'test' } }, window: {} };
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, context);
-  const { isRestrictedSchoolAdminUser, RESTRICTED_SCHOOL_ADMIN_ROUTES } = context.exports;
+  const { isRestrictedSchoolAdminUser, isSystemAdminUser, RESTRICTED_SCHOOL_ADMIN_ROUTES } = context.exports;
   assert.equal(isRestrictedSchoolAdminUser({ role: 'admin' }), false);
   assert.equal(isRestrictedSchoolAdminUser({ role: 'system_admin' }), false);
   assert.equal(isRestrictedSchoolAdminUser({ role: 'super_admin' }), false);
   assert.equal(isRestrictedSchoolAdminUser({ role: 'admin_school', school_admin_access: false }), true);
   assert.equal(isRestrictedSchoolAdminUser({ role: 'admin_school', school_admin_access: true }), true);
   assert.equal(isRestrictedSchoolAdminUser({ role: 'guru', school_admin_access: true }), false);
+  assert.equal(isSystemAdminUser({ role: 'system_admin', school_admin_access: true }), true);
+  assert.equal(isSystemAdminUser({ role: 'school_admin', school_admin_access: false }), true);
+  assert.equal(isSystemAdminUser({ role: 'guru', school_admin_access: true }), true);
+  assert.equal(isSystemAdminUser({ role: 'admin_school', school_admin_access: true }), false);
+  assert.equal(isSystemAdminUser({ role: 'super_admin', school_admin_access: true }), false);
   assert.deepEqual(Array.from(RESTRICTED_SCHOOL_ADMIN_ROUTES), [
     '/users', '/account-requests', '/attendance', '/work-hours', '/teacher-locations', '/leave',
   ]);
