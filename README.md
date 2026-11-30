@@ -142,7 +142,20 @@ Jangan guna nilai Supabase production. Tetapkan di projek aplikasi utama:
 
 Build Vercel menolak deployment jika tetapan utama Supabase tiada. Projek Admin Panel ialah projek berasingan dengan root `admin-panel` dan memerlukan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, serta `NEXT_PUBLIC_SATRIA_API_URL` yang menunjuk ke API aplikasi utama v3.
 
-### 2.3 Konfigurasi Domain (Penting untuk WebAuthn)
+### 2.4 Tetapan Punch Kecemasan dan Google Drive
+
+Sebelum menggunakan permohonan punch kecemasan:
+
+1. Pastikan migrasi multi-sekolah telah dijalankan, kemudian jalankan `supabase/emergency-punch-approval.sql` di Supabase SQL Editor.
+2. Sediakan Shared Drive khusus untuk selfie kecemasan, cipta folder selfie di dalamnya dan berikan service account Google akses **Content manager**. Kekalkan folder dan fail sebagai peribadi; jangan aktifkan perkongsian awam.
+3. Tetapkan pemboleh ubah berikut pada projek Vercel aplikasi utama (bukan Admin Panel):
+   - `GOOGLE_SERVICE_ACCOUNT_JSON`: kandungan JSON service account, sebagai rahsia server-side.
+   - `GOOGLE_DRIVE_SELFIES_FOLDER_ID`: ID folder Shared Drive yang menempatkan selfie.
+4. Deploy aplikasi utama selepas migration dan kedua-dua pemboleh ubah tersedia.
+
+Selfie permohonan baharu dimuat naik terus ke Drive secara peribadi. Kelulusan admin merekodkan punch dalam `attendance` menggunakan tarikh dan masa permohonan; jika punch jenis sama sudah direkodkan untuk hari itu, permohonan tidak diluluskan dan rekod sedia ada tidak diubah. Punch biasa kekal menggunakan aliran sedia ada.
+
+### 2.5 Konfigurasi Domain (Penting untuk WebAuthn)
 
 WebAuthn memerlukan **HTTPS** dan domain yang konsisten.
 

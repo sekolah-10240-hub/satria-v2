@@ -535,12 +535,26 @@ class SatriaDB {
 
   // Emergency
   async createEmergencyRequest(request) {
-    const { data, error } = await this.db
-      .from('emergency_requests')
-      .insert(request)
-      .select()
-      .single();
-    return { data, error };
+    const session = window.SatriaAuth?.getSession?.();
+    if (!session?.token) return { data: null, error: new Error('Sesi SATRIA diperlukan.') };
+    try {
+      const response = await fetch('/api/emergency-requests', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-satria-session': session.token,
+        },
+        body: JSON.stringify(request),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return { data: null, error: new Error(result.error || 'Permohonan kecemasan gagal dihantar.') };
+      }
+      return { data: result.data || null, error: null };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error : new Error('Permohonan kecemasan gagal dihantar.') };
+    }
   }
 
   async getEmergencyRequests(status) {

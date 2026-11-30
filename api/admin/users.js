@@ -1,6 +1,7 @@
 const { supabaseRequest, requireAdmin, requireSchoolAdmin, isSchoolScopedAdmin, json, cors } = require('../_lib/supabase-admin');
 const { body, fail, errorResponse } = require('../_lib/account-requests');
 const handleAdminData = require('../_lib/admin-data');
+const { getSelfie } = require('../_lib/google-drive');
 
 async function getAttendanceApprovalActor(req) {
   if (req.headers['x-satria-admin-session']) {
@@ -461,6 +462,23 @@ module.exports = async (req, res) => {
       const data = await supabaseRequest(`users?select=id,nama,role,status,school_id,created_at&order=nama.asc&limit=1000${schoolScope}`);
       return json(res, 200, { data });
     }
+    if (req.method === 'GET' && req.query?.action === 'emergency-selfie') {
+      const requestId = req.query.id;
+      if (typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+        fail('ID permohonan kecemasan tidak sah.');
+      }
+      const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+      const requests = await supabaseRequest(
+        `emergency_requests?select=id,selfie_drive_file_id&id=eq.${encodeURIComponent(requestId)}${schoolScope}&limit=1`,
+      );
+      if (!requests?.[0]?.selfie_drive_file_id) fail('Selfie tidak ditemui untuk permohonan ini.', 404);
+      const image = await getSelfie(requests[0].selfie_drive_file_id);
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Content-Disposition', 'inline; filename="selfie.jpg"');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(200).end(image);
+    }
     if (req.method === 'GET' && req.query?.action === 'emergency-requests') {
       const status = req.query.status ?? '';
       const offsetValue = req.query.offset ?? '0';
@@ -488,22 +506,52 @@ module.exports = async (req, res) => {
       if (typeof note !== 'string' || note.trim().length > 1000 || (input.decision === 'ditolak' && !note.trim())) {
         fail('Ulasan penolakan diperlukan dan tidak boleh melebihi 1000 aksara.');
       }
-      const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
-      const data = await supabaseRequest(
-        `emergency_requests?id=eq.${encodeURIComponent(input.id)}&status=eq.menunggu_pengesahan${schoolScope}&select=id,status,ulasan_admin,reviewed_by,reviewed_at`,
-        {
-          method: 'PATCH',
-          headers: { Prefer: 'return=representation' },
+      let resolved;
+      try {
+        resolved = await supabaseRequest('rpc/resolve_emergency_request', {
+          method: 'POST',
           body: JSON.stringify({
-            status: input.decision,
-            ulasan_admin: input.decision === 'ditolak' ? note.trim() : null,
-            reviewed_by: admin.id,
-            reviewed_at: new Date().toISOString(),
+            p_request_id: input.id,
+            p_admin_id: admin.id,
+            p_decision: input.decision,
+            p_note: input.decision === 'ditolak' ? note.trim() : null,
+            p_school_id: isSchoolScopedAdmin(admin) ? admin.school_id : null,
           }),
-        },
-      );
-      if (!data?.length) fail('Permohonan tidak ditemui atau telah diproses.', 404);
-      return json(res, 200, { data: data[0] });
+        });
+      } catch (error) {
+        if (error.status === 400 && /telah diproses|sudah direkodkan/i.test(error.message)) {
+          return json(res, 409, { error: error.message });
+        }
+        if (error.status === 400 && /tidak ditemui/i.test(error.message)) {
+          return json(res, 404, { error: error.message });
+        }
+        if (error.status === 400 && /jenis punch permohonan/i.test(error.message)) {
+          return json(res, 409, { error: error.message });
+        }
+        throw error;
+      }
+      const data = resolved && typeof resolved === 'object' && !Array.isArray(resolved)
+        ? resolved
+        : null;
+      if (!data?.request_id) fail('Keputusan permohonan tidak dapat disahkan.', 503);
+      try {
+        await supabaseRequest('audit_logs', {
+          method: 'POST',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            user_id: admin.id,
+            aktiviti: input.decision === 'diluluskan' ? 'Kelulusan punch kecemasan' : 'Penolakan permohonan kecemasan',
+            metadata: {
+              emergency_request_id: data.request_id,
+              attendance_id: data.attendance_id,
+              punch_type: data.punch_type,
+            },
+          }),
+        });
+      } catch (error) {
+        console.error('Keputusan permohonan kecemasan disimpan tetapi log audit gagal:', error);
+      }
+      return json(res, 200, { data });
     }
     if (req.query?.action === 'edit-school-user') {
       if (admin.role !== 'super_admin') return json(res, 403, { error: 'Akses Super Admin diperlukan.' });

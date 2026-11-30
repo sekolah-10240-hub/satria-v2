@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Header } from '@/components/layout/sidebar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { adminRequest } from '@/lib/account-requests-api';
+import { adminRequest, adminRequestBlob } from '@/lib/account-requests-api';
 import { formatDateTime } from '@/lib/utils';
 import type { EmergencyRequest } from '@/types';
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react';
@@ -24,6 +24,14 @@ const STATUS_VARIANTS: Record<EmergencyRequest['status'], 'warning' | 'success' 
   diluluskan: 'success',
   ditolak: 'danger',
 };
+const PUNCH_LABELS: Record<NonNullable<EmergencyRequest['punch_type']>, string> = {
+  masuk_sekolah: 'Punch Masuk',
+  keluar_sekolah: 'Punch Keluar',
+};
+
+function hasValidPunchType(value: EmergencyRequest['punch_type']): value is NonNullable<EmergencyRequest['punch_type']> {
+  return value === 'masuk_sekolah' || value === 'keluar_sekolah';
+}
 
 export default function EmergencyRequestsPage() {
   const [requests, setRequests] = useState<EmergencyRequest[]>([]);
@@ -35,6 +43,10 @@ export default function EmergencyRequestsPage() {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectionNote, setRejectionNote] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [selfieUrls, setSelfieUrls] = useState<Record<string, string>>({});
+  const [loadingSelfieId, setLoadingSelfieId] = useState<string | null>(null);
+  const selfieObjectUrls = useRef(new Set<string>());
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
@@ -56,8 +68,33 @@ export default function EmergencyRequestsPage() {
     void loadRequests();
   }, [loadRequests]);
 
+  useEffect(() => () => {
+    selfieObjectUrls.current.forEach(url => URL.revokeObjectURL(url));
+  }, []);
+
+  async function showSelfie(request: EmergencyRequest) {
+    if (selfieUrls[request.id]) return;
+    setLoadingSelfieId(request.id);
+    setError('');
+    try {
+      const params = new URLSearchParams({ action: 'emergency-selfie', id: request.id });
+      const blob = await adminRequestBlob(`/api/admin/users?${params}`);
+      const url = URL.createObjectURL(blob);
+      selfieObjectUrls.current.add(url);
+      setSelfieUrls(current => ({ ...current, [request.id]: url }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Selfie gagal dimuatkan.');
+    } finally {
+      setLoadingSelfieId(null);
+    }
+  }
+
   async function decide(request: EmergencyRequest, decision: 'diluluskan' | 'ditolak') {
     const note = rejectionNote.trim();
+    if (decision === 'diluluskan' && !hasValidPunchType(request.punch_type)) {
+      setError('Permohonan ini tiada jenis punch yang sah dan tidak boleh diluluskan.');
+      return;
+    }
     if (decision === 'ditolak' && !note) {
       setError('Sila nyatakan sebab penolakan.');
       return;
@@ -71,6 +108,9 @@ export default function EmergencyRequestsPage() {
         decision,
         ...(decision === 'ditolak' ? { note } : {}),
       });
+      setNotice(decision === 'diluluskan'
+        ? `${PUNCH_LABELS[request.punch_type!]} diluluskan dan direkodkan dalam kehadiran.`
+        : 'Permohonan kecemasan ditolak.');
       setRejectingId(null);
       setRejectionNote('');
       await loadRequests();
@@ -111,6 +151,7 @@ export default function EmergencyRequestsPage() {
         </div>
 
         {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+        {notice && <p role="status" className="rounded-lg bg-green-50 p-4 text-sm text-green-800">{notice}</p>}
 
         <Card>
           <CardContent className="p-0">
@@ -136,6 +177,9 @@ export default function EmergencyRequestsPage() {
                           <p className="mt-1 text-xs text-gray-500">
                             {Number.isFinite(Date.parse(request.created_at)) ? formatDateTime(request.created_at) : 'Tarikh tidak tersedia'}
                           </p>
+                          <p className="mt-1 text-sm font-medium text-gray-700">
+                            Jenis punch: {hasValidPunchType(request.punch_type) ? PUNCH_LABELS[request.punch_type] : 'Tidak dinyatakan / tidak sah'}
+                          </p>
                         </div>
                         <Badge variant={STATUS_VARIANTS[request.status]}>{STATUS_LABELS[request.status]}</Badge>
                       </div>
@@ -147,11 +191,20 @@ export default function EmergencyRequestsPage() {
                         <p className="whitespace-pre-wrap text-sm text-gray-700">{request.sebab}</p>
                       </div>
 
-                      {request.selfie_url && (
+                      {request.selfie_drive_file_id ? (
+                        <div className="space-y-2">
+                          <Button variant="outline" size="sm" onClick={() => void showSelfie(request)} disabled={loadingSelfieId === request.id}>
+                            {loadingSelfieId === request.id ? 'Memuatkan selfie...' : 'Lihat selfie'}
+                          </Button>
+                          {selfieUrls[request.id] && (
+                            <img className="max-h-80 rounded-lg" src={selfieUrls[request.id]} alt={`Selfie ${request.users?.nama || 'guru'}`} />
+                          )}
+                        </div>
+                      ) : request.selfie_url ? (
                         <a className="text-sm font-medium text-primary underline" href={request.selfie_url} target="_blank" rel="noreferrer">
                           Lihat gambar sokongan
                         </a>
-                      )}
+                      ) : <p className="text-sm text-gray-500">Selfie tidak tersedia.</p>}
 
                       {request.ulasan_admin && (
                         <p className="text-sm text-gray-600"><span className="font-medium">Ulasan admin:</span> {request.ulasan_admin}</p>
@@ -179,7 +232,7 @@ export default function EmergencyRequestsPage() {
                           <div className="flex flex-wrap gap-2">
                             {!isRejecting ? (
                               <>
-                                <Button size="sm" onClick={() => void decide(request, 'diluluskan')} disabled={isSaving}>
+                                <Button size="sm" onClick={() => void decide(request, 'diluluskan')} disabled={isSaving || !hasValidPunchType(request.punch_type)}>
                                   <Check className="h-4 w-4" /> Luluskan
                                 </Button>
                                 <Button size="sm" variant="destructive" onClick={() => { setError(''); setRejectingId(request.id); }} disabled={isSaving}>

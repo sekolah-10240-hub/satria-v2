@@ -18,7 +18,7 @@ function response() {
   };
 }
 
-function mockAdminFetch(t, emergencyHandler) {
+function mockAdminFetch(t, emergencyHandler, rpcHandler) {
   const requests = [];
   t.mock.method(global, 'fetch', async (url, options = {}) => {
     const requestUrl = String(url);
@@ -37,6 +37,8 @@ function mockAdminFetch(t, emergencyHandler) {
     if (requestUrl.includes('/schools?')) {
       return new Response(JSON.stringify([{ id: schoolId, status: 'active' }]), { status: 200 });
     }
+    if (requestUrl.includes('/rpc/resolve_emergency_request')) return rpcHandler(requestUrl, options);
+    if (requestUrl.includes('/audit_logs')) return new Response(null, { status: 201 });
     if (requestUrl.includes('/emergency_requests?')) return emergencyHandler(requestUrl, options);
     throw new Error(`Unexpected upstream request: ${requestUrl}`);
   });
@@ -72,15 +74,32 @@ test('Emergency request list uses an explicit user relation and the admin school
   assert.equal(url.searchParams.get('school_id'), `eq.${schoolId}`);
 });
 
-test('Emergency request rejection records the reviewer and requires a reason', async t => {
-  const requests = mockAdminFetch(t, async (_url, options) => {
-    assert.equal(options.method, 'PATCH');
-    return new Response(JSON.stringify([{
-      id: requestId,
+test('Emergency selfie lookup is restricted to the admin school before reading Drive', async t => {
+  const requests = mockAdminFetch(t, async () => new Response(JSON.stringify([])));
+  const res = response();
+  await handler({
+    method: 'GET',
+    query: { action: 'emergency-selfie', id: requestId },
+    headers: { 'x-satria-admin-session': 'valid-session' },
+  }, res);
+
+  const lookup = requests.find(request => request.url.includes('/emergency_requests?'));
+  const url = new URL(lookup.url);
+
+  assert.equal(res.statusCode, 404);
+  assert.equal(url.searchParams.get('school_id'), `eq.${schoolId}`);
+  assert.equal(requests.some(request => request.url.includes('googleapis.com')), false);
+});
+
+test('Emergency request rejection is handled transactionally by the RPC and requires a reason', async t => {
+  const requests = mockAdminFetch(t, null, async (_url, options) => {
+    assert.equal(options.method, 'POST');
+    return new Response(JSON.stringify({
+      request_id: requestId,
       status: 'ditolak',
-      ulasan_admin: 'Maklumat tidak lengkap',
-      reviewed_by: 'admin-1',
-    }]), { status: 200 });
+      attendance_id: null,
+      punch_type: 'masuk_sekolah',
+    }), { status: 200 });
   });
 
   const res = await call('POST', {}, {
@@ -88,38 +107,40 @@ test('Emergency request rejection records the reviewer and requires a reason', a
     decision: 'ditolak',
     note: '  Maklumat tidak lengkap  ',
   });
-  const upstream = requests.find(request => request.url.includes('/emergency_requests?'));
+  const upstream = requests.find(request => request.url.includes('/rpc/resolve_emergency_request'));
   const body = JSON.parse(upstream.options.body);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(body.status, 'ditolak');
-  assert.equal(body.ulasan_admin, 'Maklumat tidak lengkap');
-  assert.equal(body.reviewed_by, 'admin-1');
-  assert.match(upstream.url, new RegExp(`school_id=eq.${schoolId}`));
-  assert.match(upstream.url, /status=eq\.menunggu_pengesahan/);
+  assert.equal(body.p_decision, 'ditolak');
+  assert.equal(body.p_note, 'Maklumat tidak lengkap');
+  assert.equal(body.p_admin_id, 'admin-1');
+  assert.equal(body.p_school_id, schoolId);
+  assert.equal(requests.some(request => request.url.includes('/emergency_requests?') && request.options.method === 'PATCH'), false);
 });
 
-test('Emergency request approval clears the rejection reason and needs no note', async t => {
-  const requests = mockAdminFetch(t, async (_url, options) => {
-    assert.equal(options.method, 'PATCH');
-    return new Response(JSON.stringify([{
-      id: requestId,
+test('Emergency request approval calls the attendance-creating RPC without a rejection note', async t => {
+  const requests = mockAdminFetch(t, null, async (_url, options) => {
+    assert.equal(options.method, 'POST');
+    return new Response(JSON.stringify({
+      request_id: requestId,
       status: 'diluluskan',
-      reviewed_by: 'admin-1',
-    }]), { status: 200 });
+      attendance_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      punch_type: 'keluar_sekolah',
+    }), { status: 200 });
   });
 
   const res = await call('POST', {}, {
     id: requestId,
     decision: 'diluluskan',
   });
-  const upstream = requests.find(request => request.url.includes('/emergency_requests?'));
+  const upstream = requests.find(request => request.url.includes('/rpc/resolve_emergency_request'));
   const body = JSON.parse(upstream.options.body);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(body.status, 'diluluskan');
-  assert.equal(body.ulasan_admin, null);
-  assert.equal(body.reviewed_by, 'admin-1');
+  assert.equal(body.p_decision, 'diluluskan');
+  assert.equal(body.p_note, null);
+  assert.equal(body.p_request_id, requestId);
+  assert.equal(requests.some(request => request.url.includes('/emergency_requests?') && request.options.method === 'PATCH'), false);
 });
 
 test('Emergency request rejection cannot omit its reason', async t => {
@@ -136,4 +157,19 @@ test('Emergency request rejection cannot omit its reason', async t => {
   assert.equal(res.statusCode, 400);
   assert.match(res.body.error, /Ulasan penolakan diperlukan/);
   assert.equal(requests.some(request => request.url.includes('/emergency_requests?')), false);
+});
+
+test('Emergency approval returns conflict when a punch of the same type already exists', async t => {
+  const requests = mockAdminFetch(t, null, async () => new Response(JSON.stringify({
+    message: 'Punch jenis ini sudah direkodkan untuk guru pada tarikh tersebut.',
+  }), { status: 400 }));
+
+  const res = await call('POST', {}, {
+    id: requestId,
+    decision: 'diluluskan',
+  });
+
+  assert.equal(res.statusCode, 409);
+  assert.match(res.body.error, /sudah direkodkan/);
+  assert.equal(requests.some(request => request.url.includes('/audit_logs')), false);
 });

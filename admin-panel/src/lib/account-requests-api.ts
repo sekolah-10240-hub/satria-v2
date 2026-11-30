@@ -16,6 +16,21 @@ export async function adminRequest<T>(path: string, payload?: unknown, method?: 
   return result as T;
 }
 
+export async function adminRequestBlob(path: string): Promise<Blob> {
+  const response = await fetch(`${ADMIN_API_BASE}${path}`, {
+    cache: 'no-store',
+    headers: {
+      'x-satria-admin-session': getAdminUser()?.sessionToken || '',
+      ...getAdminContextHeaders(),
+    },
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || 'Gambar sokongan gagal dimuatkan.');
+  }
+  return response.blob();
+}
+
 export interface AccountRequest {
   id: string; nama: string; no_kp: string; jawatan: string; telefon: string; emel: string;
   status: 'pending' | 'approved' | 'rejected'; created_at: string;

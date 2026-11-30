@@ -28,6 +28,23 @@ function getOnlinePunchContextError(error) {
   return error;
 }
 
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const separator = result.indexOf(',');
+      if (separator < 0) {
+        reject(new Error('Selfie tidak dapat dibaca.'));
+        return;
+      }
+      resolve(result.slice(separator + 1));
+    };
+    reader.onerror = () => reject(new Error('Selfie tidak dapat dibaca.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 const PUNCH_CONTEXT_TIMEOUT_MS = 3000;
 
 function withTimeout(promise, ms, code) {
@@ -434,31 +451,34 @@ const SatriaPunch = {
 
   async submitEmergency(punchType, sebab) {
     const user = SatriaAuth.getUser();
-    let selfieUrl = null;
+    let selfieBase64;
     let position = SatriaGeofencing.currentPosition;
 
     try {
       const blob = await SatriaCamera.takeSelfieModal();
+      if (!blob) throw new Error('Selfie diperlukan.');
       SatriaUtils.showLoading('Memuat naik...');
-      selfieUrl = await satriaDB.uploadSelfie(user.id, blob);
+      selfieBase64 = await blobToBase64(blob);
     } catch {
+      SatriaUtils.hideLoading();
       SatriaUtils.showToast('Selfie diperlukan untuk permohonan kecemasan.', 'warning');
       return null;
     }
 
     const { data, error } = await satriaDB.createEmergencyRequest({
-      user_id: user.id,
       sebab,
-      selfie_url: selfieUrl,
+      selfie_base64: selfieBase64,
       latitude: position?.latitude,
       longitude: position?.longitude,
       accuracy: position?.accuracy,
       punch_type: punchType,
-      status: 'menunggu_pengesahan'
     });
 
     SatriaUtils.hideLoading();
-    if (error) throw new Error('Gagal menghantar permohonan kecemasan.');
+    if (error) {
+      SatriaUtils.showToast(error.message || 'Gagal menghantar permohonan kecemasan.', 'warning');
+      return null;
+    }
 
     satriaDB.logAudit(user.id, 'Permohonan Kecemasan', { punchType, sebab });
     satriaDB.createNotification(user.id, 'Permohonan Kecemasan',
