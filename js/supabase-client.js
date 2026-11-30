@@ -538,7 +538,7 @@ class SatriaDB {
     const session = window.SatriaAuth?.getSession?.();
     if (!session?.token) return { data: null, error: new Error('Sesi SATRIA diperlukan.') };
     try {
-      const response = await fetch('/api/emergency-requests', {
+      const response = await fetch('/api/admin/users?action=emergency-submit', {
         method: 'POST',
         cache: 'no-store',
         headers: {

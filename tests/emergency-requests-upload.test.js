@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 
 process.env.SUPABASE_URL = 'https://test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
-const handler = require('../api/emergency-requests');
+const handler = require('../api/admin/users');
 
 const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const schoolId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -22,7 +22,7 @@ function response() {
 
 function call(body, headers = { 'x-satria-session': 'valid-session' }) {
   const res = response();
-  return handler({ method: 'POST', headers, body }, res).then(() => res);
+  return handler({ method: 'POST', headers, body, query: { action: 'emergency-submit' } }, res).then(() => res);
 }
 
 function validRequest() {
@@ -42,7 +42,7 @@ test('emergency request rejects invalid punch types before any Drive upload', as
       return new Response(JSON.stringify([{ user_id: userId, expires_at: new Date(Date.now() + 60_000).toISOString() }]));
     }
     if (requestUrl.includes('/users?')) {
-      return new Response(JSON.stringify([{ id: userId, status: 'aktif', school_id: schoolId }]));
+      return new Response(JSON.stringify([{ id: userId, role: 'guru', status: 'aktif', school_id: schoolId }]));
     }
     throw new Error(`Unexpected request: ${requestUrl}`);
   });
