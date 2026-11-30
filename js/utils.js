@@ -244,7 +244,9 @@ const SatriaUtils = {
         } else if (action !== undefined) {
           this._lastModalFields = {};
           overlay.querySelectorAll('input[id], select[id], textarea[id]').forEach((el) => {
-            this._lastModalFields[el.id] = el.value;
+            if (el.type === 'radio' && !el.checked) return;
+            const key = el.type === 'radio' ? el.name : el.id;
+            if (key) this._lastModalFields[key] = el.value;
           });
           overlay.remove();
           resolve(parseInt(action));

@@ -313,17 +313,28 @@ const SatriaTeacherDashboard = {
     document.getElementById('btn-emergency')?.addEventListener('click', async () => {
       const result = await SatriaUtils.showModal(
         'Permohonan Kecemasan',
-        `<div class="form-group"><label class="form-label">Sebab</label>
+        `<fieldset class="form-group">
+           <legend class="form-label">Jenis punch yang dimohon</legend>
+           <label><input id="emergency-punch-in" type="radio" name="emergency-punch-type" value="masuk_sekolah" checked> Punch Masuk</label>
+           <label style="margin-left:1rem"><input id="emergency-punch-out" type="radio" name="emergency-punch-type" value="keluar_sekolah"> Punch Keluar</label>
+         </fieldset>
+         <div class="form-group"><label class="form-label" for="emergency-reason">Sebab</label>
          <textarea class="form-textarea" id="emergency-reason" rows="3" placeholder="Nyatakan sebab..."></textarea></div>`,
         [{ label: 'Batal', class: 'btn-secondary' }, { label: 'Hantar', class: 'btn-danger' }]
       );
       if (result !== 1) return;
-      const reason = SatriaUtils.getLastModalFields()['emergency-reason'];
+      const fields = SatriaUtils.getLastModalFields();
+      const reason = fields['emergency-reason'];
+      const punchType = fields['emergency-punch-type'];
       if (!reason) {
         SatriaUtils.showToast('Sila nyatakan sebab.', 'warning');
         return;
       }
-      await SatriaPunch.submitEmergency('masuk_sekolah', reason);
+      if (!['masuk_sekolah', 'keluar_sekolah'].includes(punchType)) {
+        SatriaUtils.showToast('Sila pilih Punch Masuk atau Punch Keluar.', 'warning');
+        return;
+      }
+      await SatriaPunch.submitEmergency(punchType, reason);
       await this.refresh(user);
     });
 
