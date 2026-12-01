@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 process.env.SUPABASE_URL = 'https://test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
 process.env.REMINDER_CRON_SECRET = 'test-cron-secret';
-const handler = require('../api/cleanup-emergency-selfies');
+const handler = require('../api/push');
 
 const requestIds = [
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -22,7 +22,7 @@ function response() {
 
 function call(headers = { authorization: 'Bearer test-cron-secret' }) {
   const res = response();
-  return handler({ method: 'GET', headers }, res).then(() => res);
+  return handler({ method: 'GET', headers, query: { push_route: 'cleanup-emergency-selfies' } }, res).then(() => res);
 }
 
 test('emergency selfie cleanup rejects requests without the cron secret', async t => {

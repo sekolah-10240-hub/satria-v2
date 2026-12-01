@@ -1,9 +1,11 @@
 const webpush = require('web-push');
 const { supabaseRequest, json, cors, handleError } = require('./_lib/supabase-admin');
 const { getActiveLeaveUserIds } = require('./_lib/reminder-exclusions');
+const { deleteSelfies, SELFIE_RETENTION_MS } = require('./_lib/supabase-storage');
 
 const TIME_ZONE = 'Asia/Kuala_Lumpur';
 const MAX_REMINDER_DELAY_MINUTES = 15;
+const SELFIE_CLEANUP_BATCH_SIZE = 100;
 
 function malaysiaNow() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -145,6 +147,46 @@ async function handleReminders(req, res) {
     return handleError(res, error);
   }
 };
+
+async function handleEmergencySelfieCleanup(req, res) {
+  if (req.method !== 'GET') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
+  if (!process.env.REMINDER_CRON_SECRET?.trim()) {
+    return json(res, 503, { error: 'REMINDER_CRON_SECRET belum dikonfigurasi.' });
+  }
+  if (!validCron(req)) return json(res, 401, { error: 'Cron authorization gagal.' });
+
+  try {
+    const cutoff = new Date(Date.now() - SELFIE_RETENTION_MS).toISOString();
+    const expired = await supabaseRequest(
+      `emergency_requests?select=id,selfie_storage_path&created_at=lte.${encodeURIComponent(cutoff)}&selfie_storage_path=not.is.null&order=created_at.asc&limit=${SELFIE_CLEANUP_BATCH_SIZE}`,
+    );
+    if (!Array.isArray(expired)) throw new Error('Respons senarai selfie tamat tempoh tidak sah.');
+    if (!expired.length) return json(res, 200, { ok: true, deleted: 0 });
+
+    for (const row of expired) {
+      if (typeof row.id !== 'string' || typeof row.selfie_storage_path !== 'string' || !row.selfie_storage_path) {
+        throw new Error('Rekod selfie tamat tempoh tidak sah.');
+      }
+    }
+
+    await deleteSelfies(expired.map(row => row.selfie_storage_path));
+    const requestIds = expired.map(row => encodeURIComponent(row.id)).join(',');
+    await supabaseRequest(
+      `emergency_requests?id=in.(${requestIds})&selfie_storage_path=not.is.null`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ selfie_storage_path: null }),
+      },
+    );
+
+    return json(res, 200, { ok: true, deleted: expired.length });
+  } catch (error) {
+    console.error('Pembersihan selfie kecemasan gagal:', error);
+    return json(res, 503, { error: 'Selfie tamat tempoh belum dapat dipadam. Scheduler akan mencuba semula.' });
+  }
+}
+
 async function handlePushConfig(req, res) {
   cors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -190,6 +232,7 @@ module.exports = async (req, res) => {
   if (route === 'config') return handlePushConfig(req, res);
   if (route === 'subscription') return handlePushSubscription(req, res);
   if (route === 'reminders') return handleReminders(req, res);
+  if (route === 'cleanup-emergency-selfies') return handleEmergencySelfieCleanup(req, res);
 
   return json(res, 404, { error: 'Push route tidak sah.' });
 };
