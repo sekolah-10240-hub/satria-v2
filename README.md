@@ -140,7 +140,18 @@ Jangan guna nilai Supabase production. Tetapkan di projek aplikasi utama:
 | `SATRIA_SUPABASE_ANON_KEY` | Anon/publishable key staging untuk aplikasi guru |
 | `SATRIA_ADMIN_PANEL_URL` | Domain Admin Panel v3 selepas projek panel tersedia |
 
-Build Vercel menolak deployment jika tetapan utama Supabase tiada. Projek Admin Panel ialah projek berasingan dengan root `admin-panel` dan memerlukan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, serta `NEXT_PUBLIC_SATRIA_API_URL` yang menunjuk ke API aplikasi utama v3.
+Build Vercel menolak deployment jika tetapan utama Supabase tiada. Projek Admin Panel ialah projek berasingan dengan root `admin-panel` dan memerlukan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, serta `NEXT_PUBLIC_SATRIA_API_URL` yang menunjuk ke API aplikasi utama v3 dalam Production.
+
+Untuk Preview yang melindungi API dengan Vercel Deployment Protection, jangan matikan perlindungan atau letak token bypass dalam pemboleh ubah `NEXT_PUBLIC_`. Sebaliknya:
+
+1. Dalam projek API Vercel, cipta **Protection Bypass for Automation**.
+2. Dalam projek Admin Panel, tetapkan untuk environment **Preview**:
+   - `NEXT_PUBLIC_SATRIA_API_MODE=same-origin`
+   - `SATRIA_PREVIEW_API_ORIGIN` kepada URL Preview API, contohnya `https://satria-v2-git-feat-emergency-punch-approval-smksdfirst.vercel.app`
+   - `SATRIA_PREVIEW_API_BYPASS_SECRET` kepada token bypass API sebagai Secret. Jangan dedahkan atau hantar token ini melalui chat.
+3. Redeploy Admin Panel Preview. Proxy `/api/admin/*` dan `/api/account-requests` akan menambah header bypass di server sahaja; akses API dan skop sekolah masih disahkan oleh backend.
+
+Token bypass bersifat rahsia dan hanya untuk projek Preview. Jangan tetapkan token itu dalam Production atau dalam kod pelanggan.
 
 ### 2.4 Tetapan Punch Kecemasan dan Supabase Storage
 

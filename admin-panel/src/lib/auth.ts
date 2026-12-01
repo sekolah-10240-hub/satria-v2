@@ -1,9 +1,11 @@
 const SESSION_KEY = 'satria_admin_user';
 const SCHOOL_CONTEXT_KEY = 'satria_admin_school_context';
 const configuredApiBase = (process.env.NEXT_PUBLIC_SATRIA_API_URL || '').replace(/\/$/, '');
-export const ADMIN_API_BASE = process.env.NODE_ENV === 'development'
-  ? configuredApiBase.replace(/^http:\/\/localhost(?=:|$)/, 'http://127.0.0.1')
-  : configuredApiBase;
+export const ADMIN_API_BASE = process.env.NEXT_PUBLIC_SATRIA_API_MODE === 'same-origin'
+  ? ''
+  : process.env.NODE_ENV === 'development'
+    ? configuredApiBase.replace(/^http:\/\/localhost(?=:|$)/, 'http://127.0.0.1')
+    : configuredApiBase;
 
 export interface AdminUser {
   id: string;
