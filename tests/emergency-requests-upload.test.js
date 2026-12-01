@@ -1,6 +1,5 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 
 process.env.SUPABASE_URL = 'https://test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
@@ -33,7 +32,7 @@ function validRequest() {
   };
 }
 
-test('emergency request rejects invalid punch types before any Drive upload', async t => {
+test('emergency request rejects invalid punch types before any storage upload', async t => {
   const requests = [];
   t.mock.method(global, 'fetch', async (url, options = {}) => {
     const requestUrl = String(url);
@@ -51,25 +50,10 @@ test('emergency request rejects invalid punch types before any Drive upload', as
 
   assert.equal(res.statusCode, 400);
   assert.match(res.body.error, /Pilih Punch Masuk atau Punch Keluar/);
-  assert.equal(requests.some(request => request.url.includes('googleapis.com')), false);
+  assert.equal(requests.some(request => request.url.includes('/storage/v1/')), false);
 });
 
-test('emergency request uploads selfie privately and stores only its Drive file ID', async t => {
-  const previousCredentials = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-  const previousFolderId = process.env.GOOGLE_DRIVE_SELFIES_FOLDER_ID;
-  const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-  process.env.GOOGLE_SERVICE_ACCOUNT_JSON = JSON.stringify({
-    client_email: 'satria-test@example.test',
-    private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
-  });
-  process.env.GOOGLE_DRIVE_SELFIES_FOLDER_ID = 'private-folder-id';
-  t.after(() => {
-    if (previousCredentials === undefined) delete process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-    else process.env.GOOGLE_SERVICE_ACCOUNT_JSON = previousCredentials;
-    if (previousFolderId === undefined) delete process.env.GOOGLE_DRIVE_SELFIES_FOLDER_ID;
-    else process.env.GOOGLE_DRIVE_SELFIES_FOLDER_ID = previousFolderId;
-  });
-
+test('emergency request uploads selfie to private Supabase Storage and stores only its object path', async t => {
   const requests = [];
   t.mock.method(global, 'fetch', async (url, options = {}) => {
     const requestUrl = String(url);
@@ -80,11 +64,13 @@ test('emergency request uploads selfie privately and stores only its Drive file 
     if (requestUrl.includes('/users?')) {
       return new Response(JSON.stringify([{ id: userId, status: 'aktif', school_id: schoolId }]));
     }
-    if (requestUrl.includes('oauth2.googleapis.com/token')) {
-      return new Response(JSON.stringify({ access_token: 'test-access-token' }));
-    }
-    if (requestUrl.includes('/upload/drive/v3/files')) {
-      return new Response(JSON.stringify({ id: 'private-drive-file-id' }));
+    if (requestUrl.includes('/storage/v1/object/emergency-selfies/')) {
+      assert.equal(options.method, 'POST');
+      assert.equal(options.headers['Content-Type'], 'image/jpeg');
+      assert.equal(options.headers['x-upsert'], 'false');
+      assert.equal(options.headers.Authorization, 'Bearer test-service-role-key');
+      assert.deepEqual(Buffer.from(options.body), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return new Response(JSON.stringify({ Key: 'emergency-selfies/requests/test.jpg' }));
     }
     if (requestUrl.includes('/emergency_requests?')) {
       return new Response(JSON.stringify([{
@@ -97,17 +83,20 @@ test('emergency request uploads selfie privately and stores only its Drive file 
   });
 
   const res = await call(validRequest());
+  const secondRes = await call(validRequest());
   const insert = requests.find(request => request.url.includes('/emergency_requests?'));
   const stored = JSON.parse(insert.options.body);
-  const driveUpload = requests.find(request => request.url.includes('/upload/drive/v3/files'));
+  const uploads = requests.filter(request => request.url.includes('/storage/v1/object/emergency-selfies/'));
+  const path = stored.selfie_storage_path;
 
   assert.equal(res.statusCode, 201);
+  assert.equal(secondRes.statusCode, 201);
   assert.equal(res.body.data.id, requestId);
   assert.equal(stored.user_id, userId);
   assert.equal(stored.school_id, schoolId);
-  assert.equal(stored.selfie_drive_file_id, 'private-drive-file-id');
+  assert.match(path, /^requests\/[0-9a-f-]{36}\.jpg$/);
   assert.equal(stored.punch_type, 'masuk_sekolah');
-  assert.equal(stored.selfie_url, undefined);
-  assert.equal(driveUpload.options.headers['Content-Type'].includes('multipart/related'), true);
-  assert.equal(requests.some(request => request.url.includes('/permissions')), false);
+  assert.equal(res.body.data.selfie_storage_path, undefined);
+  assert.equal(uploads.length, 2);
+  assert.equal(requests.some(request => request.url.includes('googleapis.com')), false);
 });

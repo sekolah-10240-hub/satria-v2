@@ -1,7 +1,7 @@
 const { supabaseRequest, requireAdmin, requireSchoolAdmin, isSchoolScopedAdmin, json, cors } = require('../_lib/supabase-admin');
 const { body, fail, errorResponse } = require('../_lib/account-requests');
 const handleAdminData = require('../_lib/admin-data');
-const { deleteSelfie, getSelfie, uploadSelfie } = require('../_lib/google-drive');
+const { deleteSelfie, getSelfie, isSelfieExpired, uploadSelfie } = require('../_lib/supabase-storage');
 
 const MAX_EMERGENCY_IMAGE_BYTES = 3 * 1024 * 1024;
 const EMERGENCY_REQUEST_FIELDS = new Set([
@@ -40,7 +40,7 @@ function validateEmergencyLocation(input) {
 }
 
 async function handleEmergencySubmission(req, res) {
-  let uploadedFileId = null;
+  let uploadedStoragePath = null;
   try {
     const token = req.headers['x-satria-session'];
     if (typeof token !== 'string' || !token.trim()) fail('Sesi SATRIA diperlukan.', 401);
@@ -67,7 +67,7 @@ async function handleEmergencySubmission(req, res) {
     validateEmergencyLocation(input);
     const image = decodeEmergencySelfie(input.selfie_base64);
 
-    uploadedFileId = await uploadSelfie(image);
+    uploadedStoragePath = await uploadSelfie(image);
     const inserted = await supabaseRequest('emergency_requests?select=id,status,punch_type,created_at', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
@@ -75,7 +75,7 @@ async function handleEmergencySubmission(req, res) {
         user_id: user.id,
         school_id: user.school_id,
         sebab: input.sebab.trim(),
-        selfie_drive_file_id: uploadedFileId,
+        selfie_storage_path: uploadedStoragePath,
         latitude: input.latitude ?? null,
         longitude: input.longitude ?? null,
         accuracy: input.accuracy ?? null,
@@ -87,9 +87,9 @@ async function handleEmergencySubmission(req, res) {
     if (!request) throw Object.assign(new Error('Permohonan kecemasan tidak berjaya disimpan.'), { status: 503 });
     return json(res, 201, { data: request });
   } catch (error) {
-    if (uploadedFileId) {
+    if (uploadedStoragePath) {
       try {
-        await deleteSelfie(uploadedFileId);
+        await deleteSelfie(uploadedStoragePath);
       } catch (cleanupError) {
         console.error('Selfie kecemasan sementara gagal dibuang:', cleanupError);
       }
@@ -575,10 +575,12 @@ module.exports = async (req, res) => {
       }
       const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
       const requests = await supabaseRequest(
-        `emergency_requests?select=id,selfie_drive_file_id&id=eq.${encodeURIComponent(requestId)}${schoolScope}&limit=1`,
+        `emergency_requests?select=id,selfie_storage_path,created_at&id=eq.${encodeURIComponent(requestId)}${schoolScope}&limit=1`,
       );
-      if (!requests?.[0]?.selfie_drive_file_id) fail('Selfie tidak ditemui untuk permohonan ini.', 404);
-      const image = await getSelfie(requests[0].selfie_drive_file_id);
+      if (!requests?.[0]?.selfie_storage_path || isSelfieExpired(requests[0].created_at)) {
+        fail('Selfie tidak ditemui atau tempoh simpanannya telah tamat.', 404);
+      }
+      const image = await getSelfie(requests[0].selfie_storage_path);
       res.setHeader('Content-Type', 'image/jpeg');
       res.setHeader('Content-Disposition', 'inline; filename="selfie.jpg"');
       res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -596,9 +598,17 @@ module.exports = async (req, res) => {
       }
       const statusFilter = status ? `&status=eq.${encodeURIComponent(status)}` : '';
       const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
-      const data = await supabaseRequest(
+      const rows = await supabaseRequest(
         `emergency_requests?select=*,users!emergency_requests_user_id_fkey(nama,no_kp,jawatan)&order=created_at.desc&limit=50&offset=${Number(offsetValue)}${statusFilter}${schoolScope}`,
       );
+      const data = (rows || []).map(row => {
+        const { selfie_storage_path: selfieStoragePath, ...request } = row;
+        delete request.selfie_drive_file_id;
+        return {
+          ...request,
+          selfie_available: Boolean(selfieStoragePath && !isSelfieExpired(request.created_at)),
+        };
+      });
       return json(res, 200, { data });
     }
     if (req.method === 'GET') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });

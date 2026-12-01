@@ -191,7 +191,7 @@ export default function EmergencyRequestsPage() {
                         <p className="whitespace-pre-wrap text-sm text-gray-700">{request.sebab}</p>
                       </div>
 
-                      {request.selfie_drive_file_id ? (
+                      {request.selfie_available ? (
                         <div className="space-y-2">
                           <Button variant="outline" size="sm" onClick={() => void showSelfie(request)} disabled={loadingSelfieId === request.id}>
                             {loadingSelfieId === request.id ? 'Memuatkan selfie...' : 'Lihat selfie'}

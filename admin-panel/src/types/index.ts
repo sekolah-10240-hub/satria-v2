@@ -101,7 +101,7 @@ export interface EmergencyRequest {
   user_id: string;
   sebab: string;
   selfie_url: string | null;
-  selfie_drive_file_id?: string | null;
+  selfie_available?: boolean;
   punch_type?: 'masuk_sekolah' | 'keluar_sekolah' | null;
   status: 'menunggu_pengesahan' | 'diluluskan' | 'ditolak';
   ulasan_admin: string | null;

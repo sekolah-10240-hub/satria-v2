@@ -142,18 +142,18 @@ Jangan guna nilai Supabase production. Tetapkan di projek aplikasi utama:
 
 Build Vercel menolak deployment jika tetapan utama Supabase tiada. Projek Admin Panel ialah projek berasingan dengan root `admin-panel` dan memerlukan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, serta `NEXT_PUBLIC_SATRIA_API_URL` yang menunjuk ke API aplikasi utama v3.
 
-### 2.4 Tetapan Punch Kecemasan dan Google Drive
+### 2.4 Tetapan Punch Kecemasan dan Supabase Storage
 
 Sebelum menggunakan permohonan punch kecemasan:
 
-1. Pastikan migrasi multi-sekolah telah dijalankan, kemudian jalankan `supabase/emergency-punch-approval.sql` di Supabase SQL Editor.
-2. Sediakan Shared Drive khusus untuk selfie kecemasan, cipta folder selfie di dalamnya dan berikan service account Google akses **Content manager**. Kekalkan folder dan fail sebagai peribadi; jangan aktifkan perkongsian awam.
-3. Tetapkan pemboleh ubah berikut pada projek Vercel aplikasi utama (bukan Admin Panel):
-   - `GOOGLE_SERVICE_ACCOUNT_JSON`: kandungan JSON service account, sebagai rahsia server-side.
-   - `GOOGLE_DRIVE_SELFIES_FOLDER_ID`: ID folder Shared Drive yang menempatkan selfie.
-4. Deploy aplikasi utama selepas migration dan kedua-dua pemboleh ubah tersedia.
+1. Pastikan migrasi multi-sekolah dan `supabase/emergency-punch-approval.sql` telah dijalankan.
+2. Jalankan `supabase/emergency-selfie-storage.sql` di Supabase SQL Editor. Ia menambah lajur laluan objek dan mencipta bucket `emergency-selfies` yang **private**, dengan had 3 MB dan MIME JPEG sahaja.
+3. Pastikan `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` ditetapkan pada projek Vercel aplikasi utama. Service role key kekal di server sahaja; jangan letak dalam browser atau Admin Panel.
+4. Pastikan GitHub Actions secret `REMINDER_CRON_SECRET` ditetapkan sama dengan nilai di Vercel. Workflow `SATRIA Reminder Scheduler` menggunakan secret sedia ada untuk memanggil pembersihan selfie setiap lima minit.
 
-Selfie permohonan baharu dimuat naik terus ke Drive secara peribadi. Kelulusan admin merekodkan punch dalam `attendance` menggunakan tarikh dan masa permohonan; jika punch jenis sama sudah direkodkan untuk hari itu, permohonan tidak diluluskan dan rekod sedia ada tidak diubah. Punch biasa kekal menggunakan aliran sedia ada.
+Selfie dimuat naik ke bucket Supabase private dan hanya dipulangkan oleh API selepas admin disahkan serta skop sekolah diperiksa. Fail tidak lagi boleh dilihat selepas tujuh hari dari masa permohonan dihantar; GitHub Actions memadam fail dan laluan pangkalan data secara automatik. Rekod permohonan dan kehadiran kekal. Pelan percuma Supabase kini menyenaraikan 1 GB file storage; kuota dan harga boleh berubah mengikut pelan semasa. Pastikan ruang mencukupi.
+
+Kelulusan admin merekodkan punch dalam `attendance` menggunakan tarikh dan masa permohonan; jika punch jenis sama sudah direkodkan untuk hari itu, permohonan tidak diluluskan dan rekod sedia ada tidak diubah. Punch biasa kekal menggunakan aliran sedia ada.
 
 ### 2.5 Konfigurasi Domain (Penting untuk WebAuthn)
 
