@@ -42,8 +42,9 @@ async function supabaseRequest(path, options = {}) {
 
 async function supabaseStorageRequest(path, options = {}) {
   requireServiceKey();
+  const { responseType, ...fetchOptions } = options;
   const response = await fetch(`${SUPABASE_URL}/storage/v1/${path}`, {
-    ...options,
+    ...fetchOptions,
     headers: {
       apikey: SUPABASE_SERVICE_ROLE_KEY,
       Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
@@ -51,6 +52,9 @@ async function supabaseStorageRequest(path, options = {}) {
       ...(options.headers || {}),
     },
   });
+  if (responseType === 'arrayBuffer' && response.ok) {
+    return Buffer.from(await response.arrayBuffer());
+  }
   const text = await response.text();
   let body = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
