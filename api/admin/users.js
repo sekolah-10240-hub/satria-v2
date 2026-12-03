@@ -696,12 +696,8 @@ module.exports = async (req, res) => {
         fail('Maklumat pengguna tidak sah.');
       }
       const updates = input.user;
-      const allowed = ['nama', 'jawatan', 'kategori', 'bahagian', 'telefon', 'emel', 'role', 'status', 'biometric_exemption', 'school_admin_access'];
+      const allowed = ['nama', 'jawatan', 'kategori', 'bahagian', 'telefon', 'emel', 'status', 'biometric_exemption', 'school_admin_access'];
       if (Object.keys(updates).some(key => !allowed.includes(key))) fail('Medan kemas kini tidak dibenarkan.');
-      if (updates.role !== undefined && !['guru', 'admin', 'admin_school', 'school_admin'].includes(updates.role)) fail('Peranan tidak sah.');
-      if (admin.role !== 'super_admin' && ['admin', 'school_admin', 'super_admin'].includes(updates.role)) {
-        fail('Hanya Super Admin boleh melantik pentadbir sistem.');
-      }
       const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
       const existing = await supabaseRequest(`users?select=id,role,school_id&id=eq.${encodeURIComponent(input.id)}${schoolScope}&limit=1`);
       if (!existing?.length) {
