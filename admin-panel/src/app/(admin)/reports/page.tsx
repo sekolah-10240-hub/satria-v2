@@ -25,6 +25,8 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('senarai');
+  const [periodMode, setPeriodMode] = useState<'month' | 'date'>('month');
+  const [reportGenerated, setReportGenerated] = useState(false);
   const [filters, setFilters] = useState({
     tarikh: '',
     bulan: (() => {
@@ -37,23 +39,45 @@ export default function ReportsPage() {
     status: '',
   });
 
+  const updateFilter = (key: keyof typeof filters, value: string) => {
+    setFilters(current => ({ ...current, [key]: value }));
+    setSearch('');
+    setRecords([]);
+    setMatrixData(null);
+    setReportGenerated(false);
+  };
+
+  const updatePeriodMode = (mode: 'month' | 'date') => {
+    setPeriodMode(mode);
+    setSearch('');
+    setRecords([]);
+    setMatrixData(null);
+    setReportGenerated(false);
+  };
+
   const loadReport = async () => {
+    if (periodMode === 'date' && !filters.tarikh) return;
+    if (periodMode === 'month' && !filters.bulan) return;
     setLoading(true);
+    setReportGenerated(false);
     try {
       const data = await getAttendanceReport({
-        tarikh: filters.tarikh || undefined,
-        bulan: !filters.tarikh ? filters.bulan : undefined,
+        tarikh: periodMode === 'date' ? filters.tarikh : undefined,
+        bulan: periodMode === 'month' ? filters.bulan : undefined,
         kategori: filters.kategori || undefined,
         status: filters.status || undefined,
       });
       setRecords(data);
+      setReportGenerated(true);
     } finally {
       setLoading(false);
     }
   };
 
   const loadMatrixReport = async () => {
+    if (!filters.bulan) return;
     setLoading(true);
+    setMatrixData(null);
     try {
       const [attendance, leaves, users] = await Promise.all([
         getAttendanceReport({ bulan: filters.bulan, kategori: filters.kategori || undefined }),
@@ -74,8 +98,8 @@ export default function ReportsPage() {
   );
 
   const reportFilters = () => ({
-    tarikh: filters.tarikh || undefined,
-    bulan: !filters.tarikh ? filters.bulan : undefined,
+    tarikh: periodMode === 'date' ? filters.tarikh : undefined,
+    bulan: periodMode === 'month' ? filters.bulan : undefined,
     kategori: filters.kategori || undefined,
   });
 
@@ -91,7 +115,7 @@ export default function ReportsPage() {
     if (!rows) return alert('Tiada data untuk dieksport');
 
     const { columns, data } = pdfRowsToTable(rows);
-    const period = filters.tarikh
+    const period = periodMode === 'date'
       ? `Tarikh: ${filters.tarikh}`
       : `Bulan: ${filters.bulan}`;
     const filtersLabel = [
@@ -103,7 +127,7 @@ export default function ReportsPage() {
     exportTableToPdf({
       title: 'Laporan Kehadiran SATRIA',
       subtitle: filtersLabel,
-      filename: `laporan-kehadiran-${filters.bulan || filters.tarikh || 'semua'}.pdf`,
+      filename: `laporan-kehadiran-${periodMode === 'date' ? filters.tarikh : filters.bulan || 'semua'}.pdf`,
       columns,
       rows: data,
     });
@@ -115,7 +139,7 @@ export default function ReportsPage() {
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Kehadiran');
-    XLSX.writeFile(wb, `laporan-kehadiran-${filters.bulan || filters.tarikh || 'semua'}.xlsx`);
+    XLSX.writeFile(wb, `laporan-kehadiran-${periodMode === 'date' ? filters.tarikh : filters.bulan || 'semua'}.xlsx`);
   };
 
   const exportMatrixPDF = async () => {
@@ -370,27 +394,57 @@ export default function ReportsPage() {
               </TabsList>
 
               <TabsContent value="senarai" className="space-y-4">
-                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="space-y-2">
                   <div>
-                    <label className="text-sm font-medium">Tarikh (pilihan)</label>
-                    <Input type="date" value={filters.tarikh} onChange={e => setFilters({ ...filters, tarikh: e.target.value })} />
+                    <p className="text-sm font-medium">Tempoh laporan</p>
+                    <p className="text-xs text-gray-500">Pilih sama ada laporan sebulan penuh atau satu tarikh sahaja.</p>
                   </div>
-                  <div>
-                    <label className="text-sm font-medium">Bulan</label>
-                    <Input type="month" value={filters.bulan} onChange={e => setFilters({ ...filters, bulan: e.target.value })} disabled={!!filters.tarikh} />
+                  <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Jenis tempoh laporan">
+                    <button
+                      type="button"
+                      aria-pressed={periodMode === 'month'}
+                      onClick={() => updatePeriodMode('month')}
+                      className={`rounded-lg border p-3 text-left transition-colors ${periodMode === 'month' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-gray-200 hover:bg-gray-50'}`}
+                    >
+                      <span className="block text-sm font-medium">Sebulan penuh</span>
+                      <span className="mt-1 block text-xs text-gray-500">Lihat rekod bagi bulan yang dipilih.</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={periodMode === 'date'}
+                      onClick={() => updatePeriodMode('date')}
+                      className={`rounded-lg border p-3 text-left transition-colors ${periodMode === 'date' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-gray-200 hover:bg-gray-50'}`}
+                    >
+                      <span className="block text-sm font-medium">Satu tarikh</span>
+                      <span className="mt-1 block text-xs text-gray-500">Lihat rekod pada satu hari tertentu.</span>
+                    </button>
                   </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {periodMode === 'month' ? (
+                    <div>
+                      <label htmlFor="report-month" className="text-sm font-medium">Pilih bulan</label>
+                      <Input id="report-month" type="month" value={filters.bulan} onChange={e => updateFilter('bulan', e.target.value)} />
+                    </div>
+                  ) : (
+                    <div>
+                      <label htmlFor="report-date" className="text-sm font-medium">Pilih tarikh</label>
+                      <Input id="report-date" type="date" value={filters.tarikh} onChange={e => updateFilter('tarikh', e.target.value)} />
+                    </div>
+                  )}
                   <div>
-                    <label className="text-sm font-medium">Kategori</label>
-                    <select value={filters.kategori} onChange={e => setFilters({ ...filters, kategori: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
-                      <option value="">Semua</option>
+                    <label htmlFor="report-category" className="text-sm font-medium">Kategori warga sekolah</label>
+                    <select id="report-category" value={filters.kategori} onChange={e => updateFilter('kategori', e.target.value)} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                      <option value="">Semua kategori</option>
                       <option value="guru">Guru</option>
                       <option value="akp">AKP</option>
                     </select>
                   </div>
                   <div>
-                    <label className="text-sm font-medium">Status</label>
-                    <select value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
-                      <option value="">Semua</option>
+                    <label htmlFor="report-status" className="text-sm font-medium">Status kehadiran</label>
+                    <select id="report-status" value={filters.status} onChange={e => updateFilter('status', e.target.value)} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                      <option value="">Semua status</option>
                       <option value="hadir">Hadir</option>
                       <option value="lewat">Lewat</option>
                       <option value="luar_radius">Luar Radius</option>
@@ -399,29 +453,33 @@ export default function ReportsPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-4">
-                  <Button onClick={loadReport} disabled={loading}>{loading ? 'Memuatkan...' : 'Jana Laporan'}</Button>
-                  <Button variant="outline" onClick={exportPDF} disabled={!filtered.length}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
-                  <Button variant="outline" onClick={exportExcel} disabled={!filtered.length}><Download className="h-4 w-4" /> Eksport Excel</Button>
+                  <Button onClick={loadReport} disabled={loading || (periodMode === 'date' ? !filters.tarikh : !filters.bulan)}>
+                    {loading ? 'Memuatkan...' : 'Jana laporan'}
+                  </Button>
+                  <Button variant="outline" onClick={exportPDF} disabled={!reportGenerated || !filtered.length}><FileDown className="h-4 w-4" /> Eksport PDF</Button>
+                  <Button variant="outline" onClick={exportExcel} disabled={!reportGenerated || !filtered.length}><Download className="h-4 w-4" /> Eksport Excel</Button>
                 </div>
+                <p className="text-xs text-gray-500">Tetapkan tempoh dan penapis dahulu, kemudian tekan “Jana laporan”. Eksport hanya tersedia selepas laporan dijana.</p>
               </TabsContent>
 
               <TabsContent value="matrix" className="space-y-4">
+                <p className="text-sm text-gray-500">Matrix menunjukkan rekod harian bagi satu bulan penuh. Pilih bulan dan kategori, kemudian jana matrix.</p>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div>
-                    <label className="text-sm font-medium">Bulan</label>
-                    <Input type="month" value={filters.bulan} onChange={e => setFilters({ ...filters, bulan: e.target.value })} />
+                    <label htmlFor="matrix-month" className="text-sm font-medium">Pilih bulan</label>
+                    <Input id="matrix-month" type="month" value={filters.bulan} onChange={e => updateFilter('bulan', e.target.value)} />
                   </div>
                   <div>
-                    <label className="text-sm font-medium">Kategori</label>
-                    <select value={filters.kategori} onChange={e => setFilters({ ...filters, kategori: e.target.value })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
-                      <option value="">Semua</option>
+                    <label htmlFor="matrix-category" className="text-sm font-medium">Kategori warga sekolah</label>
+                    <select id="matrix-category" value={filters.kategori} onChange={e => updateFilter('kategori', e.target.value)} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                      <option value="">Semua kategori</option>
                       <option value="guru">Guru</option>
                       <option value="akp">AKP</option>
                     </select>
                   </div>
                   <div className="flex items-end">
-                    <Button onClick={loadMatrixReport} disabled={loading} className="w-full">
-                      {loading ? 'Memuatkan...' : 'Jana Matrix'}
+                    <Button onClick={loadMatrixReport} disabled={loading || !filters.bulan} className="w-full">
+                      {loading ? 'Memuatkan...' : 'Jana matrix'}
                     </Button>
                   </div>
                 </div>
@@ -433,7 +491,16 @@ export default function ReportsPage() {
           </CardContent>
         </Card>
 
-        {activeTab === 'senarai' && records.length > 0 && (
+        {activeTab === 'senarai' && reportGenerated && records.length === 0 && (
+          <Card>
+            <CardContent className="py-8 text-center">
+              <p className="font-medium">Tiada rekod untuk penapis ini.</p>
+              <p className="mt-1 text-sm text-gray-500">Cuba tempoh, kategori atau status yang lain.</p>
+            </CardContent>
+          </Card>
+        )}
+
+        {activeTab === 'senarai' && reportGenerated && records.length > 0 && (
           <>
             <div className="relative max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
