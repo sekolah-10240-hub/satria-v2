@@ -134,13 +134,15 @@ Jangan guna nilai Supabase production. Tetapkan di projek aplikasi utama:
 | Name | Penggunaan |
 |------|------------|
 | `SUPABASE_URL` | URL projek Supabase staging untuk API server |
-| `SUPABASE_ANON_KEY` | Anon/publishable key staging untuk manifest |
-| `SUPABASE_SERVICE_ROLE_KEY` | Secret server-side sahaja; jangan guna awalan `NEXT_PUBLIC_` |
+| `SUPABASE_PUBLISHABLE_KEY` | Publishable key staging untuk manifest |
+| `SUPABASE_SECRET_KEY` | Secret key staging untuk API server sahaja; jangan guna awalan `NEXT_PUBLIC_` |
+| `SUPABASE_ANON_KEY` | Legacy fallback untuk manifest |
+| `SUPABASE_SERVICE_ROLE_KEY` | Legacy fallback server-side sahaja |
 | `SATRIA_SUPABASE_URL` | URL staging yang dimasukkan ke aplikasi guru semasa build |
 | `SATRIA_SUPABASE_ANON_KEY` | Anon/publishable key staging untuk aplikasi guru |
 | `SATRIA_ADMIN_PANEL_URL` | Domain Admin Panel v3 selepas projek panel tersedia |
 
-Build Vercel menolak deployment jika tetapan utama Supabase tiada. Projek Admin Panel ialah projek berasingan dengan root `admin-panel` dan memerlukan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, serta `NEXT_PUBLIC_SATRIA_API_URL` yang menunjuk ke API aplikasi utama v3.
+Pastikan key Supabase diset mengikut environment Vercel yang digunakan; jangan ubah nilai Production ketika menyediakan Preview. Build Vercel menolak deployment jika tetapan utama Supabase tiada. Projek Admin Panel ialah projek berasingan dengan root `admin-panel` dan memerlukan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (atau `NEXT_PUBLIC_SUPABASE_ANON_KEY` sebagai fallback lama), serta `NEXT_PUBLIC_SATRIA_API_URL` yang menunjuk ke API aplikasi utama bagi environment yang sama.
 
 ### 2.4 Tetapan Punch Kecemasan dan Supabase Storage
 
@@ -148,7 +150,7 @@ Sebelum menggunakan permohonan punch kecemasan:
 
 1. Pastikan migrasi multi-sekolah dan `supabase/emergency-punch-approval.sql` telah dijalankan.
 2. Jalankan `supabase/emergency-selfie-storage.sql` di Supabase SQL Editor. Ia menambah lajur laluan objek dan mencipta bucket `emergency-selfies` yang **private**, dengan had 3 MB dan MIME JPEG sahaja.
-3. Pastikan `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` ditetapkan pada projek Vercel aplikasi utama. Service role key kekal di server sahaja; jangan letak dalam browser atau Admin Panel.
+3. Pastikan `SUPABASE_URL` dan `SUPABASE_SECRET_KEY` ditetapkan pada projek Vercel aplikasi utama. Secret key kekal di server sahaja; jangan letak dalam browser atau Admin Panel. `SUPABASE_SERVICE_ROLE_KEY` hanya fallback untuk sistem lama.
 4. Pastikan GitHub Actions secret `REMINDER_CRON_SECRET` ditetapkan sama dengan nilai di Vercel. Workflow `SATRIA Reminder Scheduler` menggunakan secret sedia ada untuk memanggil pembersihan selfie setiap lima minit.
 
 Selfie dimuat naik ke bucket Supabase private dan hanya dipulangkan oleh API selepas admin disahkan serta skop sekolah diperiksa. Fail tidak lagi boleh dilihat selepas tujuh hari dari masa permohonan dihantar; GitHub Actions memadam fail dan laluan pangkalan data secara automatik. Rekod permohonan dan kehadiran kekal. Pelan percuma Supabase kini menyenaraikan 1 GB file storage; kuota dan harga boleh berubah mengikut pelan semasa. Pastikan ruang mencukupi.
