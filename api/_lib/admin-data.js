@@ -1,7 +1,9 @@
 const { supabaseRequest, requireSchoolAdmin, isRestrictedSchoolAdmin, isSchoolScopedAdmin, cors } = require('./supabase-admin');
 const { normalizeSupabaseUrl } = require('./supabase-url');
+const { supabaseKeyHeaders } = require('./supabase-key-headers');
 
 const SUPABASE_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co');
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ALLOWED_TABLES = new Set([
   'users', 'attendance', 'audit_logs', 'emergency_requests', 'settings', 'locations',
   'devices', 'biometric_credentials', 'notifications', 'work_schedules', 'leave_records',
@@ -145,10 +147,7 @@ module.exports = async (req, res) => {
       }
     }
 
-    const upstreamHeaders = new Headers({
-      apikey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY || ''}`,
-    });
+    const upstreamHeaders = new Headers(supabaseKeyHeaders(SUPABASE_SERVICE_ROLE_KEY));
     for (const name of ['accept', 'content-type', 'prefer', 'range', 'accept-profile', 'content-profile', 'range-unit']) {
       if (req.headers[name]) upstreamHeaders.set(name, req.headers[name]);
     }

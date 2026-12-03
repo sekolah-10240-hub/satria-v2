@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
     const data = applicant(applicantInput);
     data.school_id = typeof requestedSchoolId === 'string' ? requestedSchoolId.trim() : '';
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.school_id)) fail('Pilih sekolah tempat anda berkhidmat.');
-    const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!secret) fail('Perkhidmatan belum tersedia.', 503);
     // Vercel overwrites this header. Locally use the actual socket peer.
     const ip = process.env.VERCEL === '1'

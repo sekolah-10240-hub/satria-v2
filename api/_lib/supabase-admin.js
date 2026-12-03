@@ -1,9 +1,10 @@
 const { normalizeSupabaseUrl } = require('./supabase-url');
+const { supabaseKeyHeaders } = require('./supabase-key-headers');
 const SUPABASE_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL || 'https://nwteasmqpclaequuzdbl.supabase.co');
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function requireServiceKey() {
-  if (!SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi.');
+  if (!SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_SECRET_KEY atau SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi.');
 }
 
 async function supabaseRequest(path, options = {}) {
@@ -13,8 +14,7 @@ async function supabaseRequest(path, options = {}) {
     const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       ...options,
       headers: {
-        apikey: SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        ...supabaseKeyHeaders(SUPABASE_SERVICE_ROLE_KEY),
         'Content-Type': 'application/json',
         ...(options.headers || {}),
       },
@@ -46,8 +46,7 @@ async function supabaseStorageRequest(path, options = {}) {
   const response = await fetch(`${SUPABASE_URL}/storage/v1/${path}`, {
     ...fetchOptions,
     headers: {
-      apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      ...supabaseKeyHeaders(SUPABASE_SERVICE_ROLE_KEY),
       'Content-Type': 'application/json',
       ...(options.headers || {}),
     },
