@@ -129,10 +129,11 @@ Selepas semua migration asas dan migration tambahan yang digunakan oleh pemasang
 5. Jalankan `bootstrap-super-admin.sql` untuk menetapkan akaun Super Admin yang sudah dipilih. Jalankan selepas kedua-dua fasa berjaya.
 6. Selepas `account-requests.sql` dan migration multi-sekolah berjaya, jalankan `migrate-admin-school-role.sql` untuk menambah peranan `admin_school` serta pautan sekolah pada permohonan akaun guru.
 7. Jalankan `add-school-admin-access.sql` untuk menyediakan flag akses Admin Sekolah yang digunakan API. Nilai lalai `false` mengekalkan akses terhad; skrip selamat dijalankan semula.
-8. Jalankan `admin-password-auth.sql`. Hash kata laluan berada dalam jadual berasingan yang tidak boleh dibaca oleh anon/authenticated; data dan kebenaran baca jadual `users` tidak diubah.
-9. Pemohon Admin Sistem yang masih pending sebelum migrasi ini boleh menghantar semula borang sekolah yang sama untuk menetapkan kata laluan. Jalankan `set-existing-admin-password.sql` berasingan untuk setiap akaun Admin Sistem/Super Admin sedia ada, kemudian deploy kod panel/API sepadan.
-10. Pendaftaran sekolah baharu meminta kata laluan; hash hanya disalin ke akaun apabila Super Admin meluluskan permohonan.
-11. Uji di staging dan semak setiap jadual tambahan sebelum production. Permohonan akaun lama yang tiada `school_id` kekal selamat dan perlu disemak Super Admin sebelum ditugaskan kepada sekolah.
+8. Jalankan `grant-service-role-api-access.sql` supaya API server boleh mengakses jadual dan sequence `public`. Hak ini hanya diberi kepada `service_role`, bukan `anon` atau `authenticated`.
+9. Jalankan `admin-password-auth.sql`. Hash kata laluan berada dalam jadual berasingan yang tidak boleh dibaca oleh anon/authenticated; data dan kebenaran baca jadual `users` tidak diubah.
+10. Pemohon Admin Sistem yang masih pending sebelum migrasi ini boleh menghantar semula borang sekolah yang sama untuk menetapkan kata laluan. Jalankan `set-existing-admin-password.sql` berasingan untuk setiap akaun Admin Sistem/Super Admin sedia ada, kemudian deploy kod panel/API sepadan.
+11. Pendaftaran sekolah baharu meminta kata laluan; hash hanya disalin ke akaun apabila Super Admin meluluskan permohonan.
+12. Uji di staging dan semak setiap jadual tambahan sebelum production. Permohonan akaun lama yang tiada `school_id` kekal selamat dan perlu disemak Super Admin sebelum ditugaskan kepada sekolah.
 
 Jika fasa 1 berjaya tetapi fasa 2 gagal, jangan jalankan bootstrap atau buka sekolah baharu. Baca ralat fasa 2 dan baiki dahulu. Kedua-dua migration boleh dijalankan semula; fasa backfill hanya mengisi `school_id` yang masih NULL. Untuk `notification_settings`, fasa backfill sengaja membuat indeks biasa, bukan unik, kerana sistem menyokong beberapa reminder dengan role dan notification type yang sama. Jangan padam rekod berganda untuk mengatasi ralat indeks.
 
