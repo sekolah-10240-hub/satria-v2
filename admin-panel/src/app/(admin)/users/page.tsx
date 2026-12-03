@@ -75,7 +75,6 @@ export default function UsersPage() {
         bahagian: form.bahagian,
         telefon: form.telefon,
         emel: form.emel,
-        role: form.role,
         status: form.status,
         biometric_exemption: form.biometric_exemption,
         school_admin_access: form.school_admin_access,

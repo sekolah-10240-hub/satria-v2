@@ -155,3 +155,82 @@ test('System Admin can edit a user name only within its own school', async (t) =
   assert.equal(outsideSchoolResponse.statusCode, 404);
   assert.equal(requests.filter(({ options }) => options.method === 'PATCH').length, 1);
 });
+
+test('school-admin checkbox updates its access flag without changing the user role', async (t) => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key';
+  const adminId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const targetId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const requests = [];
+  t.mock.method(global, 'fetch', async (input, options = {}) => {
+    const url = new URL(input);
+    const method = options.method || 'GET';
+    requests.push({ url, method, body: options.body ? JSON.parse(options.body) : null });
+
+    if (url.pathname.endsWith('/sessions')) {
+      return new Response(JSON.stringify([{ user_id: adminId, expires_at: '2999-01-01T00:00:00.000Z' }]), { status: 200 });
+    }
+    if (url.pathname.endsWith('/users') && method === 'GET' && url.searchParams.get('id') === `eq.${adminId}`) {
+      return new Response(JSON.stringify([{
+        id: adminId, nama: 'Super Admin', role: 'super_admin', status: 'aktif', school_id: null,
+      }]), { status: 200 });
+    }
+    if (url.pathname.endsWith('/users') && method === 'GET' && url.searchParams.get('id') === `eq.${targetId}`) {
+      return new Response(JSON.stringify([{
+        id: targetId, role: 'guru', school_id: 'school-1',
+      }]), { status: 200 });
+    }
+    if (url.pathname.endsWith('/users') && method === 'PATCH') {
+      return new Response(JSON.stringify([{
+        id: targetId, nama: 'Guru', role: 'guru', status: 'aktif', school_id: 'school-1',
+      }]), { status: 200 });
+    }
+    throw new Error(`Unexpected request: ${method} ${url}`);
+  });
+
+  const handler = require('../api/admin/users');
+  const res = {
+    setHeader() {},
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  await handler({
+    method: 'POST',
+    query: { action: 'update-user' },
+    headers: { 'x-satria-admin-session': 'valid-session' },
+    body: { id: targetId, user: { school_admin_access: true } },
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.data.role, 'guru');
+  assert.deepEqual(requests.find(request => request.method === 'PATCH').body, { school_admin_access: true });
+
+  const revokeRes = {
+    setHeader() {},
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  await handler({
+    method: 'POST',
+    query: { action: 'update-user' },
+    headers: { 'x-satria-admin-session': 'valid-session' },
+    body: { id: targetId, user: { school_admin_access: false } },
+  }, revokeRes);
+
+  assert.equal(revokeRes.statusCode, 200);
+  assert.deepEqual(requests.filter(request => request.method === 'PATCH')[1].body, { school_admin_access: false });
+
+  const roleChangeRes = {
+    setHeader() {},
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  await handler({
+    method: 'POST',
+    query: { action: 'update-user' },
+    headers: { 'x-satria-admin-session': 'valid-session' },
+    body: { id: targetId, user: { role: 'admin_school', school_admin_access: true } },
+  }, roleChangeRes);
+
+  assert.equal(roleChangeRes.statusCode, 400);
+  assert.equal(requests.filter(request => request.method === 'PATCH').length, 2);
+});
