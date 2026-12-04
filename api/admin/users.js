@@ -615,6 +615,47 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return json(res, 405, { error: 'Kaedah tidak dibenarkan.' });
     const input = body(req);
     if (req.query?.action === 'emergency-requests') {
+      if (input.operation === 'update-punch-type') {
+        const validId = typeof input.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id);
+        if (!validId || !['masuk_sekolah', 'keluar_sekolah'].includes(input.punch_type)) {
+          fail('Maklumat jenis punch tidak sah.');
+        }
+        if (Object.keys(input).some(key => !['id', 'operation', 'punch_type'].includes(key))) {
+          fail('Medan kemas kini permohonan tidak dibenarkan.');
+        }
+
+        const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
+        const updated = await supabaseRequest(
+          `emergency_requests?id=eq.${encodeURIComponent(input.id)}&status=eq.menunggu_pengesahan${schoolScope}&select=id,status,punch_type`,
+          {
+            method: 'PATCH',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({ punch_type: input.punch_type }),
+          },
+        );
+        if (!updated?.length) {
+          return json(res, 409, { error: 'Permohonan tidak lagi menunggu pengesahan atau tidak ditemui.' });
+        }
+
+        try {
+          await supabaseRequest('audit_logs', {
+            method: 'POST',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({
+              user_id: admin.id,
+              aktiviti: 'Kemaskini jenis punch permohonan kecemasan',
+              metadata: {
+                emergency_request_id: updated[0].id,
+                punch_type: updated[0].punch_type,
+              },
+            }),
+          });
+        } catch (error) {
+          console.error('Jenis punch permohonan kecemasan dikemaskini tetapi log audit gagal:', error);
+        }
+        return json(res, 200, { data: updated[0] });
+      }
+
       const validId = typeof input.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id);
       if (!validId || !['diluluskan', 'ditolak'].includes(input.decision)) fail('Maklumat keputusan permohonan tidak sah.');
       if (Object.keys(input).some(key => !['id', 'decision', 'note'].includes(key))) fail('Medan permohonan tidak dibenarkan.');

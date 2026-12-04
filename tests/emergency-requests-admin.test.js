@@ -198,6 +198,62 @@ test('Emergency request approval calls the attendance-creating RPC without a rej
   assert.equal(requests.some(request => request.url.includes('/emergency_requests?') && request.options.method === 'PATCH'), false);
 });
 
+test('Admin can change the punch type of a pending emergency request within their school', async t => {
+  const requests = mockAdminFetch(t, async (_url, options) => {
+    assert.equal(options.method, 'PATCH');
+    assert.deepEqual(JSON.parse(options.body), { punch_type: 'keluar_sekolah' });
+    return new Response(JSON.stringify([{
+      id: requestId,
+      status: 'menunggu_pengesahan',
+      punch_type: 'keluar_sekolah',
+    }]), { status: 200 });
+  });
+
+  const res = await call('POST', {}, {
+    id: requestId,
+    operation: 'update-punch-type',
+    punch_type: 'keluar_sekolah',
+  });
+  const update = requests.find(request => request.url.includes('/emergency_requests?') && request.options.method === 'PATCH');
+  const url = new URL(update.url);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.data.punch_type, 'keluar_sekolah');
+  assert.equal(url.searchParams.get('status'), 'eq.menunggu_pengesahan');
+  assert.equal(url.searchParams.get('school_id'), `eq.${schoolId}`);
+  assert.equal(requests.some(request => request.url.includes('/audit_logs')), true);
+});
+
+test('Emergency request punch type cannot be changed after it is no longer pending', async t => {
+  const requests = mockAdminFetch(t, async () => new Response(JSON.stringify([]), { status: 200 }));
+
+  const res = await call('POST', {}, {
+    id: requestId,
+    operation: 'update-punch-type',
+    punch_type: 'keluar_sekolah',
+  });
+
+  assert.equal(res.statusCode, 409);
+  assert.match(res.body.error, /tidak lagi menunggu/);
+  assert.equal(requests.some(request => request.url.includes('/audit_logs')), false);
+});
+
+test('Emergency request punch type update rejects invalid values before reaching Supabase', async t => {
+  const requests = mockAdminFetch(t, async () => {
+    throw new Error('Invalid punch type must not reach Supabase.');
+  });
+
+  const res = await call('POST', {}, {
+    id: requestId,
+    operation: 'update-punch-type',
+    punch_type: 'masuk',
+  });
+
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.error, /jenis punch tidak sah/);
+  assert.equal(requests.some(request => request.url.includes('/emergency_requests?')), false);
+});
+
 test('Emergency request rejection cannot omit its reason', async t => {
   const requests = mockAdminFetch(t, async () => {
     throw new Error('A request without a reason must not reach Supabase.');

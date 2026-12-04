@@ -40,6 +40,8 @@ export default function EmergencyRequestsPage() {
   const [hasNextPage, setHasNextPage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [savingPunchId, setSavingPunchId] = useState<string | null>(null);
+  const [punchTypeSelections, setPunchTypeSelections] = useState<Record<string, NonNullable<EmergencyRequest['punch_type']>>>({});
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectionNote, setRejectionNote] = useState('');
   const [error, setError] = useState('');
@@ -56,6 +58,7 @@ export default function EmergencyRequestsPage() {
       if (filter !== 'all') params.set('status', filter);
       const result = await adminRequest<{ data: EmergencyRequest[] }>(`/api/admin/users?${params}`);
       setRequests(result.data);
+      setPunchTypeSelections({});
       setHasNextPage(result.data.length === PAGE_SIZE);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Permohonan kecemasan gagal dimuatkan.');
@@ -121,6 +124,33 @@ export default function EmergencyRequestsPage() {
     }
   }
 
+  async function updatePunchType(request: EmergencyRequest) {
+    const punchType = punchTypeSelections[request.id] ?? request.punch_type;
+    if (!hasValidPunchType(punchType) || punchType === request.punch_type) return;
+
+    setSavingPunchId(request.id);
+    setError('');
+    try {
+      const result = await adminRequest<{ data: Pick<EmergencyRequest, 'id' | 'status' | 'punch_type'> }>(
+        '/api/admin/users?action=emergency-requests',
+        { id: request.id, operation: 'update-punch-type', punch_type: punchType },
+      );
+      setRequests(current => current.map(item => (
+        item.id === request.id ? { ...item, punch_type: result.data.punch_type } : item
+      )));
+      setPunchTypeSelections(current => {
+        const next = { ...current };
+        delete next[request.id];
+        return next;
+      });
+      setNotice(`Jenis punch permohonan dikemaskini kepada ${PUNCH_LABELS[result.data.punch_type!]}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Jenis punch permohonan gagal dikemaskini.');
+    } finally {
+      setSavingPunchId(null);
+    }
+  }
+
   function changeFilter(value: RequestFilter) {
     setFilter(value);
     setOffset(0);
@@ -166,6 +196,9 @@ export default function EmergencyRequestsPage() {
                 {requests.map(request => {
                   const isRejecting = rejectingId === request.id;
                   const isSaving = savingId === request.id;
+                  const isSavingPunch = savingPunchId === request.id;
+                  const selectedPunchType = punchTypeSelections[request.id] ?? request.punch_type;
+                  const hasUnsavedPunchChange = selectedPunchType !== request.punch_type;
                   return (
                     <article key={request.id} className="space-y-4 p-5">
                       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -212,6 +245,35 @@ export default function EmergencyRequestsPage() {
 
                       {request.status === 'menunggu_pengesahan' && (
                         <div className="space-y-3">
+                          {hasValidPunchType(request.punch_type) && (
+                            <div className="flex flex-wrap items-end gap-2">
+                              <label htmlFor={`punch-type-${request.id}`} className="text-sm font-medium">
+                                Jenis punch permohonan
+                                <select
+                                  id={`punch-type-${request.id}`}
+                                  aria-label={`Jenis punch permohonan ${request.users?.nama || ''}`}
+                                  className="mt-1 block h-10 rounded-lg border bg-white px-3"
+                                  value={selectedPunchType}
+                                  onChange={event => setPunchTypeSelections(current => ({
+                                    ...current,
+                                    [request.id]: event.target.value as NonNullable<EmergencyRequest['punch_type']>,
+                                  }))}
+                                  disabled={isSavingPunch || isSaving}
+                                >
+                                  <option value="masuk_sekolah">Punch Masuk</option>
+                                  <option value="keluar_sekolah">Punch Keluar</option>
+                                </select>
+                              </label>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void updatePunchType(request)}
+                                disabled={isSavingPunch || isSaving || selectedPunchType === request.punch_type}
+                              >
+                                {isSavingPunch ? 'Menyimpan...' : 'Simpan jenis punch'}
+                              </Button>
+                            </div>
+                          )}
                           {isRejecting && (
                             <div>
                               <label htmlFor={`rejection-note-${request.id}`} className="mb-1 block text-sm font-medium">
@@ -232,16 +294,16 @@ export default function EmergencyRequestsPage() {
                           <div className="flex flex-wrap gap-2">
                             {!isRejecting ? (
                               <>
-                                <Button size="sm" onClick={() => void decide(request, 'diluluskan')} disabled={isSaving || !hasValidPunchType(request.punch_type)}>
+                                <Button size="sm" onClick={() => void decide(request, 'diluluskan')} disabled={isSaving || isSavingPunch || hasUnsavedPunchChange || !hasValidPunchType(request.punch_type)}>
                                   <Check className="h-4 w-4" /> Luluskan
                                 </Button>
-                                <Button size="sm" variant="destructive" onClick={() => { setError(''); setRejectingId(request.id); }} disabled={isSaving}>
+                                <Button size="sm" variant="destructive" onClick={() => { setError(''); setRejectingId(request.id); }} disabled={isSaving || isSavingPunch}>
                                   <X className="h-4 w-4" /> Tolak
                                 </Button>
                               </>
                             ) : (
                               <>
-                                <Button size="sm" variant="destructive" onClick={() => void decide(request, 'ditolak')} disabled={isSaving}>
+                                <Button size="sm" variant="destructive" onClick={() => void decide(request, 'ditolak')} disabled={isSaving || isSavingPunch}>
                                   <X className="h-4 w-4" /> {isSaving ? 'Menyimpan...' : 'Sahkan penolakan'}
                                 </Button>
                                 <Button size="sm" variant="outline" onClick={() => { setRejectingId(null); setRejectionNote(''); }} disabled={isSaving}>
