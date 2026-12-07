@@ -125,10 +125,8 @@ const SatriaPunch = {
     const user = SatriaAuth.getUser();
     if (!user) throw new Error('Sila log masuk terlebih dahulu.');
 
-    const blocker = this.getBlocker(user);
-    if (blocker && (blocker.kind === 'leave' || punchType === 'masuk_sekolah')) {
-      throw new Error(`${blocker.text}. Punch tidak dibenarkan.`);
-    }
+    const leaveBlocker = this.getLeaveBlocker(user);
+    if (leaveBlocker) throw new Error(`${leaveBlocker.text}. Punch tidak dibenarkan.`);
 
     const deviceId = SatriaUtils.generateDeviceId();
     SatriaUtils.showLoading('Menyemak peranti...');
@@ -140,6 +138,7 @@ const SatriaPunch = {
       let userDetails;
       let offlineMode = false;
       let cachedLocations = null;
+      let masukRecordForDuration = null;
 
       try {
         // Tanpa internet, terus guna data tersimpan supaya pengesahan Face ID
@@ -234,6 +233,16 @@ const SatriaPunch = {
 
       if (!deviceOk) {
         throw new Error('Peranti tidak berdaftar. Sila log masuk semula.');
+      }
+
+      const blocker = this.getBlocker(userDetails);
+      if (blocker && (blocker.kind === 'leave' || punchType === 'masuk_sekolah')) {
+        SatriaUtils.hideLoading();
+        throw new Error(`${blocker.text}. Punch tidak dibenarkan.`);
+      }
+      if (punchType === 'keluar_sekolah' && userDetails.flexible_workday) {
+        const todayState = await this.getTodayStatus(user.id);
+        masukRecordForDuration = todayState.records.find((record) => record.punch_type === 'masuk_sekolah') || null;
       }
 
     // Check biometric requirement (global setting + user exemption)
@@ -350,12 +359,19 @@ const SatriaPunch = {
       schoolStart.setHours(hours, minutes, seconds || 0, 0);
     }
 
-    if (punchType === 'masuk_sekolah' && now > schoolStart) {
-      status = 'lewat';
-    }
-
-    if (punchType === 'keluar_sekolah' && this.isEarlyExit(settings, userDetails?.kategori, now)) {
-      status = 'awal';
+    if (userDetails?.flexible_workday) {
+      status = this.getFlexiblePunchStatus(punchType, now, userDetails) || status;
+      if (punchType === 'keluar_sekolah'
+        && this.isEarlyExit(settings, userDetails.kategori, now, userDetails, masukRecordForDuration)) {
+        status = 'awal';
+      }
+    } else {
+      if (punchType === 'masuk_sekolah' && now > schoolStart) {
+        status = 'lewat';
+      }
+      if (punchType === 'keluar_sekolah' && this.isEarlyExit(settings, userDetails?.kategori, now)) {
+        status = 'awal';
+      }
     }
 
     // 7. Save record
@@ -519,6 +535,7 @@ const SatriaPunch = {
 
   async getTodayStatus(userId, { cacheOnly = false } = {}) {
     const today = SatriaUtils.getToday();
+    let userDetails = SatriaAuth.getUser();
     let onlineRecords = null;
     if (!cacheOnly && navigator.onLine !== false) {
       try {
@@ -533,6 +550,19 @@ const SatriaPunch = {
         }
       } catch (err) {
         console.warn('Gagal memuat rekod server; guna rekod tersimpan:', err);
+      }
+      if (typeof satriaDB.getUserByIdForOfflinePunch === 'function') {
+        try {
+          const result = await withTimeout(
+            satriaDB.getUserByIdForOfflinePunch(userId),
+            5000,
+            'USER_PROFILE_TIMEOUT'
+          );
+          if (!result.error && result.data) userDetails = result.data;
+          else if (result.error) console.warn('Gagal memuat profil pengguna untuk status kehadiran:', result.error);
+        } catch (err) {
+          console.warn('Gagal memuat profil pengguna; guna profil tersimpan:', err);
+        }
       }
     }
     if (onlineRecords === null) {
@@ -590,6 +620,10 @@ const SatriaPunch = {
       status = 'luar';
       label = 'Luar Radius';
       heroLabel = masukTime ? `Luar Radius · ${masukTime}` : 'Luar Radius';
+    } else if (userDetails?.flexible_workday && masukRecord?.status === 'awal') {
+      status = 'awal';
+      label = 'Masuk Awal';
+      heroLabel = masukTime ? `Masuk Awal · ${masukTime}` : 'Masuk Awal';
     } else if (hasMasuk && !hasKeluar) {
       status = 'hadir';
       label = 'Hadir';
@@ -599,6 +633,10 @@ const SatriaPunch = {
         status = 'awal';
         label = 'Keluar Awal';
         heroLabel = keluarTime ? `Keluar Awal · ${keluarTime}` : 'Keluar Awal';
+      } else if (userDetails?.flexible_workday && keluarRecord?.status === 'lewat') {
+        status = 'lewat';
+        label = 'Keluar Lewat';
+        heroLabel = keluarTime ? `Keluar Lewat · ${keluarTime}` : 'Keluar Lewat';
       } else {
         status = 'hadir';
         label = 'Hadir - Selesai';
@@ -606,7 +644,10 @@ const SatriaPunch = {
       }
     }
 
-    const holiday = this.getBlocker(SatriaAuth.getUser());
+    const holiday = this.getBlocker(userDetails || SatriaAuth.getUser());
+    const expectedExitTime = userDetails?.flexible_workday
+      ? this.resolveFlexibleExitTime(masukRecord, userDetails.required_work_hours, userDetails)
+      : null;
     if (!hasMasuk && holiday) {
       status = 'cuti';
       label = holiday.kind === 'leave' ? holiday.name : 'Hari Cuti';
@@ -623,6 +664,8 @@ const SatriaPunch = {
       masukTime,
       keluarTime,
       holiday,
+      userDetails,
+      expectedExitTime,
     };
   },
 
@@ -642,8 +685,7 @@ const SatriaPunch = {
     return String(value).slice(0, 5);
   },
 
-  /** Sebab punch disekat hari ini: status aktif selain Lain-lain Urusan, kemudian cuti kalendar. */
-  getBlocker(user) {
+  getLeaveBlocker(user) {
     if (!user) return null;
     const leave = window.SatriaLeave?.getActiveFromCache(
       user.id, undefined, { excludeTypes: ['lain_lain_urusan'] }
@@ -652,21 +694,85 @@ const SatriaPunch = {
       const name = SatriaUtils.leaveTypeLabel(leave.jenis);
       return { holiday: true, kind: 'leave', name, text: `Status hari ini: ${name}` };
     }
+    return null;
+  },
+
+  isSchoolTermBreak(day) {
+    return ['sekolah', 'kebangsaan'].includes(day?.kind)
+      && /^Cuti\s+(?:Sekolah|Penggal(?:\s+\d+)?|Pertengahan\s+Tahun(?:\s+\d+)?|Akhir\s+Tahun)\b/i.test(day.name || '');
+  },
+
+  getFlexibleWorkWindows(userDetails) {
+    const day = window.SatriaHoliday?.getTodayFromCache(userDetails.school_id);
+    const schoolTermBreak = this.isSchoolTermBreak(day);
+    return {
+      masukMula: schoolTermBreak ? 7 * 60 + 30 : 6 * 60 + 30,
+      masukTamat: 9 * 60,
+      keluarMula: schoolTermBreak ? 16 * 60 + 30 : 15 * 60 + 30,
+      keluarTamat: 18 * 60,
+    };
+  },
+
+  getFlexiblePunchStatus(punchType, now, userDetails) {
+    const windows = this.getFlexibleWorkWindows(userDetails);
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    const start = punchType === 'masuk_sekolah' ? windows.masukMula : windows.keluarMula;
+    const end = punchType === 'masuk_sekolah' ? windows.masukTamat : windows.keluarTamat;
+    if (minutes < start) return 'awal';
+    if (minutes > end) return 'lewat';
+    return null;
+  },
+
+  /** Sebab punch disekat: status aktif dan cuti kalendar selain cuti penggal untuk pengguna fleksibel. */
+  getBlocker(user) {
+    if (!user) return null;
+    const leave = this.getLeaveBlocker(user);
+    if (leave) return leave;
     const day = window.SatriaHoliday?.getTodayFromCache(user.school_id);
+    if (user.flexible_workday && this.isSchoolTermBreak(day)) {
+      return null;
+    }
     if (day?.holiday) return { ...day, kind: 'holiday', text: `Hari ini cuti: ${day.name}` };
     return null;
   },
 
   /** Punch keluar sebelum masa keluar yang ditetapkan */
-  isEarlyExit(settings, kategori, now = new Date()) {
+  isEarlyExit(settings, kategori, now = new Date(), userDetails = null, masukRecord = null) {
+    if (userDetails?.flexible_workday) {
+      if (this.getFlexiblePunchStatus('keluar_sekolah', now, userDetails) === 'awal') return true;
+      const requiredHours = Number(userDetails.required_work_hours);
+      if (![8, 9].includes(requiredHours) || !masukRecord?.tarikh || !masukRecord?.masa) return false;
+      const start = new Date(`${masukRecord.tarikh}T${masukRecord.masa}`);
+      if (!Number.isFinite(start.getTime())) return false;
+      return now.getTime() - start.getTime() < requiredHours * 60 * 60 * 1000;
+    }
     const exitTime = this.resolveExitTime(settings, kategori, now);
     if (!exitTime) return false;
     return (now.getHours() * 60 + now.getMinutes()) < this.timeToMinutes(exitTime);
   },
 
-  async getExitTimeForUser() {
+  resolveFlexibleExitTime(masukRecord, requiredHours, userDetails = null) {
+    if (![8, 9].includes(Number(requiredHours)) || !masukRecord?.tarikh || !masukRecord?.masa) return null;
+    const start = new Date(`${masukRecord.tarikh}T${masukRecord.masa}`);
+    if (!Number.isFinite(start.getTime())) return null;
+    const target = new Date(start.getTime() + Number(requiredHours) * 60 * 60 * 1000);
+    if (userDetails) {
+      const windows = this.getFlexibleWorkWindows(userDetails);
+      const earliestExit = new Date(start);
+      earliestExit.setHours(Math.floor(windows.keluarMula / 60), windows.keluarMula % 60, 0, 0);
+      if (target < earliestExit) target.setTime(earliestExit.getTime());
+    }
+    return target.toTimeString().slice(0, 5);
+  },
+
+  async getExitTimeForUser(userDetails = SatriaAuth.getUser(), masukRecord = null) {
     const user = window.SatriaAuth?.getUser?.();
     if (!user) return null;
+    if (userDetails?.flexible_workday) {
+      const state = masukRecord ? null : await this.getTodayStatus(user.id);
+      const punchIn = masukRecord || state?.records.find((record) => record.punch_type === 'masuk_sekolah');
+      return this.resolveFlexibleExitTime(punchIn, userDetails.required_work_hours, userDetails);
+    }
     const settings = await satriaDB.getSettings().catch(() => null);
     return this.resolveExitTime(settings, user.kategori);
   },
@@ -692,7 +798,7 @@ const SatriaPunch = {
         hint.textContent = `${state.holiday.text}. Punch tidak dibenarkan`;
       } else if (state.hasMasuk) {
         hint.textContent = 'Sila punch keluar sebelum tamat waktu bekerja';
-        this.getExitTimeForUser().then((exit) => {
+        this.getExitTimeForUser(state.userDetails, state.records?.find((record) => record.punch_type === 'masuk_sekolah')).then((exit) => {
           if (!exit || state.hasKeluar) return;
           const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
           hint.textContent = nowMin >= this.timeToMinutes(exit)
@@ -748,7 +854,7 @@ const SatriaPunch = {
   async maybeRemindPunchOut(userId, state) {
     if (!state.hasMasuk || state.hasKeluar) return;
 
-    const exit = await this.getExitTimeForUser();
+    const exit = await this.getExitTimeForUser(state.userDetails, state.records?.find((record) => record.punch_type === 'masuk_sekolah'));
     if (!exit) return;
 
     const now = new Date();

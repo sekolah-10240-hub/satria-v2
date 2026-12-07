@@ -195,7 +195,7 @@ export async function createUser(user: Partial<User>) {
   }
 }
 
-type UserUpdate = Pick<User, 'nama' | 'jawatan' | 'kategori' | 'bahagian' | 'telefon' | 'emel' | 'status' | 'biometric_exemption' | 'school_admin_access'>;
+type UserUpdate = Pick<User, 'nama' | 'jawatan' | 'kategori' | 'bahagian' | 'telefon' | 'emel' | 'status' | 'biometric_exemption' | 'school_admin_access' | 'flexible_workday' | 'required_work_hours'>;
 
 export async function updateUser(id: string, updates: Partial<UserUpdate>) {
   try {

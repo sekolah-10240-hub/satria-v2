@@ -737,15 +737,25 @@ module.exports = async (req, res) => {
         fail('Maklumat pengguna tidak sah.');
       }
       const updates = input.user;
-      const allowed = ['nama', 'jawatan', 'kategori', 'bahagian', 'telefon', 'emel', 'status', 'biometric_exemption', 'school_admin_access'];
+      const allowed = ['nama', 'jawatan', 'kategori', 'bahagian', 'telefon', 'emel', 'status', 'biometric_exemption', 'school_admin_access', 'flexible_workday', 'required_work_hours'];
       if (Object.keys(updates).some(key => !allowed.includes(key))) fail('Medan kemas kini tidak dibenarkan.');
       const schoolScope = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
-      const existing = await supabaseRequest(`users?select=id,role,school_id&id=eq.${encodeURIComponent(input.id)}${schoolScope}&limit=1`);
+      const existing = await supabaseRequest(`users?select=id,role,kategori,school_id,flexible_workday&id=eq.${encodeURIComponent(input.id)}${schoolScope}&limit=1`);
       if (!existing?.length) {
         fail('Pengguna tidak ditemui di sekolah ini.', 404);
       }
       if (admin.role !== 'super_admin' && ['admin', 'admin_school', 'school_admin', 'super_admin'].includes(existing[0].role)) {
         fail('Hanya Super Admin boleh mengubah akaun pentadbir sistem.');
+      }
+      if (updates.flexible_workday !== undefined && typeof updates.flexible_workday !== 'boolean') {
+        fail('Tetapan waktu fleksibel tidak sah.');
+      }
+      if (updates.required_work_hours !== undefined && ![8, 9].includes(updates.required_work_hours)) {
+        fail('Tempoh kerja harian mesti 8 atau 9 jam.');
+      }
+      if ((updates.flexible_workday ?? existing[0].flexible_workday) === true
+        && !['guru', 'akp'].includes(updates.kategori || existing[0].kategori)) {
+        fail('Waktu fleksibel hanya boleh ditetapkan untuk Guru atau AKP.');
       }
       const schoolFilter = isSchoolScopedAdmin(admin) ? `&school_id=eq.${encodeURIComponent(admin.school_id)}` : '';
       const data = await supabaseRequest(`users?id=eq.${encodeURIComponent(input.id)}${schoolFilter}&select=id,nama,role,status,school_id`, {
@@ -763,8 +773,13 @@ module.exports = async (req, res) => {
       if (user.role !== undefined && !['guru','admin','admin_school','school_admin'].includes(user.role)) fail('Peranan tidak sah.');
       if (user.status !== undefined && !['aktif','tidak_aktif'].includes(user.status)) fail('Status tidak sah.');
       // Reject unexpected keys instead of silently dropping backup fields.
-      const fields = ['id','nama','no_kp','jawatan','role','status','kategori','bahagian','telefon','emel','avatar_url','jabatan','biometric_exemption','school_admin_access','school_id','arkib_pada','sebab_arkib','arkib_oleh','created_at','updated_at'];
+      const fields = ['id','nama','no_kp','jawatan','role','status','kategori','bahagian','telefon','emel','avatar_url','jabatan','biometric_exemption','school_admin_access','flexible_workday','required_work_hours','school_id','arkib_pada','sebab_arkib','arkib_oleh','created_at','updated_at'];
       if (Object.keys(user).some(key => !fields.includes(key))) fail('Medan pengguna tidak dikenali.');
+      if (user.flexible_workday !== undefined && typeof user.flexible_workday !== 'boolean') fail('Tetapan waktu fleksibel tidak sah.');
+      if (user.required_work_hours !== undefined && ![8, 9].includes(user.required_work_hours)) fail('Tempoh kerja harian mesti 8 atau 9 jam.');
+      if (user.flexible_workday === true && !['guru', 'akp'].includes(user.kategori || (user.role === 'guru' ? 'guru' : ''))) {
+        fail('Waktu fleksibel hanya boleh ditetapkan untuk Guru atau AKP.');
+      }
       if (admin.role !== 'super_admin') {
         if (user.role === 'admin_school' || user.role === 'school_admin' || user.role === 'super_admin') fail('Hanya Super Admin boleh menetapkan peranan ini.');
         if (admin.school_id) user.school_id = admin.school_id;

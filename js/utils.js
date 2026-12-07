@@ -298,8 +298,10 @@ const SatriaUtils = {
   punchRecordBadge(punchType, status) {
     if (punchType === 'keluar_sekolah') {
       if (status === 'awal') return '<span class="badge badge-danger">Keluar Awal</span>';
+      if (status === 'lewat') return '<span class="badge badge-warning">Keluar Lewat</span>';
       return '<span class="badge badge-success">Selesai</span>';
     }
+    if (status === 'awal') return '<span class="badge badge-info">Masuk Awal</span>';
     return this.statusBadge(status);
   },
 
