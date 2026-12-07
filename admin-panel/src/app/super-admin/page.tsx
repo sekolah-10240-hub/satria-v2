@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { adminRequest } from '@/lib/account-requests-api';
@@ -13,7 +13,7 @@ type SchoolUser = { id: string; nama: string; role: string; status: string; scho
 type RegistrationSort = 'earliest' | 'latest';
 type RegistrationMode = { require_approval: boolean };
 
-export default function SuperAdminHome() {
+function SuperAdminHomeContent() {
   const router = useRouter();
   const section = useSearchParams().get('section');
   const [schools, setSchools] = useState<School[]>([]);
@@ -219,4 +219,10 @@ export default function SuperAdminHome() {
       </>}
     </div>
   </main>;
+}
+
+export default function SuperAdminHome() {
+  return <Suspense fallback={<div className="p-10 text-center">Memuatkan…</div>}>
+    <SuperAdminHomeContent />
+  </Suspense>;
 }
