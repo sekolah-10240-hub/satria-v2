@@ -46,31 +46,37 @@ schema-teacher-locations.sql
 - Membuat table teacher_locations untuk real-time location tracking
 - Menambah RLS policies untuk teacher_locations
 
-### 6. Attendance Daily Unique (OPTIONAL - Jalankan jika perlu)
+### 6. Flexible Work Hours (WAJIB - Jalankan sebelum mengaktifkan ciri waktu fleksibel)
+```
+schema-flexible-work-hours.sql
+```
+- Menambah tetapan waktu kerja fleksibel dan tempoh harian 8 atau 9 jam kepada pengguna
+
+### 7. Attendance Daily Unique (OPTIONAL - Jalankan jika perlu)
 ```
 schema-attendance-daily-unique.sql
 ```
 - Menambah unique constraint untuk attendance records
 
-### 7. Guru Work Hours (OPTIONAL - Jalankan jika perlu)
+### 8. Guru Work Hours (OPTIONAL - Jalankan jika perlu)
 ```
 schema-guru-work-hours.sql
 ```
 - Menambah table untuk tracking work hours
 
-### 8. Leave Pemakluman (OPTIONAL - Jalankan jika perlu)
+### 9. Leave Pemakluman (OPTIONAL - Jalankan jika perlu)
 ```
 schema-leave-pemakluman.sql
 ```
 - Menambah table untuk leave pemakluman
 
-### 9. Punch Types Cleanup (OPTIONAL - Jalankan jika perlu)
+### 10. Punch Types Cleanup (OPTIONAL - Jalankan jika perlu)
 ```
 schema-punch-types-cleanup.sql
 ```
 - Cleanup punch types yang tidak digunakan
 
-### 10. Policies Anon (OPTIONAL - Jalankan jika perlu)
+### 11. Policies Anon (OPTIONAL - Jalankan jika perlu)
 ```
 policies-anon.sql
 ```
