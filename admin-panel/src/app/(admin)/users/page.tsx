@@ -35,9 +35,12 @@ export default function UsersPage() {
     bahagian: string; telefon: string; emel: string; role: User['role']; status: User['status'];
     biometric_exemption: boolean;
     school_admin_access: boolean;
+    flexible_workday: boolean;
+    required_work_hours: 8 | 9;
   }>({
     nama: '', no_kp: '', jawatan: '', kategori: 'guru',
     bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false, school_admin_access: false,
+    flexible_workday: false, required_work_hours: 8,
   });
 
   const load = async () => {
@@ -78,8 +81,14 @@ export default function UsersPage() {
         status: form.status,
         biometric_exemption: form.biometric_exemption,
         school_admin_access: form.school_admin_access,
+        flexible_workday: form.flexible_workday,
+        required_work_hours: form.required_work_hours,
       })
-      : await createUser({ ...form, no_kp: form.no_kp.replace(/\D/g, '') });
+      : await createUser({
+        ...form,
+        flexible_workday: form.kategori !== 'pentadbir' && form.flexible_workday,
+        no_kp: form.no_kp.replace(/\D/g, ''),
+      });
 
     if (result.error) {
       alert(`Kemaskini pengguna gagal: ${result.error.message}`);
@@ -91,7 +100,7 @@ export default function UsersPage() {
 
     setShowForm(false);
     setEditing(null);
-    setForm({ nama: '', no_kp: '', jawatan: '', kategori: 'guru', bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false, school_admin_access: false });
+    setForm({ nama: '', no_kp: '', jawatan: '', kategori: 'guru', bahagian: '', telefon: '', emel: '', role: 'guru', status: 'aktif', biometric_exemption: false, school_admin_access: false, flexible_workday: false, required_work_hours: 8 });
     loadWithFeedback();
   };
 
@@ -102,6 +111,8 @@ export default function UsersPage() {
       bahagian: u.bahagian || '', telefon: u.telefon || '', emel: u.emel || '',
       role: u.role, status: u.status, biometric_exemption: u.biometric_exemption || false,
       school_admin_access: u.school_admin_access || false,
+      flexible_workday: u.flexible_workday || false,
+      required_work_hours: u.required_work_hours === 9 ? 9 : 8,
     });
     setShowForm(true);
   };
@@ -230,7 +241,10 @@ export default function UsersPage() {
                   <div><label className="text-sm font-medium">No KP</label><Input value={form.no_kp} onChange={e => setForm({ ...form, no_kp: e.target.value })} required disabled={!!editing} /></div>
                   <div><label className="text-sm font-medium">Jawatan</label><Input value={form.jawatan} onChange={e => setForm({ ...form, jawatan: e.target.value })} /></div>
                   <div><label className="text-sm font-medium">Kategori</label>
-                    <select value={form.kategori} onChange={e => setForm({ ...form, kategori: e.target.value as UserKategori })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                    <select value={form.kategori} onChange={e => {
+                      const kategori = e.target.value as UserKategori;
+                      setForm({ ...form, kategori, flexible_workday: kategori === 'pentadbir' ? false : form.flexible_workday });
+                    }} className="flex h-10 w-full rounded-lg border px-3 text-sm">
                       <option value="guru">Guru</option><option value="akp">AKP</option><option value="pentadbir">Pentadbir</option>
                     </select>
                   </div>
@@ -245,6 +259,23 @@ export default function UsersPage() {
                     <input type="checkbox" id="school_admin_access" checked={form.school_admin_access} onChange={e => setForm({ ...form, school_admin_access: e.target.checked })} />
                     <label htmlFor="school_admin_access" className="text-sm font-medium">Pentadbir Sekolah</label>
                   </div>
+                  {form.kategori !== 'pentadbir' && (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <input type="checkbox" id="flexible_workday" checked={form.flexible_workday} onChange={e => setForm({ ...form, flexible_workday: e.target.checked })} />
+                        <label htmlFor="flexible_workday" className="text-sm font-medium">Pekerja waktu fleksibel</label>
+                      </div>
+                      {form.flexible_workday && (
+                        <div>
+                          <label htmlFor="required_work_hours" className="text-sm font-medium">Tempoh kerja harian</label>
+                          <select id="required_work_hours" value={form.required_work_hours} onChange={e => setForm({ ...form, required_work_hours: Number(e.target.value) as 8 | 9 })} className="flex h-10 w-full rounded-lg border px-3 text-sm">
+                            <option value={8}>8 jam</option>
+                            <option value={9}>9 jam</option>
+                          </select>
+                        </div>
+                      )}
+                    </>
+                  )}
                   <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
                     <Button type="submit">{editing ? 'Kemaskini' : 'Simpan'}</Button>
                     <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Batal</Button>

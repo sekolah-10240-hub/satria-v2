@@ -286,7 +286,11 @@ export default function AttendancePage() {
                         <td className="py-3">{a.lokasi || '-'}</td>
                         <td className="py-3">
                           <Badge variant={a.status === 'hadir' ? 'success' : a.status === 'lewat' ? 'warning' : 'danger'}>
-                            {STATUS_LABELS[a.status]}
+                            {a.status === 'awal' && a.punch_type === 'masuk_sekolah'
+                              ? 'Masuk Awal'
+                              : a.status === 'lewat' && a.punch_type === 'keluar_sekolah'
+                                ? 'Keluar Lewat'
+                                : STATUS_LABELS[a.status]}
                           </Badge>
                           {a.device_id === 'admin_manual' && (
                             <span className="ml-1 text-xs text-gray-400">(manual)</span>

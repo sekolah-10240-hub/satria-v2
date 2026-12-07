@@ -18,6 +18,8 @@ export interface User {
   jabatan: string | null;
   biometric_exemption: boolean;
   school_admin_access: boolean;
+  flexible_workday?: boolean;
+  required_work_hours?: 8 | 9 | null;
   arkib_pada?: string | null;
   sebab_arkib?: string | null;
   arkib_oleh?: string | null;

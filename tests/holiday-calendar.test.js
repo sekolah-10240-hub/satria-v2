@@ -83,14 +83,111 @@ test('missing settings never mark an exit as early', () => {
   assert.equal(punch.isEarlyExit(null, 'guru', new Date(2026, 9, 22, 8, 0)), false);
 });
 
-test('punch in is rejected on a cached holiday before any network call', async () => {
+test('flexible workday exit is based on actual punch-in and required hours', () => {
+  const flexibleUser = { flexible_workday: true, required_work_hours: 8 };
+  const punchIn = { tarikh: '2026-10-22', masa: '07:30:00' };
+  assert.equal(punch.isEarlyExit(settings, 'guru', new Date(2026, 9, 22, 15, 29), flexibleUser, punchIn), true);
+  assert.equal(punch.isEarlyExit(settings, 'guru', new Date(2026, 9, 22, 15, 30), flexibleUser, punchIn), false);
+  assert.equal(punch.resolveFlexibleExitTime(punchIn, 8), '15:30');
+  assert.equal(punch.isEarlyExit(settings, 'guru', new Date(2026, 9, 22, 16, 29), { ...flexibleUser, required_work_hours: 9 }, punchIn), true);
+  assert.equal(punch.isEarlyExit(settings, 'guru', new Date(2026, 9, 22, 16, 30), { ...flexibleUser, required_work_hours: 9 }, punchIn), false);
+});
+
+test('flexible staff are exempt only from school term-break calendar entries', () => {
+  const user = { id: 'u1', school_id: SCHOOL, flexible_workday: true };
+  const { context } = load('js/punch.js');
+  context.window.SatriaHoliday = {
+    getTodayFromCache: () => ({ holiday: true, kind: 'sekolah', name: 'Cuti Penggal 1' }),
+  };
+  assert.equal(context.window.SatriaPunch.getBlocker(user), null);
+
+  context.window.SatriaHoliday.getTodayFromCache = () => ({ holiday: true, kind: 'sekolah', name: 'Hari Sukan' });
+  assert.equal(context.window.SatriaPunch.getBlocker(user).name, 'Hari Sukan');
+  context.window.SatriaHoliday.getTodayFromCache = () => ({ holiday: true, kind: 'kebangsaan', name: 'Hari Kebangsaan' });
+  assert.equal(context.window.SatriaPunch.getBlocker(user).name, 'Hari Kebangsaan');
+  context.window.SatriaHoliday.getTodayFromCache = () => ({ holiday: true, kind: 'kebangsaan', name: 'Cuti Penggal 2' });
+  assert.equal(context.window.SatriaPunch.getBlocker(user), null);
+});
+
+test('flexible punch windows differ during school term and school breaks', () => {
+  const { context } = load('js/punch.js');
+  const user = { school_id: SCHOOL, flexible_workday: true, required_work_hours: 8 };
+  const punch = context.window.SatriaPunch;
+  const schoolDay = () => ({ holiday: false, kind: null });
+  context.window.SatriaHoliday = { getTodayFromCache: schoolDay };
+
+  assert.equal(punch.getFlexiblePunchStatus('masuk_sekolah', new Date(2026, 9, 22, 6, 29), user), 'awal');
+  assert.equal(punch.getFlexiblePunchStatus('masuk_sekolah', new Date(2026, 9, 22, 6, 30), user), null);
+  assert.equal(punch.getFlexiblePunchStatus('masuk_sekolah', new Date(2026, 9, 22, 9, 1), user), 'lewat');
+  assert.equal(punch.getFlexiblePunchStatus('keluar_sekolah', new Date(2026, 9, 22, 15, 29), user), 'awal');
+  assert.equal(punch.getFlexiblePunchStatus('keluar_sekolah', new Date(2026, 9, 22, 18, 1), user), 'lewat');
+
+  context.window.SatriaHoliday.getTodayFromCache = () => ({
+    holiday: true,
+    kind: 'sekolah',
+    name: 'Cuti Penggal 1',
+  });
+  assert.equal(punch.getFlexiblePunchStatus('masuk_sekolah', new Date(2026, 9, 22, 7, 29), user), 'awal');
+  assert.equal(punch.getFlexiblePunchStatus('masuk_sekolah', new Date(2026, 9, 22, 7, 30), user), null);
+  assert.equal(punch.getFlexiblePunchStatus('keluar_sekolah', new Date(2026, 9, 22, 16, 29), user), 'awal');
+  assert.equal(punch.getFlexiblePunchStatus('keluar_sekolah', new Date(2026, 9, 22, 16, 30), user), null);
+  assert.equal(
+    punch.resolveFlexibleExitTime(
+      { tarikh: '2026-10-22', masa: '07:30:00' },
+      8,
+      user,
+    ),
+    '16:30',
+  );
+});
+
+test('today status refreshes flexible-work settings for an existing login', async () => {
+  const env = load('js/punch.js', { navigator: { onLine: true }, setTimeout, clearTimeout });
+  env.context.SatriaUtils = { getToday: () => '2026-10-25', formatMasa: (masa) => masa };
+  env.context.SatriaAuth = { getUser: () => ({ id: 'u1', school_id: SCHOOL, flexible_workday: false }) };
+  env.context.satriaDB = {
+    getAttendanceForOfflineSync: async () => ({ data: [], error: null }),
+    getUserByIdForOfflinePunch: async () => ({
+      data: { id: 'u1', school_id: SCHOOL, flexible_workday: true, required_work_hours: 9 },
+      error: null,
+    }),
+  };
+  env.context.SatriaOfflinePunch = {
+    getPending: async () => [],
+    setCache: async () => {},
+    getCache: async () => null,
+  };
+  env.context.window.SatriaHoliday = {
+    getTodayFromCache: () => ({ holiday: true, kind: 'sekolah', name: 'Cuti Penggal 1' }),
+  };
+
+  const state = await env.mod.getTodayStatus('u1');
+  assert.equal(state.userDetails.flexible_workday, true);
+  assert.equal(state.holiday, null);
+});
+
+test('punch in is rejected on a cached holiday after loading the current user profile', async () => {
   const holidayEnv = load('js/holiday.js');
   holidayEnv.store['satria:holidays:school-1'] = JSON.stringify(entries);
   const { mod, context } = load('js/punch.js');
   context.window.SatriaHoliday = Object.assign(Object.create(holidayEnv.mod), {
     getTodayFromCache: () => holidayEnv.mod.resolveDay('2026-08-31', entries, SCHOOL),
   });
-  context.SatriaAuth = { getUser: () => ({ id: 'u1', school_id: SCHOOL }) };
+  const user = { id: 'u1', school_id: SCHOOL };
+  context.SatriaAuth = { getUser: () => user };
+  context.window.SatriaAuth = context.SatriaAuth;
+  context.setTimeout = setTimeout;
+  context.clearTimeout = clearTimeout;
+  context.navigator = { onLine: true };
+  context.SatriaUtils = { generateDeviceId: () => 'device-1', showLoading() {}, hideLoading() {} };
+  context.SatriaWebAuthn = { prefetchCredentials: async () => [], getCachedCredentials: () => [] };
+  context.SatriaOfflinePunch = { cachePunchContext: async () => {} };
+  context.satriaDB = {
+    getSettingsForOfflinePunch: async () => ({ data: {}, error: null }),
+    checkDeviceForOfflinePunch: async () => ({ registered: true, error: null }),
+    getUserByIdForOfflinePunch: async () => ({ data: { ...user, kategori: 'guru' }, error: null }),
+    getActiveLocationsForOfflinePunch: async () => ({ data: [{}], error: null }),
+  };
   await assert.rejects(() => mod._execute('masuk_sekolah'), /Hari ini cuti: Hari Kebangsaan/);
 });
 
